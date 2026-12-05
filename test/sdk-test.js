@@ -11,6 +11,7 @@ const { spawnSync } = require('child_process');
 const { compose } = require('../lib/format.js');
 const { lint } = require('../lib/lint.js');
 const { zip, crc32 } = require('../lib/zip.js');
+const { findLua } = require('../lib/lua.js');
 
 const CLI = path.join(__dirname, '..', 'bin', 'ec-feature.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-sdk-test-'));
@@ -70,7 +71,7 @@ try {
   ok(cli('build', proj).status !== 0, 'and build refuses it');
 
   // ---------------------------------------------------------------- Lua (tests run)
-  const lua = [process.env.EC_LUAJIT, 'luajit'].filter(Boolean).find((e) => spawnSync(e, ['-v']).status === 0);
+  const lua = findLua();
   if (!lua) console.log('  (LuaJIT not found: test runner checks skipped)');
   else {
     const p2 = path.join(tmp, 'p2');
@@ -86,6 +87,14 @@ try {
     fs.writeFileSync(path.join(p2, 'src', 'feature.lua'), 'local M = {\nreturn M\n');
     const broken = cli('check', p2);
     ok(broken.status !== 0 && /does not compile: line \d/.test(broken.stdout), 'check reports a Lua syntax error with its line');
+
+    // A copy of LuaJIT planted in a feature folder is never the one run.
+    const exe = path.basename(lua);
+    fs.copyFileSync(lua, path.join(p2, exe));
+    for (const dll of fs.readdirSync(path.dirname(lua)).filter((f) => /\.dll$/i.test(f))) fs.copyFileSync(path.join(path.dirname(lua), dll), path.join(p2, dll));
+    ok(findLua({ untrusted: [p2], env: { PATH: p2 } }) === null, 'an interpreter inside the feature folder is never used, even on PATH');
+    ok(findLua({ env: { PATH: 'relative/bin', EC_LUAJIT: undefined } }) === null && findLua({ env: { EC_LUAJIT: exe } }) === null, 'relative PATH entries and a relative EC_LUAJIT are ignored');
+    ok(findLua({ env: { PATH: path.dirname(lua) } }) === path.join(path.dirname(lua), exe) && path.isAbsolute(lua), 'the interpreter is found by absolute path');
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

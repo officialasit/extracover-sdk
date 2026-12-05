@@ -12,10 +12,10 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawnSync } = require('child_process');
 const { compose } = require('../lib/format.js');
 const { lint, BLOCKED } = require('../lib/lint.js');
 const { zip } = require('../lib/zip.js');
+const { findLua, runLua } = require('../lib/lua.js');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
@@ -29,14 +29,8 @@ function readJson(file) {
   catch (err) { return { __error: err.code === 'ENOENT' ? `${path.basename(file)} is missing` : `${path.basename(file)} is not valid JSON: ${err.message}` }; }
 }
 
-// LuaJIT or Lua 5.1 (setfenv is needed), or null.
-function findLua() {
-  for (const exe of [process.env.EC_LUAJIT, 'luajit', 'lua5.1', 'lua'].filter(Boolean)) {
-    const r = spawnSync(exe, ['-e', 'assert(setfenv) io.write(_VERSION)'], { encoding: 'utf8' });
-    if (r.status === 0) return exe;
-  }
-  return null;
-}
+// LuaJIT or Lua 5.1, by absolute path, never from the current or feature
+// folder (lib/lua.js).
 
 // Everything `check` looks at; problems as text.
 function inspect(dir) {
@@ -52,9 +46,9 @@ function inspect(dir) {
   if (source !== null) for (const p of lint(source)) problems.push(`src/feature.lua:${p.line}: ${p.text}`);
   const cover = path.join(dir, 'cover.png');
   if (fs.existsSync(cover) && fs.statSync(cover).size > COVER_MAX) problems.push('cover.png is over 768 KB');
-  const lua = findLua();
+  const lua = findLua({ untrusted: [dir] });
   if (source !== null && lua) {
-    const r = spawnSync(lua, ['-e', 'local f, e = loadfile(os.getenv("EC_FEATURE_SRC")) if not f then io.stderr:write(e) os.exit(1) end'],
+    const r = runLua(lua, ['-e', 'local f, e = loadfile(os.getenv("EC_FEATURE_SRC")) if not f then io.stderr:write(e) os.exit(1) end'],
       { encoding: 'utf8', env: { ...process.env, EC_FEATURE_SRC: srcFile } });
     if (r.status !== 0) problems.push(`src/feature.lua does not compile: ${(r.stderr || '').trim().replace(/^.*feature\.lua:/, 'line ')}`);
   }
@@ -97,7 +91,7 @@ const commands = {
   test(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.check(dir);
-    if (!r.lua) die('LuaJIT (or Lua 5.1) is needed to run tests: install it and put it on PATH, or set EC_LUAJIT.');
+    if (!r.lua) die('LuaJIT (or Lua 5.1) is needed to run tests: install it and put it on PATH, or set EC_LUAJIT to its full path.');
     const testDir = path.join(dir, 'test');
     const tests = fs.existsSync(testDir) ? fs.readdirSync(testDir).filter((f) => /_test\.lua$/.test(f)).sort().map((f) => path.join(testDir, f)) : [];
     if (!tests.length) die('No tests: add test/<something>_test.lua.');
@@ -111,7 +105,7 @@ const commands = {
       `  tests = { ${tests.map(luaString).join(', ')} },`,
       '}',
     ].join('\n'));
-    const run = spawnSync(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { stdio: 'inherit', cwd: dir });
+    const run = runLua(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { stdio: 'inherit' });
     fs.rmSync(path.dirname(cfg), { recursive: true, force: true });
     process.exit(run.status === 0 ? 0 : 1);
   },
