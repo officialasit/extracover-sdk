@@ -52,6 +52,8 @@ try {
   ok(compose({ ...FC, controls: { n: { label: 'Amount', min: 2, max: 3 } } }, H).problems.some((p) => /outside/.test(p)), 'a default outside its range is refused');
   ok(compose({ ...FC, controls: { x: { label: 'X' } } }, H).problems.some((p) => /no setting/.test(p)), 'a control names a setting');
   ok(compose({ ...FC, controls: { on: { label: '<b>' } } }, H).problems.some((p) => /plain text/.test(p)), 'labels are plain text');
+  ok(compose({ ...F, store: true }, H).recipe.store === true && !('store' in compose(F, H).recipe), 'store: true is kept, otherwise left out');
+  ok(compose({ ...F, store: 'yes' }, H).problems.some((p) => /store: true or false/.test(p)), 'store is true or false');
   for (const [f, h, what] of [
     [{ ...F, id: 'My Thing' }, H, 'an id with capitals and spaces'],
     [{ ...F, version: '1.0-beta' }, H, 'a version that is not numbers'],
@@ -139,6 +141,16 @@ try {
     ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
     const { luaVersion } = require('../lib/lua.js');
     const v = luaVersion(lua);
+    // ctx.store in tests
+    const p8 = path.join(tmp, 'p8');
+    cli('init', 'p-eight', p8);
+    const fj = JSON.parse(fs.readFileSync(path.join(p8, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(p8, 'feature.json'), JSON.stringify({ ...fj, store: true }));
+    fs.writeFileSync(path.join(p8, 'src', 'feature.lua'), 'local M = {}\nlocal store\nfunction M.setup(ctx) store = ctx.store end\nfunction M.update() store.set("runs", (store.get("runs") or 0) + 1) end\nfunction M.tryBad() return store.set("t", {}), store.set("x", string.rep("y", 300)) end\nreturn M\n');
+    fs.writeFileSync(path.join(p8, 'test', 'feature_test.lua'), 'test("counts across sessions", function()\n  local f = load_feature{ store = { runs = 3 } }\n  f.update(0)\n  expect_eq(f.stored().runs, 4)\n  local a, b = f.module.tryBad()\n  expect_eq(a, false) expect_eq(b, false)\nend)\n');
+    const stt = cli('test', p8);
+    ok(stt.status === 0 && /1 passed, 0 failed/.test(stt.stdout), `ctx.store in tests, with Extra Cover's limits (${stt.stdout.trim().split('\n').slice(-2).join(' | ')} ${stt.stderr})`);
+
     // game events in tests
     const p7 = path.join(tmp, 'p7');
     cli('init', 'p-seven', p7);

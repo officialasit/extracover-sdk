@@ -19,6 +19,26 @@ the feature, and by the signing review.
 | `settings` | no | Up to 32 values, each a number (within ±1e9), `true`/`false`, or text of up to 64 letters, digits, spaces and `. _ -`. Names: letters, digits, `_`, starting with a letter; not a Lua keyword. |
 | `runsIn` | no | Where the feature may act. `"offline"` (the default): only in ordinary offline matches, never online, ranked, co-op, nets or tutorials; outside such a match `update`, `onEvent` and `reset` are not called (`setup` always is). `"anywhere"`: in every match, for features that cannot change play (a display, a log). The signing review looks hard at every `"anywhere"`. |
 | `controls` | no | Up to 16 settings players may change in Extra Cover (see *Settings players can change*). |
+| `store` | no | `true` gives your code `ctx.store`, a few values kept between sessions (see *Remembering things*). |
+
+### Remembering things
+
+With `"store": true`, `ctx.store` keeps up to 64 values between sessions:
+numbers, `true`/`false` or text up to 256 characters, 8192 bytes in all.
+
+| Call | Does |
+|---|---|
+| `ctx.store.get(key)` | The value, or `nil`. |
+| `ctx.store.set(key, value)` | Keeps it (`nil` removes it). Returns `false` and a reason if the key, the value or the room does not fit. |
+| `ctx.store.keys()` | Every key, sorted. |
+| `ctx.store.clear()` | Forgets everything. |
+| `ctx.store.save()` | Writes now. At most every 2 seconds; Extra Cover also saves at each new match. |
+
+Keys are names of up to 32 letters, digits and `_`. The values sit in a
+file on the player's PC, which they can clear from your feature's panel or
+edit by hand, so treat what you read back as untrusted: check its type and
+range. Keep nothing personal in it. In tests, start it with
+`load_feature{ store = { runs = 3 } }` and read it with `f.stored()`.
 
 ### Settings players can change
 

@@ -8,6 +8,17 @@
 ---@field version string   The feature version from feature.json.
 ---@field settings table<string, number|boolean|string>  feature.json's settings.
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
+---@field store? ExtraCoverStore  Only with "store": true in feature.json.
+
+---A few values kept between sessions on the player's PC (64 at most:
+---numbers, true/false or text up to 256 characters, 8192 bytes in all).
+---A player can edit or clear the file: check what you read back.
+---@class ExtraCoverStore
+---@field get fun(key: string): number|boolean|string|nil
+---@field set fun(key: string, value: number|boolean|string|nil): boolean, string?  nil removes; false and a reason if it does not fit.
+---@field keys fun(): string[]
+---@field clear fun()
+---@field save fun()  Write now (at most every 2 s; Extra Cover also saves at each new match).
 
 ---@class ExtraCoverFeature
 ---Once, when the game loads the hooked file.

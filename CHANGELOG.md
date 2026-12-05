@@ -8,6 +8,8 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- `store` in feature.json: `ctx.store` keeps a few values between sessions;
+  `load_feature{ store = ... }` and `f.stored()` in tests.
 - `controls` in feature.json: settings players can change in Extra Cover
   (slider, switch or list).
 - `events` in hooks.json: hear the game's own match events through

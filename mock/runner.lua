@@ -50,8 +50,45 @@ local function load_feature(opts)
 	for k, v in pairs(opts.settings or {}) do settings[k] = v end
 	local log = {}
 	local ctx = { id = cfg.id, version = cfg.version, settings = settings, log = function(m) log[#log + 1] = tostring(m) end }
+	-- ctx.store, kept in memory with Extra Cover's limits (64 values, numbers,
+	-- true/false or text up to 256 characters, 8192 bytes in all). Start it
+	-- with load_feature{ store = { ... } }; read it back with f.stored().
+	local data, count, size = {}, 0, 0
+	if cfg.store then
+		local function okKey(k) return type(k) == "string" and #k <= 32 and k:match("^%a[%w_]*$") ~= nil end
+		local function okVal(v)
+			local t = type(v)
+			if t == "number" then return v == v and v ~= math.huge and v ~= -math.huge end
+			return t == "boolean" or (t == "string" and #v <= 256)
+		end
+		local function cost(k, v) return #k + (type(v) == "string" and #v or 8) + 4 end
+		local store = {}
+		function store.get(k) if okKey(k) then return data[k] end return nil end
+		function store.set(k, v)
+			if not okKey(k) then return false, "a key is a name of up to 32 letters, digits and _" end
+			local old = data[k]
+			if v == nil then
+				if old ~= nil then data[k] = nil count = count - 1 size = size - cost(k, old) end
+				return true
+			end
+			if not okVal(v) then return false, "a value is a number, true/false or text of up to 256 characters" end
+			local nsize = size - (old ~= nil and cost(k, old) or 0) + cost(k, v)
+			local ncount = count + (old == nil and 1 or 0)
+			if ncount > 64 or nsize > 8192 then return false, "the store is full (64 values, 8192 bytes)" end
+			data[k], count, size = v, ncount, nsize
+			return true
+		end
+		function store.keys() local out = {} for k in pairs(data) do out[#out + 1] = k end table.sort(out) return out end
+		function store.clear() data, count, size = {}, 0, 0 end
+		function store.save() end
+		for k, v in pairs(opts.store or {}) do assert(store.set(k, v), "load_feature store: " .. tostring(k) .. " is not a value the store keeps") end
+		ctx.store = store
+	elseif opts.store then
+		error("load_feature: store given, but feature.json has no \"store\": true", 2)
+	end
 	local errors = 0
 	local f = { module = mod, ctx = ctx, log = log, game = game }
+	function f.stored() local out = {} for k, v in pairs(data) do out[k] = v end return out end
 	-- Calls as the hooks make them; an error counts like it would in the game.
 	local function call(name, ...)
 		local fn = mod[name]
