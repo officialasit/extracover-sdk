@@ -6,10 +6,10 @@
 
 [![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-4A8BF5)](LICENSE.md)
 ![Node 18+](https://img.shields.io/badge/node-18%2B-4A8BF5)
-![LuaJIT 2.1](https://img.shields.io/badge/LuaJIT-2.1-4A8BF5)
+![LuaJIT 2.1.0-beta3](https://img.shields.io/badge/LuaJIT-2.1.0--beta3-4A8BF5)
 ![Status: v0.1](https://img.shields.io/badge/status-v0.1-FFB547)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Writing a feature](#writing-a-feature) · [Format reference](docs/FORMAT.md) · [For AI agents](AGENTS.md)
+[Quick start](#quick-start) · [Tutorial](docs/TUTORIAL.md) · [Commands](#commands) · [Writing a feature](#writing-a-feature) · [Format reference](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [Resources](docs/RESOURCES.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -42,7 +42,8 @@ safely beside every other mod.
 | | |
 |---|---|
 | [Node.js](https://nodejs.org) 18 or newer | runs the `ec-feature` command |
-| [LuaJIT 2.1](https://luajit.org) (or Lua 5.1) on `PATH`, or set `EC_LUAJIT` | runs your tests and checks your code compiles |
+| [LuaJIT](https://luajit.org) on `PATH`, or `EC_LUAJIT` set to its full path | runs your tests and checks your code compiles. The game uses **2.1.0-beta3**: newer builds accept syntax it refuses, and `check` warns when it runs on another version ([details](docs/COMPATIBILITY.md#luajit-version)) |
+| Optional: VS Code with the Lua extension | autocomplete for the feature API, from the template's `types/` folder |
 | Cricket 26 and [Extra Cover](https://github.com/officialasit/extracover-releases) | to try your feature in the game |
 
 ## Quick start
@@ -190,12 +191,13 @@ my-feature/
 ## Contributing
 
 Issues and pull requests that make the SDK easier to use are welcome: clearer
-errors, better docs, more test helpers. See [CONTRIBUTING.md](CONTRIBUTING.md).
+errors, better docs, more test helpers. See [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md). Security problems: [SECURITY.md](SECURITY.md).
 Run `npm test` before you open a pull request.
 
 ## Licence
 
-[PolyForm Shield 1.0.0](LICENSE.md): use, change and share this SDK for
+**Source-available**, under [PolyForm Shield 1.0.0](LICENSE.md): use, change and share this SDK for
 anything except building a product that competes with Extra Cover. Features
 you make with it are yours. "Extra Cover" is a name the licence does not
 cover: don't use it for your own tool.

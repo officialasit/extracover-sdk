@@ -15,7 +15,7 @@ const path = require('path');
 const { compose } = require('../lib/format.js');
 const { lint, BLOCKED } = require('../lib/lint.js');
 const { zip } = require('../lib/zip.js');
-const { findLua, runLua } = require('../lib/lua.js');
+const { findLua, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
@@ -85,6 +85,10 @@ const commands = {
     const r = inspect(path.resolve(folder || '.'));
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
     say(`OK: ${r.recipe.id} ${r.recipe.version}, ${r.recipe.hooks.length} hook(s) in ${r.recipe.file}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
+    if (r.lua) {
+      const v = luaVersion(r.lua);
+      if (!v.game) say(`Note: checked with ${v.line}. Extra Cover compiles with ${GAME_LUAJIT}, which refuses newer syntax (bit operators like & and |, continue, !=). Avoid it, or check with ${GAME_LUAJIT}.`);
+    }
     return r;
   },
 
@@ -137,6 +141,17 @@ const commands = {
 };
 
 const [cmd, ...rest] = process.argv.slice(2);
+if (cmd === '--version' || cmd === '-v') { say(VERSION); process.exit(0); }
+if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
+  say('ec-feature ' + VERSION + ': build an Extra Cover feature on your own machine.');
+  say('  init <id> [folder]   start a feature from the template');
+  say('  check [folder]       check feature.json, hooks.json and src/feature.lua');
+  say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
+  say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
+  say('  submit               how to ask for a signed build');
+  say('Docs: README.md, docs/TUTORIAL.md, docs/FORMAT.md');
+  process.exit(0);
+}
 if (!commands[cmd]) {
   say('ec-feature init <id> [folder] | check [folder] | test [folder] | build [folder] | submit');
   process.exit(cmd ? 1 : 0);

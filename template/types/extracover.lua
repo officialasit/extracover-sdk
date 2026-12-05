@@ -1,0 +1,22 @@
+---@meta
+-- Types for editors (Lua Language Server): autocomplete and checks for the
+-- feature interface. Never runs and never goes into the pack; only
+-- src/feature.lua does. Rules and limits: docs/FORMAT.md in the SDK.
+
+---@class ExtraCoverContext
+---@field id string        The feature id from feature.json.
+---@field version string   The feature version from feature.json.
+---@field settings table<string, number|boolean|string>  feature.json's settings.
+---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
+
+---@class ExtraCoverFeature
+---Once, when the game loads the hooked file.
+---@field setup? fun(ctx: ExtraCoverContext)
+---From each "update" hook: seconds since the previous update (0 the first
+---time), then the hooked game function's own arguments (e.g. self).
+---@field update? fun(dt: number, ...: any)
+---From each "event" hook: the event's name from hooks.json, then the game
+---function's own arguments.
+---@field onEvent? fun(name: string, ...: any)
+---Before a hook marked "reset" (a new match): forget everything about the last one.
+---@field reset? fun()

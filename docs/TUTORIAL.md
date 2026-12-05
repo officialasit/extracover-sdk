@@ -1,0 +1,146 @@
+# Tutorial: your first feature
+
+By the end you will have a feature running in your own game: it counts how
+long each match runs and writes it to a log. Allow about 30 minutes. Every
+command is run from a terminal.
+
+## 1. Install the tools
+
+- [Node.js](https://nodejs.org) 18 or newer.
+- [LuaJIT](https://luajit.org). The game uses **LuaJIT 2.1.0-beta3**; use that
+  version if you can (see [COMPATIBILITY.md](COMPATIBILITY.md)). Put it on your
+  `PATH`, or set `EC_LUAJIT` to the full path of `luajit.exe`.
+- [Extra Cover](https://github.com/officialasit/extracover-releases) and Cricket 26.
+- Optional: VS Code with the **Lua** extension (Lua Language Server). The
+  template's `types/` folder then gives you autocomplete for the feature API.
+
+Get the SDK and check it runs:
+
+```sh
+git clone <this repository> extracover-sdk
+node extracover-sdk/bin/ec-feature.js --version
+```
+
+## 2. Start a feature
+
+```sh
+node extracover-sdk/bin/ec-feature.js init match-timer
+cd match-timer
+```
+
+Open `feature.json` and set your name as `author`. Leave `id` alone: it is how
+Extra Cover recognises updates of your feature, so it never changes once you
+publish.
+
+## 3. Choose where it runs
+
+A feature runs from functions in **one** of the game's Lua files. Open the
+game file you are interested in, in your own decompiled copy of the game's
+scripts, and pick:
+
+- a function the game calls **every frame** during a match, for `update`;
+- a function it calls **once as a match ends** (or starts), for an event that
+  resets your counters.
+
+Before you go further, make sure the game **actually loads** that file during
+a match: search the other game scripts for its name (for example where HUD
+pieces are registered). A file nothing loads will never run your feature, and
+no error will tell you so.
+
+Write them into `hooks.json`. The names below are placeholders from the
+template; replace them with the real ones:
+
+```json
+{
+  "file": "sim/hud/example_hud.lua",
+  "anchors": [{ "line": "function ExampleHud.update(", "count": 1 }],
+  "hooks": [
+    { "target": "ExampleHud.update", "when": "after", "call": "update" },
+    { "target": "ExampleHud.finish", "when": "before", "call": "event", "event": "matchEnd", "reset": true }
+  ]
+}
+```
+
+- `file` is the game file's path, as it is laid out in the game's scripts.
+- An **anchor** is a line copied exactly from that file, and how many times it
+  appears. If a game update changes it, Extra Cover tells players your feature
+  needs an update instead of guessing.
+- `target` must be defined exactly once in the file.
+
+## 4. Write the code
+
+Replace `src/feature.lua` with:
+
+```lua
+---@type ExtraCoverFeature
+local M = {}
+local log
+local seconds = 0
+
+function M.setup(ctx)
+  log = ctx.log
+  log("match-timer ready")
+end
+
+function M.update(dt)
+  seconds = seconds + dt
+end
+
+-- Called before the match-end hook, because that hook says "reset": true.
+function M.reset()
+  if seconds > 0 then log(string.format("match lasted %.0f s", seconds)) end
+  seconds = 0
+end
+
+return M
+```
+
+Why the time is logged in `reset()`: a hook marked `"reset": true` makes
+Extra Cover call `reset()` **before** `onEvent`, so by the time
+`onEvent("matchEnd")` runs the counters are already zero. This feature needs
+no `onEvent` at all. The [format reference](FORMAT.md) lists exactly when each
+call happens.
+
+## 5. Test it without the game
+
+Replace `test/feature_test.lua`:
+
+```lua
+test("logs how long a match lasted", function()
+  local f = load_feature()
+  f.update(30); f.update(30)
+  f.reset()
+  expect(f.log[#f.log]:find("match lasted 60 s"), f.log[#f.log])
+  expect_eq(f.errors(), 0)
+end)
+```
+
+```sh
+node ../extracover-sdk/bin/ec-feature.js check
+node ../extracover-sdk/bin/ec-feature.js test
+```
+
+`check` catches format mistakes, calls a feature may not make (`io`, `os`,
+...) and code that does not compile. Fix what it reports and run it again.
+
+## 6. Try it in your game
+
+```sh
+node ../extracover-sdk/bin/ec-feature.js build
+```
+
+1. In Extra Cover: **Settings → Troubleshooting → Developer mode**, then
+   confirm in the Windows dialog.
+2. Drag `dist/match-timer-0.1.0.c26pack` onto Extra Cover, then **Install**.
+   It shows an **Unsigned** tag: only you can install it, from this file.
+3. Close Extra Cover, play a short match, quit to the menu.
+4. Open `%TEMP%\extracover-feature-match-timer.log`.
+
+Nothing in the log at all? The game never loaded your file: go back to step 3.
+An error in the log? Fix it, raise `version` in `feature.json`, build, and in
+Extra Cover disable the old one before installing the new one.
+
+## 7. Share it
+
+When it works, run `node ../extracover-sdk/bin/ec-feature.js submit` for the
+steps to get a signed build, which every player can install from GameBanana.

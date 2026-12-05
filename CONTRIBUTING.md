@@ -16,9 +16,9 @@ Before a pull request:
 npm test          # set EC_LUAJIT if LuaJIT is not on PATH
 ```
 
-Keep changes small, add a test for what you fix, and describe the user-visible
-change in the pull request. By contributing you agree your contribution is
+Keep changes small, add a test for what you fix, add a line under **Unreleased**
+in [CHANGELOG.md](CHANGELOG.md), and describe the user-visible change in the pull
+request. Breaking changes follow [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). By contributing you agree your contribution is
 licensed under the repository's licence ([PolyForm Shield 1.0.0](LICENSE.md)).
 
-Security problems: please report them privately on the Extra Cover Discord
-rather than in a public issue.
+Security problems: see [SECURITY.md](SECURITY.md); please do not open a public issue.

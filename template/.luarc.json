@@ -1,0 +1,5 @@
+{
+  "runtime.version": "LuaJIT",
+  "workspace.library": ["types"],
+  "diagnostics.disable": ["lowercase-global"]
+}

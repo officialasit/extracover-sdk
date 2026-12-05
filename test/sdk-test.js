@@ -59,6 +59,9 @@ try {
   const proj = path.join(tmp, 'radar-ping');
   ok(cli('init', 'radar-ping', proj).status === 0 && fs.existsSync(path.join(proj, '.gitignore')), 'init makes a project');
   ok(JSON.parse(fs.readFileSync(path.join(proj, 'feature.json'), 'utf8')).name === 'Radar Ping', 'with its id and name filled in');
+  ok(fs.existsSync(path.join(proj, '.luarc.json')) && fs.readFileSync(path.join(proj, 'types', 'extracover.lua'), 'utf8').startsWith('---@meta'), 'the template brings editor types (a meta file and .luarc.json)');
+  ok(JSON.parse(fs.readFileSync(path.join(proj, '.luarc.json'), 'utf8'))['runtime.version'] === 'LuaJIT', 'set to LuaJIT');
+  ok(cli('--version').stdout.trim() === require('../package.json').version && /init <id>/.test(cli('--help').stdout), '--version and --help');
   ok(cli('init', 'radar-ping', proj).status !== 0, 'init refuses a folder that is not empty');
   ok(cli('init', 'Bad Id').status !== 0, 'init refuses a bad id');
   ok(cli('check', proj).status === 0, 'the template passes check');
@@ -78,6 +81,10 @@ try {
     cli('init', 'p-two', p2);
     const run = cli('test', p2);
     ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
+    const { luaVersion } = require('../lib/lua.js');
+    const v = luaVersion(lua);
+    const noted = /Note: checked with/.test(cli('check', p2).stdout);
+    ok(noted === !v.game, `check warns exactly when LuaJIT is not the game's (${v.line}: ${noted ? 'warned' : 'quiet'})`);
     fs.appendFileSync(path.join(p2, 'test', 'feature_test.lua'), '\ntest("fails on purpose", function() expect_eq(1, 2) end)\n');
     const fail = cli('test', p2);
     ok(fail.status !== 0 && /FAIL fails on purpose/.test(fail.stdout), 'a failing test fails the run');

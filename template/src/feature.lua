@@ -10,12 +10,14 @@
 -- ctx.settings holds feature.json's settings; ctx.log(text) writes to the
 -- feature's own log. io, os, ffi, debug, require and load* are not available.
 
+---@type ExtraCoverFeature
 local M = {}
 
 local settings
 local log
 local match = {}   -- this match only; reset() clears it
 
+---@param ctx ExtraCoverContext
 function M.setup(ctx)
 	settings = ctx.settings
 	log = ctx.log
