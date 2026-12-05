@@ -54,6 +54,10 @@ try {
   ok(compose({ ...FC, controls: { on: { label: '<b>' } } }, H).problems.some((p) => /plain text/.test(p)), 'labels are plain text');
   ok(compose({ ...F, store: true }, H).recipe.store === true && !('store' in compose(F, H).recipe), 'store: true is kept, otherwise left out');
   ok(compose({ ...F, store: 'yes' }, H).problems.some((p) => /store: true or false/.test(p)), 'store is true or false');
+  const { OVERLAY_FILE } = require('../lib/format.js');
+  ok(compose({ ...F, overlay: true }, { file: OVERLAY_FILE, hooks: [] }).problems.length === 0 && compose({ ...F, overlay: true }, H).recipe.overlay === true, 'a feature can draw, with or without hooks of its own');
+  ok(compose({ ...F, overlay: true }, { ...H, hooks: [] }).problems.length > 0, 'only the overlay file may have no hooks');
+  ok(compose({ ...F, overlay: 'yes' }, H).problems.some((p) => /overlay: true or false/.test(p)), 'overlay is true or false');
   for (const [f, h, what] of [
     [{ ...F, id: 'My Thing' }, H, 'an id with capitals and spaces'],
     [{ ...F, version: '1.0-beta' }, H, 'a version that is not numbers'],
@@ -257,7 +261,7 @@ try {
   const unstated = Object.entries(LIMITS).filter(([, v]) => !ref.includes(String(v)));
   ok(!unstated.length, `REFERENCE.md states every format limit (${unstated.map(([k, v]) => `${k}=${v}`).join(', ')})`);
   // Every capability of the format is in the agent instructions, the README and the reference.
-  for (const word of ['prefix', 'postfix', 'events', 'onGameEvent', 'more', 'controls', 'store', 'runsIn']) {
+  for (const word of ['prefix', 'postfix', 'events', 'onGameEvent', 'more', 'controls', 'store', 'runsIn', 'overlay', 'draw(canvas, dt)']) {
     ok([agents, ref, fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')].every((t) => t.includes(word)), `"${word}" is documented for people and agents`);
   }
 } finally {

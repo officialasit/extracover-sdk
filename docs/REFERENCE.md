@@ -31,6 +31,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`.
 | `runsIn` | string | `"offline"` (default) or `"anywhere"` (only for features that cannot change play). |
 | `controls` | object | Optional, 1-16. Key = a setting's name. See Controls. |
 | `store` | boolean | `true` gives `ctx.store`. |
+| `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
 
 ### Controls
 
@@ -49,7 +50,7 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 |---|---|---|
 | `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
 | `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, 1-160 characters; `count` 1-64, how often it occurs. |
-| `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set. |
+| `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`. |
 | `more` | array | Optional, at most 3 further `{ "file", "anchors", "hooks" }`, same rules. Each file once. 16 hooks in all files together. |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
 
@@ -78,6 +79,7 @@ The same target may be hooked once `before` and once `after`, in each file.
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
 | `postfix(name, results, ...)` | From a `postfix` hook. `results` is a copy with `results.n`. |
 | `reset()` | Before a hook marked `reset`, and at each new match for a feature with `events`. |
+| `draw(canvas, dt)` | Every frame of a match, with `"overlay": true`. `dt`: seconds since the last frame. |
 
 With `runsIn` `"offline"` (default), only `setup` runs outside ordinary
 offline matches: nothing else is called online, ranked, co-op, in nets or
@@ -120,6 +122,20 @@ characters; 8192 bytes in all. Keys `^%a[%w_]*$`, up to 32.
 
 The file is on the player's PC and editable: check what you read back.
 
+### canvas (in draw)
+
+1920 x 1080 screen pixels, (0, 0) at the top left. Colours `{ r, g, b, a }`,
+each 0 to 1 (missing parts are 1). Numbers out of range are clamped.
+
+| Call | |
+|---|---|
+| `canvas.box(x, y, w, h, colour)` | A filled rectangle. At most 64 a frame. |
+| `canvas.text(x, y, text, opts)` | One line, at most 120 characters (control characters become spaces), at most 32 a frame. `opts`: `size` `"small"` (default) or `"medium"`, `align` `"left"` (default), `"centre"` or `"right"` within `width` (default 600, at most 1920), `colour`. |
+| `canvas.width`, `canvas.height` | 1920, 1080. |
+
+Each call returns `false` past the cap. What is not drawn in a frame is not
+shown. Outside `draw` the canvas does nothing.
+
 ## Code rules
 
 - These names read as `nil` and must not be used: `io`, `os`, `ffi`, `debug`,
@@ -149,10 +165,11 @@ The file is on the player's PC and editable: check what you read back.
 | `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. |
 | `f.prefix(name, ...)`, `f.postfix(name, results, ...)` | The answer Extra Cover would act on, or nothing. |
 | `f.stored()` | A copy of the store. |
+| `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...} }` as drawn (needs `"overlay": true`). |
 | `f.errors()` | Errors so far. |
 
 ## Examples
 
 [examples/](../examples/): events, saved data and a setting
 (`boundary-tally`); prefix/postfix with a slider (`steady-hands`); two game
-files (`over-pace`).
+files (`over-pace`); drawing on screen (`corner-tally`).

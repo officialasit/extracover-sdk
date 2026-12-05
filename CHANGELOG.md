@@ -8,6 +8,8 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- `overlay` in feature.json: draw boxes and text on screen every frame with
+  `draw(canvas, dt)`; `f.draw(dt)` in tests; the `corner-tally` example.
 - Docs for every capability: `docs/REFERENCE.md` (everything on one page),
   `docs/FINDING_HOOKS.md` (choosing game files, functions, events and anchors),
   `llms.txt`, a rewritten `AGENTS.md`, and three worked examples in

@@ -42,3 +42,15 @@
 ---From a "postfix" hook, after it: return nothing to keep its results, or
 ---"replace", ... to return these instead. results is a copy (results.n values).
 ---@field postfix? fun(name: string, results: table, ...: any): (string|nil), ...
+---Every frame of a match, with "overlay": true: draw with canvas (it does
+---nothing outside this call; never keep it). dt: seconds since the last frame.
+---@field draw? fun(canvas: ExtraCoverCanvas, dt: number)
+
+---What a feature draws on, in 1920 x 1080 screen pixels (0, 0 top left).
+---At most 64 boxes and 32 texts a frame; each call returns false past that.
+---Colours are { r, g, b, a } from 0 to 1.
+---@class ExtraCoverCanvas
+---@field width number   1920
+---@field height number  1080
+---@field box fun(x: number, y: number, w: number, h: number, colour?: number[]): boolean  A filled rectangle.
+---@field text fun(x: number, y: number, text: any, opts?: { size?: "small"|"medium", align?: "left"|"centre"|"right", width?: number, colour?: number[] }): boolean  One line (120 characters), vertically centred on y + half its height.

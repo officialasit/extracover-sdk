@@ -154,6 +154,7 @@ The timer only watches. A feature can also:
 - change what the game does, with `prefix` and `postfix` hooks;
 - offer settings players change in Extra Cover;
 - remember things between sessions;
+- draw on screen;
 - work across several game files.
 
 Each has a small complete example in [examples/](../examples/), and every

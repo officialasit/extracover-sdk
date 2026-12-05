@@ -8,6 +8,7 @@ Small, complete features. Each passes `ec-feature check` and
 | [boundary-tally](boundary-tally/) | Game events (`events`, `onGameEvent`), saved data (`store`), a switch (`controls`) |
 | [steady-hands](steady-hands/) | Changing what the game does (`prefix`, `postfix`), a slider (`controls`) |
 | [over-pace](over-pace/) | One feature over two game files (`more`) |
+| [corner-tally](corner-tally/) | Drawing on screen (`overlay`, `draw`) from game events |
 
 Game file and function names in the examples are placeholders, except the
 game event names, which the game really uses. Find real targets in your own

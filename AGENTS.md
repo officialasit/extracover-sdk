@@ -35,9 +35,10 @@ and [examples/](examples/) has small complete features to copy from.
 | Hooks in more than one game file | `more` in hooks.json | over-pace |
 | Settings the player can change | `controls` in feature.json | steady-hands, boundary-tally |
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
+| Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
 | Act online, ranked or co-op | `"runsIn": "anywhere"`, only if it cannot change play | boundary-tally |
 
-It **cannot** draw new things on screen, add pictures or sounds, change
+It **cannot** add its own pictures or sounds, change
 native engine code, or hook local functions. Say so rather than attempting
 a workaround.
 
@@ -61,6 +62,9 @@ a workaround.
 - `ctx.store` values come back from a file the player can edit: check type
   and range on every read. Store nothing personal.
 - Code must be safe at every value a `controls` range allows.
+- In `draw`, describe only the current frame (what is not drawn disappears),
+  never keep `canvas`, keep it small and clear of the score bar and the
+  middle of the screen, and keep `draw` cheap: it runs every frame.
 - Keep the default `runsIn` (offline) for anything that can change play.
 - Lua 5.1 plus `bit` (LuaJIT 2.1.0-beta3): no operators or keywords from
   newer Lua or newer LuaJIT (`&`, `|`, `~`, `//`, `!=`, `continue`).

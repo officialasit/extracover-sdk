@@ -151,8 +151,9 @@ own game files. The full rules, limits and the test API are in
 | Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
 | Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
+| Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
 
-Not possible: drawing new things on screen, adding pictures or sounds,
+Not possible: adding your own pictures or sounds,
 changing the game's native engine code, or hooking local functions. To find
 the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md);
 every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).

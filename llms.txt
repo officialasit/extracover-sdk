@@ -18,6 +18,7 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [boundary-tally](examples/boundary-tally/): game events, saved data, a switch
 - [steady-hands](examples/steady-hands/): prefix and postfix hooks, a slider
 - [over-pace](examples/over-pace/): one feature over two game files
+- [corner-tally](examples/corner-tally/): drawing on screen from game events
 - [template](template/): what `ec-feature init` creates
 
 ## Optional

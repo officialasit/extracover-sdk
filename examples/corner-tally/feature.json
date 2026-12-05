@@ -1,0 +1,11 @@
+{
+  "id": "corner-tally",
+  "name": "Corner Tally",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Shows the match's boundaries and wickets in the top-left corner for a few seconds after each one.",
+  "runsIn": "anywhere",
+  "settings": { "seconds": 4 },
+  "controls": { "seconds": { "label": "Show for (seconds)", "min": 1, "max": 10, "step": 1 } },
+  "overlay": true
+}

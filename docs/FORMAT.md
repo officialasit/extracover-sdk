@@ -23,6 +23,29 @@ code, [examples/](../examples/).
 | `runsIn` | no | Where the feature may act. `"offline"` (the default): only in ordinary offline matches, never online, ranked, co-op, nets or tutorials; outside such a match `update`, `onEvent` and `reset` are not called (`setup` always is). `"anywhere"`: in every match, for features that cannot change play (a display, a log). The signing review looks hard at every `"anywhere"`. |
 | `controls` | no | Up to 16 settings players may change in Extra Cover (see *Settings players can change*). |
 | `store` | no | `true` gives your code `ctx.store`, a few values kept between sessions (see *Remembering things*). |
+| `overlay` | no | `true` lets your code draw on screen (see *Drawing on screen*). |
+
+### Drawing on screen
+
+With `"overlay": true`, Extra Cover calls `draw(canvas, dt)` every frame of a
+match. Draw what the current frame should show; anything you do not draw in a
+frame is not shown:
+
+```lua
+function M.draw(canvas, dt)
+  canvas.box(40, 40, 330, 52, { 0.02, 0.04, 0.09, 0.85 })
+  canvas.text(62, 47, "BOUNDARIES 3", { size = "small", width = 300 })
+end
+```
+
+Positions are 1920 x 1080 screen pixels from the top left, whatever the
+player's resolution. Up to 64 boxes and 32 lines of text a frame, a line at
+most 120 characters, sizes `small` and `medium`. It is drawn with the game's
+own widgets, in the match HUD. Keep it small, clear of the score
+bar and the middle of the screen, and cheap (it runs every frame); never
+keep `canvas`. A feature that only draws needs no hooks: set `file` to
+`sim/hud/emotesdisplay_hud.lua` and `hooks` to `[]`. In tests, `f.draw(dt)`
+runs one frame and returns what was drawn.
 
 ### Remembering things
 

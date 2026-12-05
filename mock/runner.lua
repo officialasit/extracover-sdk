@@ -119,6 +119,40 @@ local function load_feature(opts)
 	function f.prefix(name, ...) return filter("prefix", { skip = true, args = true }, name, ...) end
 	function f.postfix(name, results, ...) return filter("postfix", { replace = true }, name, results, ...) end
 	function f.errors() return errors end
+	-- f.draw(dt): calls draw(canvas, dt) as each frame does and returns what it
+	-- drew: { boxes = { {x, y, w, h, colour}, ... }, texts = { {x, y, text, size, align, width, colour}, ... } },
+	-- with Extra Cover's caps (64 boxes, 32 texts, 120 characters) and clamping.
+	-- The canvas does nothing outside draw(), as in the game.
+	local frame
+	local function n(v, lo, hi, d) v = tonumber(v) if not v or v ~= v then return d end if v < lo then return lo end if v > hi then return hi end return v end
+	local function rgba(c)
+		if type(c) ~= "table" then return { 1, 1, 1, 1 } end
+		return { n(c[1], 0, 1, 1), n(c[2], 0, 1, 1), n(c[3], 0, 1, 1), n(c[4], 0, 1, 1) }
+	end
+	local canvas = { width = 1920, height = 1080 }
+	function canvas.box(x, y, w, h, colour)
+		if not frame or #frame.boxes >= 64 then return false end
+		frame.boxes[#frame.boxes + 1] = { x = n(x, -1920, 3840, 0), y = n(y, -1080, 2160, 0), w = n(w, 0, 3840, 0), h = n(h, 0, 2160, 0), colour = rgba(colour) }
+		return true
+	end
+	local SIZES, ALIGNS = { small = true, medium = true }, { left = "left", centre = "centre", center = "centre", right = "right" }
+	function canvas.text(x, y, text, opts)
+		if not frame or #frame.texts >= 32 then return false end
+		if type(opts) ~= "table" then opts = {} end
+		frame.texts[#frame.texts + 1] = { x = n(x, -1920, 3840, 0), y = n(y, -1080, 2160, 0),
+			text = (tostring(text == nil and "" or text):gsub("%c", " "):sub(1, 120)),
+			size = SIZES[opts.size] and opts.size or "small", align = ALIGNS[opts.align] or "left",
+			width = n(opts.width, 1, 1920, 600), colour = rgba(opts.colour) }
+		return true
+	end
+	function f.draw(dt)
+		if not cfg.overlay then error("f.draw: feature.json has no \"overlay\": true", 2) end
+		frame = { boxes = {}, texts = {} }
+		call("draw", canvas, dt or 0)
+		local out = frame
+		frame = nil
+		return out
+	end
 	call("setup", ctx)
 	return f
 end

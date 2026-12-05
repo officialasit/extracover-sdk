@@ -165,6 +165,7 @@ const commands = {
         `  settings = { ${Object.entries(r.recipe.settings).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
         `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
         `  store = ${r.recipe.store ? 'true' : 'false'},`,
+        `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
         `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
         '}',
       ].join('\n'));
