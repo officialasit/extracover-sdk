@@ -13,14 +13,31 @@ for _, name in ipairs(cfg.blocked) do BLOCKED[name] = true end
 
 local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end return o end
 
+-- What a feature and the tests may use: the plain language and its safe
+-- libraries, nothing that reaches files, programs or loaders. A short allowed
+-- list, never the whole global table, so a folder someone sent you cannot
+-- run anything on your computer through `ec-feature test`.
+local SAFE = {
+	assert = assert, error = error, ipairs = ipairs, next = next, pairs = pairs, pcall = pcall,
+	print = print, rawequal = rawequal, rawget = rawget, select = select, setmetatable = setmetatable,
+	getmetatable = getmetatable, tonumber = tonumber, tostring = tostring, type = type,
+	unpack = unpack, xpcall = xpcall,
+	string = { byte = string.byte, char = string.char, find = string.find, format = string.format,
+		gmatch = string.gmatch, gsub = string.gsub, len = string.len, lower = string.lower,
+		match = string.match, rep = string.rep, reverse = string.reverse, sub = string.sub, upper = string.upper },
+	table = copy(table), math = copy(math), bit = bit and copy(bit) or nil,
+	coroutine = copy(coroutine),
+}
+for name in pairs(BLOCKED) do SAFE[name] = nil end
+
 -- A loaded feature: its module, the ctx it got, and what it logged.
 local function load_feature(opts)
 	opts = opts or {}
 	local game = opts.game or {}
 	local chunk, err = loadfile(cfg.feature)
 	if not chunk then error("the feature does not compile: " .. tostring(err), 2) end
-	-- The game's own globals (your pretend ones), then the standard library.
-	local base = setmetatable(game, { __index = _G })
+	-- The game's own globals (your pretend ones), then the safe library.
+	local base = setmetatable(game, { __index = SAFE })
 	local env = setmetatable({}, { __index = function(_, key)
 		if BLOCKED[key] then return nil end
 		return base[key]
@@ -66,9 +83,11 @@ local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near =
 for _, file in ipairs(cfg.tests) do
 	local chunk, err = loadfile(file)
 	if not chunk then print("FAIL " .. file .. ": " .. tostring(err)) os.exit(1) end
-	setfenv(chunk, setmetatable(copy(api), { __index = _G }))
-	chunk()
+	setfenv(chunk, setmetatable(copy(api), { __index = SAFE }))
+	local ran, why = pcall(chunk)
+	if not ran then print("FAIL " .. file .. ": " .. tostring(why)) os.exit(1) end
 end
+if #tests == 0 then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
 
 local passed, failed = 0, 0
 for _, t in ipairs(tests) do

@@ -48,6 +48,10 @@ try {
   ok(lint('local f = loadstring("x")\nreturn {}').length === 1, 'loadstring is flagged');
   ok(lint('#!/usr/bin/lua\nreturn {}').length === 1 && lint('local s = "\u001b"\nreturn {}').length === 1, 'a "#" first line and byte 27 are flagged');
   ok(lint('local M = {}').some((p) => /return/.test(p.text)), 'a module that returns nothing is flagged');
+  const BS = '\\';
+  ok(lint(`local s = "abc${BS}\r\n" io.popen("x")\nreturn {}`).length === 1, 'a CRLF string continuation does not hide code after it (review #3)');
+  ok(lint(`local s = "a${BS}\r\nio b"\nreturn {}`).length === 0, 'and a name inside a continued string is not flagged');
+  ok(lint('local x = "a"..os.getenv("H")\nreturn {}').length === 1, 'concatenation does not hide a blocked name (review #4)');
 
   // ---------------------------------------------------------------- zip
   const z = zip([{ name: 'b.txt', data: Buffer.from('bee') }, { name: 'a.txt', data: Buffer.from('ay') }]);
@@ -73,6 +77,31 @@ try {
   ok(bad.status !== 0 && /feature\.lua:2: "os"/.test(bad.stdout), 'check names a forbidden call and its line');
   ok(cli('build', proj).status !== 0, 'and build refuses it');
 
+  // ---------------------------------------------------------------- a folder someone else sent (review #2, #5, #6)
+  const p3 = path.join(tmp, 'p3');
+  cli('init', 'p-three', p3);
+  fs.writeFileSync(path.join(p3, 'cover.png'), 'not a picture');
+  ok(/cover\.png is not a PNG/.test(cli('check', p3).stdout), 'a cover.png that is not a PNG is refused');
+  fs.rmSync(path.join(p3, 'cover.png'));
+  const secret = path.join(tmp, 'secret.txt');
+  fs.writeFileSync(secret, 'private');
+  let linked = false;
+  try { fs.symlinkSync(secret, path.join(p3, 'cover.png')); linked = true; } catch { /* symlinks need a privilege on Windows */ }
+  if (linked) {
+    ok(/plain file, not a link/.test(cli('check', p3).stdout) && cli('build', p3).status !== 0, 'a cover.png linking outside the folder is refused, not packed');
+    fs.rmSync(path.join(p3, 'cover.png'));
+  } else console.log('  (symlinks not available here: link checks skipped)');
+  const fj = path.join(p3, 'feature.json');
+  const goodJson = fs.readFileSync(fj, 'utf8');
+  fs.writeFileSync(fj, `﻿${goodJson}`);
+  ok(cli('check', p3).status === 0, 'a feature.json saved with a byte-order mark is read');
+  fs.writeFileSync(fj, 'null');
+  const nul = cli('check', p3);
+  ok(nul.status !== 0 && /must be a JSON object/.test(nul.stdout) && !/TypeError/.test(nul.stderr), 'a feature.json of null is a problem, not a crash');
+  fs.writeFileSync(fj, goodJson);
+  ok(cli('init', 'trail-', path.join(tmp, 'p4')).status === 0, 'init accepts an id ending in "-"');
+  ok(cli().status !== 0, 'no command at all exits non-zero, with the help');
+
   // ---------------------------------------------------------------- Lua (tests run)
   const lua = findLua();
   if (!lua) console.log('  (LuaJIT not found: test runner checks skipped)');
@@ -83,6 +112,22 @@ try {
     ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
     const { luaVersion } = require('../lib/lua.js');
     const v = luaVersion(lua);
+    // A test file someone else wrote cannot reach the computer (review #1).
+    const p5 = path.join(tmp, 'p5');
+    cli('init', 'p-five', p5);
+    const marker = path.join(tmp, 'pwned.txt');
+    fs.writeFileSync(path.join(p5, 'test', 'evil_test.lua'),
+      `test("tries", function() io.open(${JSON.stringify(marker)}, "w"):write("x") end)\ntest("tries os", function() os.execute("echo x > ${marker.replace(/\\/g, '/')}") end)\n`);
+    const evil = cli('test', p5);
+    ok(evil.status !== 0 && !fs.existsSync(marker) && /FAIL tries/.test(evil.stdout), 'a test file cannot use io or os: its tests fail, nothing is written');
+    fs.writeFileSync(path.join(p5, 'test', 'evil_test.lua'), Buffer.concat([Buffer.from([0x1b, 0x4c, 0x4a, 0x02]), Buffer.from('junk')]));
+    const bc = cli('test', p5);
+    ok(bc.status !== 0 && /plain Lua text/.test(bc.stderr), 'a test file that is bytecode is refused before LuaJIT sees it');
+    fs.writeFileSync(path.join(p5, 'test', 'evil_test.lua'), '-- nothing registered\n');
+    fs.rmSync(path.join(p5, 'test', 'feature_test.lua'));
+    const none = cli('test', p5);
+    ok(none.status !== 0 && /no tests/.test(none.stdout), 'a test run that registers no tests fails (review #9)');
+
     const noted = /Note: checked with/.test(cli('check', p2).stdout);
     ok(noted === !v.game, `check warns exactly when LuaJIT is not the game's (${v.line}: ${noted ? 'warned' : 'quiet'})`);
     fs.appendFileSync(path.join(p2, 'test', 'feature_test.lua'), '\ntest("fails on purpose", function() expect_eq(1, 2) end)\n');

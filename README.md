@@ -28,6 +28,9 @@ safely beside every other mod.
   (`hooks.json`); Extra Cover builds it into each player's own copy of the game.
 - **Safe by default.** Features get no file or system libraries, and switch
   themselves off after repeated errors instead of crashing the game.
+- **Safe to test.** `ec-feature test` runs your feature and your tests in the
+  same restricted environment: no files, no programs, no loaders. Even so, only
+  run tests from people you trust.
 - **Works with other mods.** Several features, cameras and gameplay packs can
   share the same game file.
 - **Updates are visible.** If a game update moves the function you hook,

@@ -1,8 +1,11 @@
 # Feature format (format 1)
 
 What a feature declares, the rules Extra Cover checks, and what your code gets
-at run time. `ec-feature check` applies every rule on this page; Extra Cover
-checks them again when it installs a feature.
+at run time. `ec-feature check` applies every rule it can without the game:
+the format, the limits and the code rules. What needs the game file itself
+(anchors found the right number of times, each target defined exactly once,
+the file still decompiling exactly) is checked by Extra Cover when it installs
+the feature, and by the signing review.
 
 ## feature.json
 

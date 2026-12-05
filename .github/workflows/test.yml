@@ -2,6 +2,7 @@ name: test
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
@@ -18,7 +19,7 @@ jobs:
           node-version: 20
       # LuaJIT 2.1 (the game's exact 2.1.0-beta3 cannot be installed here;
       # tests load source, so 2.1 is enough, and check warns on the difference)
-      - uses: leafo/gh-actions-lua@v13
+      - uses: leafo/gh-actions-lua@32909a2dea0a48c433aec79e7fcd31b4cd55800f   # v13
         with:
           luaVersion: "luajit-2.1"
       - run: npm test

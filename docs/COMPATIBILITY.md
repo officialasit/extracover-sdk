@@ -11,9 +11,10 @@ What stays working when the SDK, Extra Cover or the feature format changes.
 
 ## The promises
 
-1. **A published feature keeps working.** Extra Cover reads every feature
-   format it has ever accepted, in every later version. A new format number
-   is never a reason to stop loading an older one.
+1. **Older features keep loading where possible.** When the format changes,
+   Extra Cover keeps loading features made in older formats wherever it
+   reasonably can. If an old format ever has to be retired, that is announced
+   in advance, with what to do.
 2. **A newer format asks for an update, never breaks.** If a feature uses a
    format your Extra Cover does not know yet, Extra Cover refuses it with
    "update Extra Cover" instead of guessing.

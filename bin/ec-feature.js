@@ -7,7 +7,12 @@
 //   ec-feature test  [folder]       run test/*_test.lua against the mocks (needs LuaJIT)
 //   ec-feature build [folder]       make dist/<id>-<version>.c26pack (unsigned, developer mode)
 //   ec-feature submit [folder]      how to ask for a signed build
-// No dependencies beyond Node 18+; `test` needs LuaJIT (or Lua 5.1) on PATH or in EC_LUAJIT.
+// No dependencies beyond Node 18+; `test` needs LuaJIT on PATH or in EC_LUAJIT.
+//
+// A feature folder may come from someone else, so everything read from it is
+// treated as a stranger's: plain files only (no links or junctions leading
+// out of the folder), sizes checked before reading, Lua as text only (never
+// bytecode), and tests run in the same restricted environment as the feature.
 
 const fs = require('fs');
 const os = require('os');
@@ -19,55 +24,101 @@ const { findLua, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
-const COVER_MAX = 768 * 1024;
+const LIMITS = { json: 64 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024 };
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const TEST_TIMEOUT_MS = 60 * 1000;
 
 const say = (m = '') => process.stdout.write(`${m}\n`);
 const die = (m) => { process.stderr.write(`${m}\n`); process.exit(1); };
 
-function readJson(file) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
-  catch (err) { return { __error: err.code === 'ENOENT' ? `${path.basename(file)} is missing` : `${path.basename(file)} is not valid JSON: ${err.message}` }; }
+class InputError extends Error {}
+
+// A file inside `dir`, read safely: it must be a plain file whose real
+// location is inside the folder, no larger than `max`. Returns a Buffer, or
+// null when it does not exist (and `optional`).
+function readInside(dir, rel, max, { optional = false } = {}) {
+  const file = path.join(dir, ...rel.split('/'));
+  let st;
+  try { st = fs.lstatSync(file); } catch { if (optional) return null; throw new InputError(`${rel} is missing`); }
+  if (st.isSymbolicLink() || !st.isFile()) throw new InputError(`${rel} must be a plain file, not a link or folder`);
+  const real = fs.realpathSync(file), root = fs.realpathSync(dir);
+  if (!real.toLowerCase().startsWith(root.toLowerCase() + path.sep)) throw new InputError(`${rel} leads outside the feature folder`);
+  if (st.size > max) throw new InputError(`${rel} is larger than ${Math.round(max / 1024)} KB`);
+  return fs.readFileSync(file);
 }
 
-// LuaJIT or Lua 5.1, by absolute path, never from the current or feature
-// folder (lib/lua.js).
+// UTF-8 text, refusing invalid bytes (so what is checked is what is packed).
+function utf8(buf, rel) {
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch { throw new InputError(`${rel} is not valid UTF-8 text`); }
+}
+
+function readJson(dir, rel) {
+  try {
+    const value = JSON.parse(utf8(readInside(dir, rel, LIMITS.json), rel).replace(/^﻿/, ''));
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return { error: `${rel} must be a JSON object` };
+    return { value };
+  } catch (err) {
+    return { error: err instanceof InputError ? err.message : `${rel} is not valid JSON: ${err.message}` };
+  }
+}
+
+// Lua as text only: Lua reads a chunk starting with byte 27 (even after a
+// "#" first line) as compiled bytecode, which it runs unchecked.
+function plainLua(text, rel) {
+  if (text.includes('\u001b') || text.includes('\u0000') || /^﻿?#/.test(text)) {
+    throw new InputError(`${rel} must be plain Lua text (no byte 27, no NUL, no "#" first line)`);
+  }
+  return text;
+}
 
 // Everything `check` looks at; problems as text.
 function inspect(dir) {
   const problems = [];
-  const feature = readJson(path.join(dir, 'feature.json'));
-  const hooks = readJson(path.join(dir, 'hooks.json'));
-  for (const j of [feature, hooks]) if (j.__error) problems.push(j.__error);
-  const { recipe, manifest, problems: formatProblems } = compose(feature.__error ? {} : feature, hooks.__error ? {} : hooks);
-  if (!feature.__error && !hooks.__error) problems.push(...formatProblems);
+  const feature = readJson(dir, 'feature.json');
+  const hooks = readJson(dir, 'hooks.json');
+  for (const j of [feature, hooks]) if (j.error) problems.push(j.error);
+  const { recipe, manifest, problems: formatProblems } = compose(feature.value || {}, hooks.value || {});
+  if (feature.value && hooks.value) problems.push(...formatProblems);
   let source = null;
-  const srcFile = path.join(dir, 'src', 'feature.lua');
-  try { source = fs.readFileSync(srcFile, 'utf8'); } catch { problems.push('src/feature.lua is missing'); }
+  try { source = utf8(readInside(dir, 'src/feature.lua', LIMITS.source), 'src/feature.lua'); }
+  catch (err) { problems.push(err.message); }
   if (source !== null) for (const p of lint(source)) problems.push(`src/feature.lua:${p.line}: ${p.text}`);
-  const cover = path.join(dir, 'cover.png');
-  if (fs.existsSync(cover) && fs.statSync(cover).size > COVER_MAX) problems.push('cover.png is over 768 KB');
+  let cover = null;
+  try {
+    cover = readInside(dir, 'cover.png', LIMITS.cover, { optional: true });
+    if (cover && !cover.subarray(0, 8).equals(PNG)) throw new InputError('cover.png is not a PNG picture');
+  } catch (err) { problems.push(err.message); cover = null; }
   const lua = findLua({ untrusted: [dir] });
-  if (source !== null && lua) {
+  // Compiled only when everything else is clean: a file with byte 27 never
+  // reaches LuaJIT's loader.
+  if (source !== null && lua && !problems.length) {
     const r = runLua(lua, ['-e', 'local f, e = loadfile(os.getenv("EC_FEATURE_SRC")) if not f then io.stderr:write(e) os.exit(1) end'],
-      { encoding: 'utf8', env: { ...process.env, EC_FEATURE_SRC: srcFile } });
-    if (r.status !== 0) problems.push(`src/feature.lua does not compile: ${(r.stderr || '').trim().replace(/^.*feature\.lua:/, 'line ')}`);
+      { env: { EC_FEATURE_SRC: path.join(dir, 'src', 'feature.lua') } });
+    if (r.status !== 0) problems.push(`src/feature.lua does not compile: ${(r.stderr || 'timed out').trim().replace(/^.*feature\.lua:/, 'line ')}`);
   }
-  return { problems, recipe, manifest, source, lua };
+  return { problems, recipe, manifest, source, cover, lua };
 }
 
 function luaValue(v) {
-  if (typeof v === 'string') return JSON.stringify(v);   // settings text is [A-Za-z0-9 ._-] only
+  if (typeof v === 'string') return luaString(v);
   if (typeof v === 'number') return String(v);
   return v ? 'true' : 'false';
 }
-const luaString = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+// A Lua string literal for any text: quotes, backslashes and control characters escaped.
+const luaString = (s) => `"${String(s).replace(/[\\"\u0000-\u001f\u007f]/g, (c) => `\\${String(c.charCodeAt(0)).padStart(3, '0')}`)}"`;
 
 const commands = {
   init(id, folder) {
     if (!id || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('Usage: ec-feature init <id> [folder]   (id: 2-40 of a-z, 0-9 and -)');
     const dest = path.resolve(folder || id);
-    if (fs.existsSync(dest) && fs.readdirSync(dest).length) die(`${dest} is not empty.`);
-    const name = id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+    const template = path.join(SDK, 'template');
+    if ((dest + path.sep).toLowerCase().startsWith(template.toLowerCase() + path.sep)) die('Choose a folder outside the SDK\'s template.');
+    if (fs.existsSync(dest)) {
+      if (!fs.statSync(dest).isDirectory()) die(`${dest} is a file.`);
+      if (fs.readdirSync(dest).length) die(`${dest} is not empty.`);
+    }
+    const name = id.split('-').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
     const walk = (from, to) => {
       fs.mkdirSync(to, { recursive: true });
       for (const e of fs.readdirSync(from, { withFileTypes: true })) {
@@ -76,7 +127,7 @@ const commands = {
         else fs.writeFileSync(target, fs.readFileSync(path.join(from, e.name), 'utf8').replace(/\{\{id\}\}/g, id).replace(/\{\{name\}\}/g, name));
       }
     };
-    walk(path.join(SDK, 'template'), dest);
+    walk(template, dest);
     say(`Created ${dest}`);
     say('Next: edit hooks.json (your game file and functions), src/feature.lua and test/, then run ec-feature check and ec-feature test.');
   },
@@ -95,23 +146,32 @@ const commands = {
   test(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.check(dir);
-    if (!r.lua) die('LuaJIT (or Lua 5.1) is needed to run tests: install it and put it on PATH, or set EC_LUAJIT to its full path.');
+    if (!r.lua) die('LuaJIT is needed to run tests: install it and put it on PATH, or set EC_LUAJIT to its full path.');
     const testDir = path.join(dir, 'test');
-    const tests = fs.existsSync(testDir) ? fs.readdirSync(testDir).filter((f) => /_test\.lua$/.test(f)).sort().map((f) => path.join(testDir, f)) : [];
-    if (!tests.length) die('No tests: add test/<something>_test.lua.');
-    const cfg = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-')), 'config.lua');
-    fs.writeFileSync(cfg, [
-      'return {',
-      `  feature = ${luaString(path.join(dir, 'src', 'feature.lua'))},`,
-      `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
-      `  settings = { ${Object.entries(r.recipe.settings).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
-      `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
-      `  tests = { ${tests.map(luaString).join(', ')} },`,
-      '}',
-    ].join('\n'));
-    const run = runLua(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { stdio: 'inherit' });
-    fs.rmSync(path.dirname(cfg), { recursive: true, force: true });
-    process.exit(run.status === 0 ? 0 : 1);
+    let names = [];
+    try { if (fs.lstatSync(testDir).isDirectory()) names = fs.readdirSync(testDir).filter((f) => /^[A-Za-z0-9._-]+_test\.lua$/.test(f)).sort(); } catch { /* none */ }
+    if (!names.length) die('No tests: add test/<something>_test.lua.');
+    // Each test file: a plain file inside the folder, plain Lua text.
+    try { for (const n of names) plainLua(utf8(readInside(dir, `test/${n}`, LIMITS.test), `test/${n}`), `test/${n}`); }
+    catch (err) { die(`  - ${err.message}`); }
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
+    try {
+      const cfg = path.join(work, 'config.lua');
+      fs.writeFileSync(cfg, [
+        'return {',
+        `  feature = ${luaString(path.join(dir, 'src', 'feature.lua'))},`,
+        `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
+        `  settings = { ${Object.entries(r.recipe.settings).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
+        `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
+        `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
+        '}',
+      ].join('\n'));
+      const run = runLua(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { stdio: 'inherit', timeout: TEST_TIMEOUT_MS });
+      if (run.error && run.error.code === 'ETIMEDOUT') die(`Tests stopped after ${TEST_TIMEOUT_MS / 1000} s: look for a loop that never ends.`);
+      process.exitCode = run.status === 0 ? 0 : 1;
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
   },
 
   build(folder) {
@@ -119,14 +179,24 @@ const commands = {
     const r = commands.check(dir);
     const manifest = { ...r.manifest, builtWith: { tool: 'ec-feature', version: VERSION } };
     const entries = [{ name: 'feature.dat', data: Buffer.from(JSON.stringify({ format: 1, recipe: r.recipe, source: r.source }), 'utf8') }];
-    if (fs.existsSync(path.join(dir, 'cover.png'))) {
+    if (r.cover) {
       manifest.thumbnail = 'cover.png';
-      entries.push({ name: 'cover.png', data: fs.readFileSync(path.join(dir, 'cover.png')) });
+      entries.push({ name: 'cover.png', data: r.cover });
     }
     entries.push({ name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2), 'utf8') });
-    const out = path.join(dir, 'dist', `${r.recipe.id}-${r.recipe.version}.c26pack`);
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, zip(entries));
+    // dist/ must be a real folder inside the feature folder; the pack is
+    // written beside it and renamed into place, never through a link.
+    const dist = path.join(dir, 'dist');
+    try {
+      const st = fs.lstatSync(dist);
+      if (st.isSymbolicLink() || !st.isDirectory()) die('dist must be a plain folder (not a link); remove it and build again.');
+    } catch (err) { if (err.code === 'ENOENT') fs.mkdirSync(dist); else throw err; }
+    if (!fs.realpathSync(dist).toLowerCase().startsWith(fs.realpathSync(dir).toLowerCase() + path.sep)) die('dist leads outside the feature folder.');
+    const out = path.join(dist, `${r.recipe.id}-${r.recipe.version}.c26pack`);
+    const tmp = path.join(dist, `.ec-build-${process.pid}.tmp`);
+    fs.writeFileSync(tmp, zip(entries), { flag: 'wx' });
+    try { if (fs.lstatSync(out).isSymbolicLink()) fs.unlinkSync(out); } catch { /* not there */ }
+    fs.renameSync(tmp, out);
     say(`Built ${out}`);
     say('Unsigned: it installs only in Extra Cover\'s developer mode (Settings → Troubleshooting), from this file.');
   },
@@ -140,20 +210,19 @@ const commands = {
   },
 };
 
-const [cmd, ...rest] = process.argv.slice(2);
-if (cmd === '--version' || cmd === '-v') { say(VERSION); process.exit(0); }
-if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
-  say('ec-feature ' + VERSION + ': build an Extra Cover feature on your own machine.');
+function help() {
+  say(`ec-feature ${VERSION}: build an Extra Cover feature on your own machine.`);
   say('  init <id> [folder]   start a feature from the template');
   say('  check [folder]       check feature.json, hooks.json and src/feature.lua');
   say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
   say('  submit               how to ask for a signed build');
   say('Docs: README.md, docs/TUTORIAL.md, docs/FORMAT.md');
-  process.exit(0);
 }
-if (!commands[cmd]) {
-  say('ec-feature init <id> [folder] | check [folder] | test [folder] | build [folder] | submit');
-  process.exit(cmd ? 1 : 0);
-}
-commands[cmd](...rest);
+
+const [cmd, ...rest] = process.argv.slice(2);
+if (cmd === '--version' || cmd === '-v') { say(VERSION); process.exit(0); }
+if (cmd === '--help' || cmd === '-h' || cmd === 'help') { help(); process.exit(0); }
+if (!commands[cmd]) { help(); process.exit(1); }
+try { commands[cmd](...rest); }
+catch (err) { die(err instanceof InputError ? `  - ${err.message}` : (err && err.message) || String(err)); }

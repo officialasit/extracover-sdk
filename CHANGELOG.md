@@ -18,7 +18,21 @@ All notable changes to the Extra Cover SDK. The format follows
   conduct, a security policy, issue and pull-request templates, and automated
   tests on every push.
 
+### Fixed
+- A `feature.json` with a byte-order mark is read; one that is `null` is a
+  problem, not a crash. `init` accepts ids ending in `-`. A test run that
+  registers no tests fails. No command at all exits non-zero.
+
 ### Security
+- `ec-feature test` runs test files in the same restricted environment as the
+  feature (an allowed list, not the whole global table), refuses a test file
+  that is bytecode, and stops after 60 seconds.
+- `check` and `build` read only plain files inside the feature folder (no
+  links or junctions leading out), check sizes before reading, refuse a
+  `cover.png` that is not a PNG, and write the pack through a temporary file.
+- `check` compiles the source only once nothing else is wrong.
+- The linter no longer misses a blocked name after `..` or after a Windows
+  (CRLF) string continuation.
 - LuaJIT is found by full path only, never in the current or the feature
   folder, and runs from a fresh private folder with `LUA_INIT` cleared.
 
