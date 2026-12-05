@@ -148,6 +148,9 @@ own game files. The full rules, limits and the test API are in
 - Keep match state in your own tables and clear it in `reset()`. Never keep a
   game object after the match it came from.
 - Don't edit game files or game globals; react to the calls you get.
+- Features run in ordinary offline matches only, unless `feature.json` says
+  `"runsIn": "anywhere"` (for features that cannot change play). Never online
+  or ranked by default.
 - Fail safe: if something you expect is missing, do nothing.
 
 ## Testing

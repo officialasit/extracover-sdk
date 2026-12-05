@@ -8,6 +8,8 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- `runsIn` in `feature.json`: features act only in ordinary offline matches
+  unless they say `"anywhere"`. Offline-only is the default.
 - `ec-feature --version` and `ec-feature --help`.
 - `check` names the LuaJIT it used and warns when it is not LuaJIT
   2.1.0-beta3, the version the game and Extra Cover use.

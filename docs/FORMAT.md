@@ -17,6 +17,7 @@ the feature, and by the signing review.
 | `author` | yes | Up to 120 characters. |
 | `description` | no | Up to 4000 characters. |
 | `settings` | no | Up to 32 values, each a number (within ±1e9), `true`/`false`, or text of up to 64 letters, digits, spaces and `. _ -`. Names: letters, digits, `_`, starting with a letter; not a Lua keyword. |
+| `runsIn` | no | Where the feature may act. `"offline"` (the default): only in ordinary offline matches, never online, ranked, co-op, nets or tutorials; outside such a match `update`, `onEvent` and `reset` are not called (`setup` always is). `"anywhere"`: in every match, for features that cannot change play (a display, a log). The signing review looks hard at every `"anywhere"`. |
 
 ## hooks.json
 

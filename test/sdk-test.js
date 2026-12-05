@@ -25,6 +25,9 @@ try {
   const H = { file: 'a/b.lua', anchors: [{ line: 'function A.b(', count: 1 }], hooks: [{ target: 'A.b', when: 'after', call: 'update' }] };
   const good = compose(F, H);
   ok(!good.problems.length && good.recipe.format === 1 && good.manifest.feature.unsigned === true && good.manifest.kind === 'feature', 'a good feature composes');
+  ok(good.recipe.runsIn === 'offline', 'with no runsIn a feature is offline-only');
+  ok(compose({ ...F, runsIn: 'anywhere' }, H).recipe.runsIn === 'anywhere' && !compose({ ...F, runsIn: 'anywhere' }, H).problems.length, 'runsIn "anywhere" is accepted');
+  ok(compose({ ...F, runsIn: 'online' }, H).problems.some((p) => /runsIn/.test(p)), 'any other runsIn is refused');
   for (const [f, h, what] of [
     [{ ...F, id: 'My Thing' }, H, 'an id with capitals and spaces'],
     [{ ...F, version: '1.0-beta' }, H, 'a version that is not numbers'],
