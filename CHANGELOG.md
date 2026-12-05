@@ -8,6 +8,8 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- `controls` in feature.json: settings players can change in Extra Cover
+  (slider, switch or list).
 - `events` in hooks.json: hear the game's own match events through
   `onGameEvent`; `f.gameEvent` in tests.
 - `more` in hooks.json: one feature can hook up to four game files, sharing one

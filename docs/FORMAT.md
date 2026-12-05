@@ -18,6 +18,34 @@ the feature, and by the signing review.
 | `description` | no | Up to 4000 characters. |
 | `settings` | no | Up to 32 values, each a number (within ±1e9), `true`/`false`, or text of up to 64 letters, digits, spaces and `. _ -`. Names: letters, digits, `_`, starting with a letter; not a Lua keyword. |
 | `runsIn` | no | Where the feature may act. `"offline"` (the default): only in ordinary offline matches, never online, ranked, co-op, nets or tutorials; outside such a match `update`, `onEvent` and `reset` are not called (`setup` always is). `"anywhere"`: in every match, for features that cannot change play (a display, a log). The signing review looks hard at every `"anywhere"`. |
+| `controls` | no | Up to 16 settings players may change in Extra Cover (see *Settings players can change*). |
+
+### Settings players can change
+
+Each entry in `controls` names a setting and how Extra Cover shows it. The
+setting's own value is the default.
+
+| Setting's value | Control | Fields |
+|---|---|---|
+| a number | a slider | `label`, `min`, `max`, optional `step`. The default must be inside `min`–`max`. |
+| `true`/`false` | a switch | `label` |
+| text | a list | `label`, `choices`: 2–12 texts, each once, including the default |
+
+Every control may have a `help` line. Labels are up to 40 characters and help
+up to 160, of letters, digits, spaces and `. , ' ( ) % & / + ? ! : -`.
+
+```json
+"settings": { "strength": 1, "flash": true },
+"controls": {
+  "strength": { "label": "Strength", "min": 0, "max": 2, "step": 0.1 },
+  "flash": { "label": "Flash on a wicket", "help": "Turn off if it distracts you" }
+}
+```
+
+A player's choice reaches your code in `ctx.settings`, like any setting.
+Extra Cover only ever passes a value inside the control (a number in range,
+`true`/`false`, one of the choices), so make sure every value in range is
+safe: the signing review checks it.
 
 ## hooks.json
 

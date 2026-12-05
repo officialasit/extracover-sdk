@@ -47,6 +47,11 @@ try {
   ok(compose(F, { ...EV, file: 'a/b.lua' }).problems.some((p) => /hooks: a list of 1/.test(p)), 'only in the event file may it have no hooks');
   ok(compose(F, { ...EV, events: ['bowling'] }).problems.some((p) => /not a game event name/.test(p)), 'event names are the game\'s');
   ok(compose(F, { ...H, events: ['BowlingStartEvent'] }).recipe.hooks.length === 1, 'hooks and events together');
+  const FC = { ...F, settings: { n: 1, on: true, s: 'calm' }, controls: { n: { label: 'Amount', min: 0, max: 2, step: 0.5 }, on: { label: 'On' }, s: { label: 'Style', choices: ['calm', 'loud'] } } };
+  ok(!compose(FC, H).problems.length && compose(FC, H).recipe.controls.s.choices.length === 2, 'controls players may change compose');
+  ok(compose({ ...FC, controls: { n: { label: 'Amount', min: 2, max: 3 } } }, H).problems.some((p) => /outside/.test(p)), 'a default outside its range is refused');
+  ok(compose({ ...FC, controls: { x: { label: 'X' } } }, H).problems.some((p) => /no setting/.test(p)), 'a control names a setting');
+  ok(compose({ ...FC, controls: { on: { label: '<b>' } } }, H).problems.some((p) => /plain text/.test(p)), 'labels are plain text');
   for (const [f, h, what] of [
     [{ ...F, id: 'My Thing' }, H, 'an id with capitals and spaces'],
     [{ ...F, version: '1.0-beta' }, H, 'a version that is not numbers'],
