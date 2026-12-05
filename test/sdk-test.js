@@ -45,6 +45,11 @@ try {
     ok(lint(src).length === 0, `allowed: ${src}`);
   }
   ok(lintNotes('return x["i".."o"]').length === 1 && lintNotes('return self.debug').length === 1 && lintNotes('return t[k]').length === 0, 'keys built at run time and .debug are noted for the review, plain keys are not');
+  // keys as Lua reads them: escapes, long brackets; fields across line breaks
+  for (const src of ['return x["\\105o"]', 'return x["\\x69o"]', 'return x["\\u{69}o"]', 'return x["i\\z  o"]', 'return x[ [[io]] ]', 'return x[ [==[_G]==] ]', 'return x.\nio', 'return x:\n  getmetatable()']) {
+    ok(lint(src).length > 0, `refused: ${JSON.stringify(src)}`);
+  }
+  ok(lint('return x["a\\tb"]').length === 0 && lintNotes('return x["a\\tb"]').length === 1, 'an escaped key that is harmless is allowed, but noted');
   const MORE = { ...H, more: [{ file: 'c/d.lua', anchors: [{ line: 'C = {}', count: 1 }], hooks: [{ target: 'C.d', when: 'before', call: 'event', event: 'go', reset: true }] }] };
   const cm = compose(F, MORE);
   ok(!cm.problems.length && cm.recipe.more[0].file === 'c/d.lua' && cm.recipe.more[0].hooks[0].reset === true, 'a feature can hook more game files');
