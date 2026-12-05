@@ -98,7 +98,7 @@ safe: the signing review checks it.
 | Field | Required | Rule |
 |---|---|---|
 | `file` | yes | One game Lua file, as its path in the game's gameplay scripts: `a-z`, `0-9`, `_` and `/`, ending `.lua`, at most 120 characters. |
-| `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line, up to 160 characters); `count` is how many times it occurs there (1–64). If a game update changes either, Extra Cover says your feature needs an update instead of installing it. |
+| `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line, up to 160 characters); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
 | `hooks` | yes | 1–16 hooks, below. |
 | `more` | no | Up to 3 further game files, each `{ "file", "anchors", "hooks" }` with the same rules. Each file appears once, and all files together hold at most 16 hooks. |
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
@@ -141,6 +141,7 @@ A hook:
 | `call` | `"update"`: calls `update(dt, ...)`. `"event"`: calls `onEvent(event, ...)`. `"prefix"` (with `when: "before"`): calls `prefix(event, ...)`, which may change the call. `"postfix"` (with `when: "after"`): calls `postfix(event, results, ...)`, which may change the results. See *Changing what the game does* below. |
 | `event` | For `event`, `prefix` and `postfix` hooks: a name of letters and digits, passed to your function so one function can serve several hooks. |
 | `reset` | Optional `true`: call `reset()` first (put it on the hook that starts a match). |
+| `optional` | Optional `true`: if a game update removes this function, leave this hook out and keep the rest of the feature working, instead of the whole feature needing an update. |
 
 The same target can be hooked once `before` and once `after`.
 

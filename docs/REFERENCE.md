@@ -49,7 +49,7 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 | Field | Type | Rule |
 |---|---|---|
 | `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
-| `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, 1-160 characters; `count` 1-64, how often it occurs. |
+| `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
 | `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`. |
 | `more` | array | Optional, at most 3 further `{ "file", "anchors", "hooks" }`, same rules. Each file once. 16 hooks in all files together. |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
@@ -63,6 +63,7 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 | `call` | `"update"`, `"event"`, `"prefix"` (needs `before`) or `"postfix"` (needs `after`). |
 | `event` | Required for `event`, `prefix`, `postfix`; absent for `update`. `^[A-Za-z][A-Za-z0-9]{0,31}$`. |
 | `reset` | Optional `true`: call `reset()` before this hook. |
+| `optional` | Optional `true`: if the game no longer has the function, the hook is left out and the feature still installs. |
 
 The same target may be hooked once `before` and once `after`, in each file.
 
@@ -176,6 +177,11 @@ shown. Outside `draw` the canvas does nothing.
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...} }` as drawn (needs `"overlay": true`). |
 | `f.errors()` | Errors so far. |
+
+## Game updates
+
+Built into each player's own files at install, matched by function names, so
+most updates need nothing from you; see [GAME_UPDATES.md](GAME_UPDATES.md).
 
 ## Examples
 

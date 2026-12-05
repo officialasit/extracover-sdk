@@ -15,6 +15,9 @@ All notable changes to the Extra Cover SDK. The format follows
   environment, is what keeps players safe.
 
 ### Added
+- `"optional": true` on a hook: left out if a game update removes its
+  function, while the rest of the feature keeps working. Anchors ignore the
+  decompiler's numbered names. `docs/GAME_UPDATES.md`.
 - README: the Extra Cover banner (light and dark), badges, and "What you can
   build" up front.
 - `overlay` in feature.json: draw boxes and text on screen every frame with

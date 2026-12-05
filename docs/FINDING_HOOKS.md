@@ -112,9 +112,13 @@ An anchor is a line copied exactly from the file, with how many times it
 appears. If a game update changes the file so the line moves or vanishes,
 Extra Cover says your feature "needs an update" instead of installing it into
 a file it no longer understands. Use one or two short, distinctive lines near
-your target, usually its `function ...(` line.
+your target, usually its `function ...(` line. The decompiler's numbered names
+(`var_10_3`, `arg_5_1`) are ignored when matching, but a line made mostly of
+them tells Extra Cover little: prefer lines with real names and strings.
 
 ## 8. After a game update
 
-Decompile the new build again and re-check every target and anchor (step 3).
-Raise your version, rebuild, and ask for a new signed build.
+Most updates need nothing from you: see [GAME_UPDATES.md](GAME_UPDATES.md).
+If your feature's card says "needs an update", decompile the new build again,
+re-check every target and anchor (step 3), raise your version, rebuild, and
+ask for a new signed build.

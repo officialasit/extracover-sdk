@@ -69,8 +69,10 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
   run tests from people you trust.
 - **Works with other mods.** Several features, cameras and gameplay packs can
   share the same game file.
-- **Updates are visible.** If a game update moves the function you hook,
-  Extra Cover says "needs an update" instead of breaking the game.
+- **Survives game updates.** Nothing of the game is in your pack: Extra Cover
+  builds your feature into each player's own files, follows renamed functions,
+  and leaves out only a feature that truly no longer fits, never the player's
+  other mods ([details](docs/GAME_UPDATES.md)).
 - **Your work, your credit.** You publish on GameBanana yourself; Extra Cover
   shows your name on every install.
 - **Agent-friendly.** [`AGENTS.md`](AGENTS.md) lets Claude, Codex or any coding

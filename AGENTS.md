@@ -73,6 +73,9 @@ a workaround.
   newer Lua or newer LuaJIT (`&`, `|`, `~`, `//`, `!=`, `continue`).
   `ec-feature check` compiles with the game's dialect when your LuaJIT matches.
 - One file, plain Lua text: no `#` first line, no byte 27 (write `"\27"`).
+- Write for game updates ([docs/GAME_UPDATES.md](docs/GAME_UPDATES.md)):
+  anchor on real names and strings, mark hooks the feature can live without
+  `"optional": true`, and check the type of every argument and result you use.
 - Never invent hook targets: each must be defined exactly once in the real
   game file, and the file must be one the game loads.
 - Don't edit the SDK to make a check pass; fix the feature.
