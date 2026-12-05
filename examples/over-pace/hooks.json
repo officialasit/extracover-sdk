@@ -1,0 +1,15 @@
+{
+  "file": "rules/match/example_match.lua",
+  "anchors": [{ "line": "function ExampleMatch.startOver(", "count": 1 }],
+  "hooks": [
+    { "target": "ExampleMatch.startOver", "when": "before", "call": "event", "event": "overStart" },
+    { "target": "ExampleMatch.start", "when": "before", "call": "event", "event": "matchStart", "reset": true }
+  ],
+  "more": [
+    {
+      "file": "sim/hud/example_hud.lua",
+      "anchors": [{ "line": "function ExampleHud.update(", "count": 1 }],
+      "hooks": [{ "target": "ExampleHud.update", "when": "after", "call": "update" }]
+    }
+  ]
+}

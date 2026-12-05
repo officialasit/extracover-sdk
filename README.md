@@ -9,7 +9,7 @@
 ![LuaJIT 2.1.0-beta3](https://img.shields.io/badge/LuaJIT-2.1.0--beta3-4A8BF5)
 ![Status: v0.1](https://img.shields.io/badge/status-v0.1-FFB547)
 
-[Quick start](#quick-start) · [Tutorial](docs/TUTORIAL.md) · [Commands](#commands) · [Writing a feature](#writing-a-feature) · [Format reference](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [Resources](docs/RESOURCES.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
+[Quick start](#quick-start) · [Tutorial](docs/TUTORIAL.md) · [What a feature can do](#what-a-feature-can-do) · [Examples](examples/) · [Reference](docs/REFERENCE.md) · [Finding hooks](docs/FINDING_HOOKS.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -141,17 +141,36 @@ The names above are placeholders: hook the real file and functions from your
 own game files. The full rules, limits and the test API are in
 [docs/FORMAT.md](docs/FORMAT.md).
 
+### What a feature can do
+
+| Capability | How | Example |
+|---|---|---|
+| Run as the game runs, or when a function is called | `update` and `event` hooks | [template](template/) |
+| React to match moments the game announces (a boundary, a wicket, a delivery) | `events` in `hooks.json`, `onGameEvent` | [boundary-tally](examples/boundary-tally/) |
+| Change what the game does: new arguments, skip a function, replace its result | `prefix` and `postfix` hooks | [steady-hands](examples/steady-hands/) |
+| Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
+| Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
+| Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
+
+Not possible: drawing new things on screen, adding pictures or sounds,
+changing the game's native engine code, or hooking local functions. To find
+the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md);
+every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
+
 ### The rules in one minute
 
 - No `io`, `os`, `ffi`, `debug`, `require`, `package`, `load*`, `dofile`,
   `getfenv`/`setfenv`, `_G`, `rawset`, `collectgarbage`. Log with `ctx.log`.
 - Keep match state in your own tables and clear it in `reset()`. Never keep a
   game object after the match it came from.
-- Don't edit game files or game globals; react to the calls you get.
+- Don't edit game files or game globals. Change behaviour only through what a
+  `prefix` or `postfix` returns.
 - Features run in ordinary offline matches only, unless `feature.json` says
   `"runsIn": "anywhere"` (for features that cannot change play). Never online
   or ranked by default.
-- Fail safe: if something you expect is missing, do nothing.
+- Fail safe: if something you expect is missing, do nothing (for a `prefix`
+  or `postfix`, return nothing: the game then behaves as stock).
+- Check what you read back from `ctx.store`: the player can edit the file.
 
 ## Testing
 
@@ -168,7 +187,9 @@ end)
 
 `load_feature` loads your module the way Extra Cover does, restricted
 environment included. Available: `test`, `expect`, `expect_eq`, `expect_near`,
-`load_feature`.
+`load_feature`; `f` has `update`, `event`, `gameEvent`, `prefix`, `postfix`,
+`reset`, `stored` and `errors`. The full list is in
+[docs/REFERENCE.md](docs/REFERENCE.md).
 
 ## Getting it signed and published
 
@@ -186,8 +207,9 @@ Nothing else is ever pushed to your repository.
 
 ```
 my-feature/
-├── feature.json        id, name, version, author, description, settings
-├── hooks.json          the game file and functions it runs from
+├── feature.json        id, name, version, author, description, settings,
+│                       controls, runsIn, store
+├── hooks.json          the game files, functions and events it runs from
 ├── src/feature.lua     the feature
 ├── test/*_test.lua     tests
 ├── cover.png           optional cover art (768 KB at most)

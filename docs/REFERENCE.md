@@ -1,0 +1,158 @@
+# Reference (everything on one page)
+
+The whole feature format, API and limits in one place, for quick lookup and
+for coding agents. [FORMAT.md](FORMAT.md) explains the same rules with more
+words; when the two differ, `ec-feature check` is right and this page is a
+bug.
+
+## Project layout
+
+```
+feature.json        what the feature is, its settings
+hooks.json          where it runs: game files, hooks, game events
+src/feature.lua     the feature: one Lua module (plain text, at most 1 MB)
+test/*_test.lua     tests, run by `ec-feature test`
+cover.png           optional cover picture (at most 768 KB)
+```
+
+Commands: `ec-feature init <id> [folder]`, `check`, `test`, `build`, `submit`.
+LuaJIT is found on `PATH` or through `EC_LUAJIT`.
+
+## feature.json
+
+| Field | Type | Rule |
+|---|---|---|
+| `id` | string | `^[a-z0-9][a-z0-9-]{1,39}$`. Never changes after publishing. |
+| `name` | string | Required, at most 120 characters. |
+| `version` | string | `^\d{1,4}(\.\d{1,4}){0,3}$`. Raise it for every release. |
+| `author` | string | Required, at most 120. |
+| `description` | string | Optional, at most 4000. |
+| `settings` | object | Optional, at most 32. Keys `^[A-Za-z][A-Za-z0-9_]{0,31}$`, not Lua keywords. Values: number (within ±1e9), boolean, or text `^[A-Za-z0-9 ._-]*$` up to 64. |
+| `runsIn` | string | `"offline"` (default) or `"anywhere"` (only for features that cannot change play). |
+| `controls` | object | Optional, 1-16. Key = a setting's name. See Controls. |
+| `store` | boolean | `true` gives `ctx.store`. |
+
+### Controls
+
+| Setting's value | Fields | Shown as |
+|---|---|---|
+| number | `label`, `min`, `max` (min < max, default inside), optional `step` (> 0, at most max - min) | slider |
+| boolean | `label` | switch |
+| text | `label`, `choices` (2-12, each once, default among them, each a valid setting text) | list |
+
+Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
+`^[A-Za-z0-9 .,'()%&/+?!:-]+$`. No other fields.
+
+## hooks.json
+
+| Field | Type | Rule |
+|---|---|---|
+| `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
+| `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, 1-160 characters; `count` 1-64, how often it occurs. |
+| `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set. |
+| `more` | array | Optional, at most 3 further `{ "file", "anchors", "hooks" }`, same rules. Each file once. 16 hooks in all files together. |
+| `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
+
+### A hook
+
+| Field | Rule |
+|---|---|
+| `target` | `Name.fn`, up to four parts (`[A-Za-z_][A-Za-z0-9_]{0,47}` each, no Lua keywords). Defined exactly once in its file. |
+| `when` | `"before"` or `"after"` the game's function. |
+| `call` | `"update"`, `"event"`, `"prefix"` (needs `before`) or `"postfix"` (needs `after`). |
+| `event` | Required for `event`, `prefix`, `postfix`; absent for `update`. `^[A-Za-z][A-Za-z0-9]{0,31}$`. |
+| `reset` | Optional `true`: call `reset()` before this hook. |
+
+The same target may be hooked once `before` and once `after`, in each file.
+
+## The module
+
+`src/feature.lua` returns a table. Every function is optional.
+
+| Function | Called |
+|---|---|
+| `setup(ctx)` | Once, when the feature starts. Runs in every match type. |
+| `update(dt, ...)` | From an `update` hook. `dt`: seconds since the last update (0 the first time), then the game function's arguments (`self` first for a method). |
+| `onEvent(name, ...)` | From an `event` hook. |
+| `onGameEvent(name, event, ...)` | For each game event in `events`, with what the game passes. |
+| `prefix(name, ...)` | From a `prefix` hook, before the game function. |
+| `postfix(name, results, ...)` | From a `postfix` hook. `results` is a copy with `results.n`. |
+| `reset()` | Before a hook marked `reset`, and at each new match for a feature with `events`. |
+
+With `runsIn` `"offline"` (default), only `setup` runs outside ordinary
+offline matches: nothing else is called online, ranked, co-op, in nets or
+tutorials.
+
+### Answers from prefix and postfix
+
+| From | Return | Effect |
+|---|---|---|
+| `prefix` | nothing | The game function runs as called. |
+| `prefix` | `"args", a, b, ...` | It runs with these arguments (include `self` first for a method). |
+| `prefix` | `"skip", r1, ...` | It does not run; the call returns these. |
+| `postfix` | nothing | Its results stand. |
+| `postfix` | `"replace", r1, ...` | The call returns these. |
+
+Any other answer counts as an error; an error, or a feature switched off,
+always gives the game's own behaviour.
+
+### ctx
+
+| Field | |
+|---|---|
+| `ctx.id`, `ctx.version` | From feature.json. |
+| `ctx.settings` | feature.json's settings, with the player's choices for any `controls`. |
+| `ctx.log(text)` | One line to `%TEMP%\extracover-feature-<id>.log` (400 characters a line, 2000 lines, 256 KB). |
+| `ctx.store` | Only with `"store": true`, below. |
+
+### ctx.store
+
+At most 64 values: numbers (not NaN or infinite), booleans, text up to 256
+characters; 8192 bytes in all. Keys `^%a[%w_]*$`, up to 32.
+
+| Call | |
+|---|---|
+| `get(key)` | The value or `nil`. |
+| `set(key, value)` | `true`, or `false` and a reason. `nil` removes. |
+| `keys()` | Sorted keys. |
+| `clear()` | Removes everything. |
+| `save()` | Writes, at most every 2 s (a later save goes out at the next call). Also saved at each reset and new match. |
+
+The file is on the player's PC and editable: check what you read back.
+
+## Code rules
+
+- These names read as `nil` and must not be used: `io`, `os`, `ffi`, `debug`,
+  `require`, `package`, `load`, `loadstring`, `loadfile`, `dofile`,
+  `getfenv`, `setfenv`, `_G`, `rawset`, `collectgarbage`, `newproxy`,
+  `module`, and Extra Cover's own `__ecFeatures`, `__ecFeatureRuntime`.
+- Lua 5.1 plus LuaJIT's `bit` library. No newer LuaJIT syntax.
+- One plain text file: no `#!` line, no byte 27 (write `"\27"`).
+- 25 errors switch the feature off until the next reset.
+- Keep match state in the module's own tables and clear it in `reset()`.
+  Never keep a game object (an event, a player, `self`) after the call it
+  came with.
+
+## Test API (`test/*_test.lua`)
+
+| | |
+|---|---|
+| `test(name, fn)` | A test. |
+| `expect(cond, msg)`, `expect_eq(a, b, msg)`, `expect_near(a, b, eps, msg)` | Checks. |
+| `load_feature{ settings, game, store }` | Loads the feature as Extra Cover does. `game`: pretend game globals; `store`: starting values (needs `"store": true`). |
+
+`load_feature` returns `f`:
+
+| | |
+|---|---|
+| `f.module`, `f.ctx`, `f.log` | The module, its ctx, the lines it logged. |
+| `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. |
+| `f.prefix(name, ...)`, `f.postfix(name, results, ...)` | The answer Extra Cover would act on, or nothing. |
+| `f.stored()` | A copy of the store. |
+| `f.errors()` | Errors so far. |
+
+## Examples
+
+[examples/](../examples/): events, saved data and a setting
+(`boundary-tally`); prefix/postfix with a slider (`steady-hands`); two game
+files (`over-pace`).

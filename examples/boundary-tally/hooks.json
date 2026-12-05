@@ -1,0 +1,6 @@
+{
+  "file": "listeners/vibration/vibration_listener.lua",
+  "anchors": [],
+  "hooks": [],
+  "events": ["BoundaryCrossEvent", "FallOfWicketEvent"]
+}

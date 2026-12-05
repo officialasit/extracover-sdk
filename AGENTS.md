@@ -1,38 +1,80 @@
 # Instructions for coding agents
 
 You are helping someone build an Extra Cover feature with this SDK. Read
-`README.md` and `docs/FORMAT.md` first; they are the rules.
+[docs/REFERENCE.md](docs/REFERENCE.md) first: it is every field, call and
+limit on one page. [docs/FORMAT.md](docs/FORMAT.md) explains the same rules,
+[docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md) how to choose game functions,
+and [examples/](examples/) has small complete features to copy from.
 
 ## Workflow
 
 1. `ec-feature init <id>` (or work in the existing feature folder).
-2. Ask the person which game file and functions the feature should run from,
-   or read them from game files they give you. Put them in `hooks.json`, with
-   an anchor line copied exactly from that file and its exact count.
-3. Write `src/feature.lua` against the module interface. Write tests in
-   `test/*_test.lua` that stand in for the game with plain tables.
-4. Loop until clean: `ec-feature check`, then `ec-feature test`.
-5. `ec-feature build`, and tell the person to try the pack in Extra Cover's
-   developer mode, then to report what they saw.
+2. Work out with the person what the feature should do, then pick the
+   capabilities it needs (table below). Ask before using `prefix`/`postfix`,
+   `runsIn: "anywhere"` or `store`: each gets a closer signing review.
+3. Find the game functions to hook in **their** decompiled game files
+   (docs/FINDING_HOOKS.md). Copy anchor lines exactly and count them. If you
+   cannot see the game files, ask for the relevant ones; never guess names.
+4. Write `src/feature.lua` against the module interface, and tests in
+   `test/*_test.lua` that stand in for the game with plain tables and cover
+   the behaviour, including the "do nothing" paths.
+5. Loop until clean: `ec-feature check`, then `ec-feature test`.
+6. `ec-feature build`, and tell the person to try the pack in Extra Cover's
+   developer mode and report what they saw (and the feature's log,
+   `%TEMP%\extracover-feature-<id>.log`).
+
+## Which capability
+
+| The feature needs to | Use | Example |
+|---|---|---|
+| Run as the game runs | an `update` hook | template |
+| Know when something happens (a call it can hook) | an `event` hook, `reset` on the match start | template |
+| React to a match moment the game announces | `events` in hooks.json, `onGameEvent` | boundary-tally |
+| Change a function's arguments or skip it | a `prefix` hook | steady-hands |
+| Change what a function returns | a `postfix` hook | steady-hands |
+| Hooks in more than one game file | `more` in hooks.json | over-pace |
+| Settings the player can change | `controls` in feature.json | steady-hands, boundary-tally |
+| Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
+| Act online, ranked or co-op | `"runsIn": "anywhere"`, only if it cannot change play | boundary-tally |
+
+It **cannot** draw new things on screen, add pictures or sounds, change
+native engine code, or hook local functions. Say so rather than attempting
+a workaround.
 
 ## Hard rules
 
 - Never use `io`, `os`, `ffi`, `debug`, `require`, `package`, `load*`,
-  `dofile`, `getfenv`, `setfenv`, `_G`, `rawset` or `collectgarbage`, and never
-  try to work around their absence (no reaching them through game tables).
+  `dofile`, `getfenv`, `setfenv`, `_G`, `rawset`, `collectgarbage`,
+  `newproxy`, `module`, `__ecFeatures` or `__ecFeatureRuntime`, and never try
+  to reach them another way (through game tables, metatables or strings).
   Log with `ctx.log`.
-- Never change the game's own tables or functions, and never write game files.
-  The feature reacts to the calls it gets.
-- Keep match state in the module's own tables, cleared in `reset()`. Never keep
-  a game object after its match.
+- Change the game's behaviour only through `prefix`/`postfix` answers. Never
+  assign to game tables, replace game functions or write game files.
+- Every `prefix`/`postfix` returns nothing unless it is sure: check the types
+  of the arguments and results it reads. Nothing is the game's own behaviour.
+- Keep match state in the module's own tables and clear it in `reset()`.
+  Never keep a game object (an event, a player, `self`) after the call it
+  came with: copy out numbers and text.
+- In `onGameEvent`, read only fields you have seen the game's own code read
+  from that event. Never invent event names: they must appear in the game's
+  Lua as `"...Event"` strings.
+- `ctx.store` values come back from a file the player can edit: check type
+  and range on every read. Store nothing personal.
+- Code must be safe at every value a `controls` range allows.
+- Keep the default `runsIn` (offline) for anything that can change play.
+- Lua 5.1 plus `bit` (LuaJIT 2.1.0-beta3): no operators or keywords from
+  newer Lua or newer LuaJIT (`&`, `|`, `~`, `//`, `!=`, `continue`).
+  `ec-feature check` compiles with the game's dialect when your LuaJIT matches.
 - One file, plain Lua text: no `#` first line, no byte 27 (write `"\27"`).
-- Never invent hook targets: they must exist exactly once in the real game file.
-- Don't edit the SDK itself to make a check pass; fix the feature.
+- Never invent hook targets: each must be defined exactly once in the real
+  game file, and the file must be one the game loads.
+- Don't edit the SDK to make a check pass; fix the feature.
 - Don't ask the person to turn on developer mode for a pack you did not build
   from their own folder.
 
 ## Done means
 
 `ec-feature check` and `ec-feature test` pass, the tests cover the feature's
-behaviour (not just that it loads), and the person has the built `.c26pack`
-with instructions to try it in developer mode.
+behaviour (not just that it loads), every game name came from the person's
+game files, and the person has the built `.c26pack` with instructions to try
+it in developer mode.

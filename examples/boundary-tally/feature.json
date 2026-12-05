@@ -1,0 +1,11 @@
+{
+  "id": "boundary-tally",
+  "name": "Boundary Tally",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Counts boundaries and wickets in every match, and keeps your lifetime totals.",
+  "runsIn": "anywhere",
+  "settings": { "logEachMatch": true },
+  "controls": { "logEachMatch": { "label": "Log each match", "help": "Write the match's totals to the feature log" } },
+  "store": true
+}

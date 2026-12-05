@@ -9,6 +9,9 @@
 --                       forget everything about the last one
 -- ctx.settings holds feature.json's settings; ctx.log(text) writes to the
 -- feature's own log. io, os, ffi, debug, require and load* are not available.
+-- A feature can also hear game events (onGameEvent), change what the game
+-- does (prefix, postfix), offer settings and remember things (ctx.store):
+-- see docs/REFERENCE.md and examples/ in the SDK.
 
 ---@type ExtraCoverFeature
 local M = {}

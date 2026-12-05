@@ -8,6 +8,10 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- Docs for every capability: `docs/REFERENCE.md` (everything on one page),
+  `docs/FINDING_HOOKS.md` (choosing game files, functions, events and anchors),
+  `llms.txt`, a rewritten `AGENTS.md`, and three worked examples in
+  `examples/` (run by `npm test`, as are the docs' links).
 - `store` in feature.json: `ctx.store` keeps a few values between sessions;
   `load_feature{ store = ... }` and `f.stored()` in tests.
 - `controls` in feature.json: settings players can change in Extra Cover

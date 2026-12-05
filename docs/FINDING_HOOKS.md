@@ -1,0 +1,120 @@
+# Finding hook points
+
+The hardest part of a new feature is choosing **which game file and which
+function** to hook. This SDK cannot ship the game's files, so you work from
+your own copy of Cricket 26. This page is how to get from "I want to change
+catching" to a `hooks.json` that Extra Cover accepts.
+
+## 1. Get the game's scripts as text
+
+The game's gameplay logic is Lua (LuaJIT 2.1 bytecode) packed inside its data
+files. You need it as readable text:
+
+1. Extract the gameplay script archive from your own install with a community
+   extraction tool (ask in the Cricket 26 modding community on GameBanana or
+   Discord for the current one).
+2. Decompile the bytecode with
+   [luajit-decompiler-v2](https://github.com/marsinator358/luajit-decompiler-v2):
+   `luajit-decompiler-v2 <input folder> -s -f -o <output folder>`.
+   Create the output folder first: the tool stops quietly if it is missing.
+
+Keep these files to yourself: they are the game's, not yours to share.
+
+## 2. Read decompiled code
+
+Decompiled names are generated, not the developers' own:
+
+```lua
+function ExampleHud.update(arg_5_0, arg_5_1)   -- arg_5_0 is self, arg_5_1 the first argument
+	local var_5_0 = arg_5_0.items
+	...
+end
+```
+
+- `arg_N_M` is argument `M` of function number `N` in the file. For a method
+  (called `obj:update(x)`), `arg_N_0` is `self`.
+- `var_N_M` are locals. Class, table and function names (`ExampleHud.update`)
+  are the real ones: those are what you hook.
+
+## 3. Pick a target Extra Cover can hook
+
+A target must be **defined exactly once** in its file, in one of these forms:
+
+```lua
+function Name.fn(...)
+function Name:fn(...)
+Name.fn = function(...)
+```
+
+Up to four parts are allowed (`Name.part.fn`). These **cannot** be hooked:
+
+- `local function helper(...)`: a local is invisible outside its file.
+- Functions built inside other functions (closures) and callbacks the game
+  creates while running.
+
+Check the count yourself, from the folder of decompiled files:
+
+```sh
+grep -c "function ExampleHud.update(" sim/hud/example_hud.lua      # macOS / Linux / Git Bash
+findstr /c:"function ExampleHud.update(" sim\hud\example_hud.lua   # Windows (count the lines)
+```
+
+## 4. Make sure the game loads the file
+
+A file being in the archive does not mean the game runs it. Some are
+leftovers nothing loads. Look for something that imports it:
+
+```sh
+grep -rn "sim.hud.example_hud" .
+```
+
+Files are loaded with `import("folder.sub.name")`. No importer, no hook calls,
+and your log stays empty. The quickest proof is a feature that only logs from
+`setup` and one `update` hook: if nothing appears in
+`%TEMP%\extracover-feature-<id>.log` after a match, pick another file.
+
+## 5. Choose the hook kind
+
+| You want to | Hook | Notes |
+|---|---|---|
+| Run every frame or on every call | `update` (`before` or `after`) | `update(dt, ...)` gets the seconds since the last call, then the function's arguments. |
+| Know that something happened | `event` | `onEvent(name, ...)`; mark the hook that starts a match `"reset": true`. |
+| Change a function's arguments, or replace it | `prefix` (`before`) | Return `"args", ...` or `"skip", ...`. |
+| Change what a function returns | `postfix` (`after`) | Return `"replace", ...`. |
+| React to a match moment without hooking anything | `events` in `hooks.json` | See below. |
+
+Good starting points are functions that run once per ball, per over or per
+match, and `update` functions of screens that are always shown in a match.
+Avoid functions that run thousands of times a frame: your code runs each time.
+
+## 6. Game events
+
+The game announces many moments by name: look for strings ending in `Event`:
+
+```sh
+grep -rhoE '"[A-Z][A-Za-z0-9]+Event"' . | sort | uniq -c | sort -rn
+```
+
+Listeners subscribe like this, which also shows what a callback receives:
+
+```lua
+arg_5_1:registerLocalTentativeEventListener(var_5_0, "BowlingStartEvent")
+```
+
+Put the names in `hooks.json` `events`; `onGameEvent(name, event, ...)` gets
+what the game passes. Only read fields you have seen the game's own code read
+from that event, and keep none of it after you return. The signing review
+rejects an event name the game's code never uses.
+
+## 7. Anchors
+
+An anchor is a line copied exactly from the file, with how many times it
+appears. If a game update changes the file so the line moves or vanishes,
+Extra Cover says your feature "needs an update" instead of installing it into
+a file it no longer understands. Use one or two short, distinctive lines near
+your target, usually its `function ...(` line.
+
+## 8. After a game update
+
+Decompile the new build again and re-check every target and anchor (step 3).
+Raise your version, rebuild, and ask for a new signed build.

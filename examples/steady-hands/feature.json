@@ -1,0 +1,11 @@
+{
+  "id": "steady-hands",
+  "name": "Steady Hands",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Makes a (placeholder) catch chance kinder, by an amount the player chooses.",
+  "settings": { "help": 0.25, "floor": 0.05 },
+  "controls": {
+    "help": { "label": "How much kinder", "min": 0, "max": 0.5, "step": 0.05, "help": "0 plays exactly as the game does" }
+  }
+}

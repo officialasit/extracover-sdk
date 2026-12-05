@@ -7,6 +7,9 @@ the format, the limits and the code rules. What needs the game file itself
 the file still decompiling exactly) is checked by Extra Cover when it installs
 the feature, and by the signing review.
 
+For everything on one page, see [REFERENCE.md](REFERENCE.md); for working
+code, [examples/](../examples/).
+
 ## feature.json
 
 | Field | Required | Rule |

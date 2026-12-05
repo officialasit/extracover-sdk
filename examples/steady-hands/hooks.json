@@ -1,0 +1,8 @@
+{
+  "file": "ai/fielding/example_catching.lua",
+  "anchors": [{ "line": "function ExampleCatching.chance(", "count": 1 }],
+  "hooks": [
+    { "target": "ExampleCatching.chance", "when": "before", "call": "prefix", "event": "chance" },
+    { "target": "ExampleCatching.chance", "when": "after", "call": "postfix", "event": "chance" }
+  ]
+}

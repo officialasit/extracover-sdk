@@ -34,9 +34,10 @@ publish.
 
 ## 3. Choose where it runs
 
-A feature runs from functions in **one** of the game's Lua files. Open the
-game file you are interested in, in your own decompiled copy of the game's
-scripts, and pick:
+This feature runs from functions in one of the game's Lua files (a feature
+can use up to four). Open the game file you are interested in, in your own
+decompiled copy of the game's scripts ([FINDING_HOOKS.md](FINDING_HOOKS.md)
+explains how to get one and how to choose), and pick:
 
 - a function the game calls **every frame** during a match, for `update`;
 - a function it calls **once as a match ends** (or starts), for an event that
@@ -144,3 +145,16 @@ Extra Cover disable the old one before installing the new one.
 
 When it works, run `node ../extracover-sdk/bin/ec-feature.js submit` for the
 steps to get a signed build, which every player can install from GameBanana.
+
+## 8. Going further
+
+The timer only watches. A feature can also:
+
+- react to the game's own match events (a boundary, a wicket, a delivery);
+- change what the game does, with `prefix` and `postfix` hooks;
+- offer settings players change in Extra Cover;
+- remember things between sessions;
+- work across several game files.
+
+Each has a small complete example in [examples/](../examples/), and every
+field and limit is in [REFERENCE.md](REFERENCE.md).

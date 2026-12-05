@@ -1,0 +1,27 @@
+# Extra Cover SDK
+
+> Build, test and package Lua "features" for Extra Cover, the Cricket 26 mod manager. A feature is one Lua module plus two JSON files (feature.json, hooks.json); Extra Cover runs it inside the game from hooks on named game functions and from the game's own match events. Zero dependencies: Node.js 18+ and LuaJIT.
+
+Start with the one-page reference; read AGENTS.md before writing code for someone.
+
+## Docs
+
+- [Reference](docs/REFERENCE.md): every field, call, answer and limit on one page
+- [Agent instructions](AGENTS.md): workflow, which capability to use, hard rules
+- [Format](docs/FORMAT.md): the same rules, explained
+- [Finding hook points](docs/FINDING_HOOKS.md): choosing game files, functions, events and anchors
+- [Tutorial](docs/TUTORIAL.md): a first feature, end to end
+- [Compatibility](docs/COMPATIBILITY.md): versions and what counts as breaking
+
+## Examples
+
+- [boundary-tally](examples/boundary-tally/): game events, saved data, a switch
+- [steady-hands](examples/steady-hands/): prefix and postfix hooks, a slider
+- [over-pace](examples/over-pace/): one feature over two game files
+- [template](template/): what `ec-feature init` creates
+
+## Optional
+
+- [Resources](docs/RESOURCES.md): Lua, LuaJIT and XAML references
+- [Types](template/types/extracover.lua): Lua Language Server definitions of the API
+- [Changelog](CHANGELOG.md)

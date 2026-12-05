@@ -1,0 +1,9 @@
+{
+  "id": "over-pace",
+  "name": "Over Pace",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Logs how long each over takes, using one hook in a match file and one in a HUD file.",
+  "runsIn": "anywhere",
+  "settings": { "slowOver": 240 }
+}

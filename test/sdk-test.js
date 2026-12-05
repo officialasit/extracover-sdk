@@ -220,6 +220,45 @@ try {
     ok(findLua({ untrusted: [p2], env: { PATH: p2 } }) === null, 'an interpreter inside the feature folder is never used, even on PATH');
     ok(findLua({ env: { PATH: 'relative/bin', EC_LUAJIT: undefined } }) === null && findLua({ env: { EC_LUAJIT: exe } }) === null, 'relative PATH entries and a relative EC_LUAJIT are ignored');
     ok(findLua({ env: { PATH: path.dirname(lua) } }) === path.join(path.dirname(lua), exe) && path.isAbsolute(lua), 'the interpreter is found by absolute path');
+
+    // Every example passes check and test, so the docs' working code stays working.
+    const EX = path.join(__dirname, '..', 'examples');
+    for (const name of fs.readdirSync(EX).filter((d) => fs.statSync(path.join(EX, d)).isDirectory())) {
+      const c = cli('check', path.join(EX, name));
+      const t = cli('test', path.join(EX, name));
+      ok(c.status === 0 && t.status === 0 && /, 0 failed/.test(t.stdout), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+    }
+  }
+
+  // ---------------------------------------------------------------- the docs
+  // Every relative link in the docs leads to a file that exists.
+  const ROOT = path.join(__dirname, '..');
+  const docFiles = ['README.md', 'AGENTS.md', 'llms.txt', 'CONTRIBUTING.md', 'examples/README.md',
+    ...fs.readdirSync(path.join(ROOT, 'docs')).map((f) => `docs/${f}`),
+    ...fs.readdirSync(path.join(ROOT, 'examples')).filter((d) => fs.existsSync(path.join(ROOT, 'examples', d, 'README.md'))).map((d) => `examples/${d}/README.md`)];
+  const broken = [];
+  for (const rel of docFiles) {
+    const text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const target = m[1].split('#')[0];
+      if (!target || /^[a-z]+:/i.test(target)) continue;
+      if (!fs.existsSync(path.resolve(path.dirname(path.join(ROOT, rel)), target))) broken.push(`${rel} → ${m[1]}`);
+    }
+  }
+  ok(!broken.length, `every relative link in the docs works (${broken.join(', ')})`);
+  // The reference and the agent instructions name every blocked name, and
+  // the reference states every limit the format enforces.
+  const { BLOCKED } = require('../lib/lint.js');
+  const ref = fs.readFileSync(path.join(ROOT, 'docs', 'REFERENCE.md'), 'utf8');
+  const agents = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
+  const missing = BLOCKED.filter((b) => !ref.includes(`\`${b}\``) || !(agents.includes(`\`${b}\``) || (/^load/.test(b) && agents.includes('`load*`'))));
+  ok(!missing.length, `REFERENCE.md and AGENTS.md list every blocked name (${missing.join(', ')})`);
+  const { LIMITS } = require('../lib/format.js');
+  const unstated = Object.entries(LIMITS).filter(([, v]) => !ref.includes(String(v)));
+  ok(!unstated.length, `REFERENCE.md states every format limit (${unstated.map(([k, v]) => `${k}=${v}`).join(', ')})`);
+  // Every capability of the format is in the agent instructions, the README and the reference.
+  for (const word of ['prefix', 'postfix', 'events', 'onGameEvent', 'more', 'controls', 'store', 'runsIn']) {
+    ok([agents, ref, fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')].every((t) => t.includes(word)), `"${word}" is documented for people and agents`);
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
