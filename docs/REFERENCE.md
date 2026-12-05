@@ -140,8 +140,17 @@ shown. Outside `draw` the canvas does nothing.
 
 - These names read as `nil` and must not be used: `io`, `os`, `ffi`, `debug`,
   `require`, `package`, `load`, `loadstring`, `loadfile`, `dofile`,
-  `getfenv`, `setfenv`, `_G`, `rawset`, `collectgarbage`, `newproxy`,
-  `module`, and Extra Cover's own `__ecFeatures`, `__ecFeatureRuntime`.
+  `getfenv`, `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`,
+  `collectgarbage`, `newproxy`, `module`, the game loader's `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`, `import`, `register`, `importGameSpecific`, `loadTemp`, `reloadPackages`, `reloadPackage`, `unloadPackage`, `addPackage`, `loadDataFile`, `registerOnReload`, `createTempLoadedTable`, `destroyTempLoadedTable`, `hasTempLoadedTable`, `popTempClassesTable`, and
+  Extra Cover's own `__ecFeatures`, `__ecFeatureRuntime`.
+- As fields or `[" "]` keys, `check` also refuses `io`, `os`, `ffi`, `package`,
+  `_G`, `_ENV`, `loadstring`, `loadfile`, `dofile`, `getfenv`, `setfenv`,
+  `rawset`, `collectgarbage`, `newproxy`, `require`, `getmetatable`,
+  `loadPackage`, `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`
+  (`x.io`, `x["os"]`), and notes `.debug`, `.jit` and keys built at run time
+  inside `[ ]` for the review.
+- Game modules (the tables a game file `import`s, such as `sidehelper`) reach
+  a feature read-only: their values and functions work, writes fail.
 - Lua 5.1 plus LuaJIT's `bit` library. No newer LuaJIT syntax.
 - One plain text file: no `#!` line, no byte 27 (write `"\27"`).
 - 25 errors switch the feature off until the next reset.

@@ -45,10 +45,13 @@ a workaround.
 ## Hard rules
 
 - Never use `io`, `os`, `ffi`, `debug`, `require`, `package`, `load*`,
-  `dofile`, `getfenv`, `setfenv`, `_G`, `rawset`, `collectgarbage`,
-  `newproxy`, `module`, `__ecFeatures` or `__ecFeatureRuntime`, and never try
-  to reach them another way (through game tables, metatables or strings).
-  Log with `ctx.log`.
+  `dofile`, `getfenv`, `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`,
+  `collectgarbage`, `newproxy`, `module`, the game loader's `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`, `import`, `register`, `importGameSpecific`, `loadTemp`, `reloadPackages`, `reloadPackage`, `unloadPackage`, `addPackage`, `loadDataFile`, `registerOnReload`, `createTempLoadedTable`, `destroyTempLoadedTable`, `hasTempLoadedTable`, `popTempClassesTable`,
+  `__ecFeatures` or `__ecFeatureRuntime`, and never try to reach them
+  another way: not as fields (`x.io`, `x["os"]`), not through game modules,
+  metatables or names built from strings. Log with `ctx.log`.
+- The restricted environment catches mistakes; the signing review is the
+  security boundary. Write code a reviewer can read at a glance: no tricks.
 - Change the game's behaviour only through `prefix`/`postfix` answers. Never
   assign to game tables, replace game functions or write game files.
 - Every `prefix`/`postfix` returns nothing unless it is sure: check the types

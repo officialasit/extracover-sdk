@@ -7,6 +7,13 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Security
+- `check` now also refuses blocked names used as fields or `[" "]` keys
+  (`x.io`), refuses `_ENV`, `getmetatable`, `jit` and the game loader's
+  tables and functions, and notes keys built at run time for the review.
+  The docs now say plainly that the signing review, not the restricted
+  environment, is what keeps players safe.
+
 ### Added
 - `overlay` in feature.json: draw boxes and text on screen every frame with
   `draw(canvas, dt)`; `f.draw(dt)` in tests; the `corner-tally` example.

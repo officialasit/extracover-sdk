@@ -35,6 +35,16 @@ try {
   ok(compose(F, { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'prefix' }] }).problems.length > 0, 'and each names itself');
   ok(lint('local t = __ecFeatures\nreturn {}').length === 1, 'Extra Cover\'s own match record is off limits');
   ok(lint('local t = __ecFeatureRuntime\nreturn {}').length === 1, 'and so is its list of running features');
+  // the ways round the blocked names (security review): through game modules, metatables, keys
+  const { notes: lintNotes } = require('../lib/lint.js');
+  for (const src of ['return sidehelper.io', 'return a.b.os', 'return x["os"]', "return x['_G']", 'return getmetatable(_ENV)', 'return _ENV', 'return LOADED',
+    'return REGISTERED', 'return import("x")', 'return jit', 'return a:getfenv()', 'return x.loadPackage']) {
+    ok(lint(src).length > 0, `refused: ${src}`);
+  }
+  for (const src of ['return t:register(x)', 'return obj:load(p)', 'return config.osTime', 'return self.osd', 'local os_x = 1 return os_x']) {
+    ok(lint(src).length === 0, `allowed: ${src}`);
+  }
+  ok(lintNotes('return x["i".."o"]').length === 1 && lintNotes('return self.debug').length === 1 && lintNotes('return t[k]').length === 0, 'keys built at run time and .debug are noted for the review, plain keys are not');
   const MORE = { ...H, more: [{ file: 'c/d.lua', anchors: [{ line: 'C = {}', count: 1 }], hooks: [{ target: 'C.d', when: 'before', call: 'event', event: 'go', reset: true }] }] };
   const cm = compose(F, MORE);
   ok(!cm.problems.length && cm.recipe.more[0].file === 'c/d.lua' && cm.recipe.more[0].hooks[0].reset === true, 'a feature can hook more game files');
@@ -76,7 +86,7 @@ try {
   // ---------------------------------------------------------------- lint
   ok(lint('local M = {}\nreturn M\n').length === 0, 'a clean module passes');
   ok(lint('local t = os.time()\nreturn {}').some((p) => p.line === 1 && /"os"/.test(p.text)), 'os is flagged with its line');
-  ok(lint('local x = self.os\nlocal y = obj:io()\nreturn {}').length === 0, 'fields named os/io are fine');
+  ok(lint('local x = self.os\nlocal y = obj:io()\nreturn {}').length === 2, 'fields named os/io are refused too: through a game module they are the real ones');
   ok(lint('-- os.exit()\nlocal s = "io.open" --[[ require ]]\nlocal l = [==[ debug ]==]\nreturn {}').length === 0, 'names in comments and strings are fine');
   ok(lint('local f = loadstring("x")\nreturn {}').length === 1, 'loadstring is flagged');
   ok(lint('#!/usr/bin/lua\nreturn {}').length === 1 && lint('local s = "\u001b"\nreturn {}').length === 1, 'a "#" first line and byte 27 are flagged');

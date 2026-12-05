@@ -26,8 +26,11 @@ safely beside every other mod.
 
 - **No game files to ship.** You describe *where* your feature hooks in
   (`hooks.json`); Extra Cover builds it into each player's own copy of the game.
-- **Safe by default.** Features get no file or system libraries, and switch
-  themselves off after repeated errors instead of crashing the game.
+- **Reviewed before players get it.** Every signed feature is read by a person,
+  with tooling that flags anything that reaches past the rules. Inside the game,
+  file and system libraries are hidden and a feature switches itself off after
+  repeated errors: guard rails against mistakes, while the review is what keeps
+  players safe.
 - **Safe to test.** `ec-feature test` runs your feature and your tests in the
   same restricted environment: no files, no programs, no loaders. Even so, only
   run tests from people you trust.

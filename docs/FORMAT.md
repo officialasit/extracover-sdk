@@ -181,7 +181,17 @@ closely, so keep them small and explain them in your description.
 
 - **Not available** (they read as `nil`): `io`, `os`, `ffi`, `debug`,
   `require`, `package`, `load`, `loadstring`, `loadfile`, `dofile`, `getfenv`,
-  `setfenv`, `_G`, `rawset`, `collectgarbage`, `newproxy`, `module`.
+  `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`, `collectgarbage`,
+  `newproxy`, `module`, and the game loader's tables and functions (`LOADED`,
+  `REGISTERED`, `import`, ...: the full list is in [REFERENCE.md](REFERENCE.md)).
+  Don't reach them another way either (`x.io`, `x["os"]`): `check` refuses it.
+- **Game modules are read-only.** A module a game file imports (such as
+  `sidehelper`) reaches your code as a read-only view: read its values and
+  call its functions, never change it.
+- **These rules catch mistakes; the review keeps players safe.** Everything
+  runs inside the game's own Lua, so no list of names can wall a feature off
+  completely. That is why every feature is read by a person before it is
+  signed, and why code that reaches for anything past these rules is refused.
 - **Globals you create stay yours**; the game's globals are readable. Don't
   change the game's tables or functions: react to the calls you get.
 - **State per match.** Keep it in your own tables and clear it in `reset()`.

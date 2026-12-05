@@ -18,7 +18,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { compose } = require('../lib/format.js');
-const { lint, BLOCKED } = require('../lib/lint.js');
+const { lint, notes: lintNotes, BLOCKED } = require('../lib/lint.js');
 const { zip } = require('../lib/zip.js');
 const { findLua, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
 
@@ -84,6 +84,7 @@ function inspect(dir) {
   try { source = utf8(readInside(dir, 'src/feature.lua', LIMITS.source), 'src/feature.lua'); }
   catch (err) { problems.push(err.message); }
   if (source !== null) for (const p of lint(source)) problems.push(`src/feature.lua:${p.line}: ${p.text}`);
+  const reviewNotes = source !== null ? lintNotes(source).map((p) => `src/feature.lua:${p.line}: ${p.text}`) : [];
   let cover = null;
   try {
     cover = readInside(dir, 'cover.png', LIMITS.cover, { optional: true });
@@ -97,7 +98,7 @@ function inspect(dir) {
       { env: { EC_FEATURE_SRC: path.join(dir, 'src', 'feature.lua') } });
     if (r.status !== 0) problems.push(`src/feature.lua does not compile: ${(r.stderr || 'timed out').trim().replace(/^.*feature\.lua:/, 'line ')}`);
   }
-  return { problems, recipe, manifest, source, cover, lua };
+  return { problems, notes: reviewNotes, recipe, manifest, source, cover, lua };
 }
 
 function luaValue(v) {
@@ -137,6 +138,7 @@ const commands = {
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
     const parts = [r.recipe, ...(r.recipe.more || [])];
     say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
+    if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
     if (r.lua) {
       const v = luaVersion(r.lua);
       if (!v.game) say(`Note: checked with ${v.line}. Extra Cover compiles with ${GAME_LUAJIT}, which refuses newer syntax (bit operators like & and |, continue, !=). Avoid it, or check with ${GAME_LUAJIT}.`);
