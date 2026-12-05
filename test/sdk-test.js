@@ -28,6 +28,12 @@ try {
   ok(good.recipe.runsIn === 'offline', 'with no runsIn a feature is offline-only');
   ok(compose({ ...F, runsIn: 'anywhere' }, H).recipe.runsIn === 'anywhere' && !compose({ ...F, runsIn: 'anywhere' }, H).problems.length, 'runsIn "anywhere" is accepted');
   ok(compose({ ...F, runsIn: 'online' }, H).problems.some((p) => /runsIn/.test(p)), 'any other runsIn is refused');
+  const PF = { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'prefix', event: 'b' }, { target: 'A.b', when: 'after', call: 'postfix', event: 'b' }] };
+  ok(!compose(F, PF).problems.length && compose(F, PF).recipe.hooks[0].event === 'b', 'prefix and postfix hooks compose, with their names');
+  ok(compose(F, { ...H, hooks: [{ target: 'A.b', when: 'after', call: 'prefix', event: 'b' }] }).problems.some((p) => /prefix hook runs "before"/.test(p)), 'a prefix must run before');
+  ok(compose(F, { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'postfix', event: 'b' }] }).problems.some((p) => /postfix hook runs "after"/.test(p)), 'a postfix must run after');
+  ok(compose(F, { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'prefix' }] }).problems.length > 0, 'and each names itself');
+  ok(lint('local t = __ecFeatures\nreturn {}').length === 1, 'Extra Cover\'s own match record is off limits');
   for (const [f, h, what] of [
     [{ ...F, id: 'My Thing' }, H, 'an id with capitals and spaces'],
     [{ ...F, version: '1.0-beta' }, H, 'a version that is not numbers'],
@@ -115,6 +121,30 @@ try {
     ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
     const { luaVersion } = require('../lib/lua.js');
     const v = luaVersion(lua);
+    // prefix / postfix in tests: the answer Extra Cover would act on
+    const p6 = path.join(tmp, 'p6');
+    cli('init', 'p-six', p6);
+    fs.writeFileSync(path.join(p6, 'hooks.json'), JSON.stringify({ file: 'sim/x.lua', hooks: [{ target: 'X.add', when: 'before', call: 'prefix', event: 'add' }, { target: 'X.add', when: 'after', call: 'postfix', event: 'add' }] }));
+    fs.writeFileSync(path.join(p6, 'src', 'feature.lua'), 'local M = {}\nlocal calls = 0\nfunction M.prefix(name, self, a, b) calls = calls + 1 if a == 1 then return "skip", 100 end if a == 2 then return "args", self, 20, b end if a == 3 then return "nonsense" end end\nfunction M.postfix(name, r) if r[1] == 7 then return "replace", 70 end end\nfunction M.calls() return calls end\nreturn M\n');
+    fs.writeFileSync(path.join(p6, 'test', 'feature_test.lua'), [
+      'test("prefix answers", function()',
+      '  local f = load_feature()',
+      '  local v, x = f.prefix("add", {}, 1, 1) expect_eq(v, "skip") expect_eq(x, 100)',
+      '  local w, s, a = f.prefix("add", {}, 2, 5) expect_eq(w, "args") expect_eq(a, 20)',
+      '  expect_eq(f.prefix("add", {}, 5, 5), nil)',
+      '  expect_eq(f.prefix("add", {}, 3, 3), nil, "a verb Extra Cover does not accept gives nil")',
+      '  expect_eq(f.errors(), 1, "and counts as an error")',
+      '  expect_eq(f.module.calls(), 4, "called exactly once per hook call")',
+      'end)',
+      'test("postfix answers", function()',
+      '  local f = load_feature()',
+      '  local v, r = f.postfix("add", { n = 1, 7 }) expect_eq(v, "replace") expect_eq(r, 70)',
+      '  expect_eq(f.postfix("add", { n = 1, 8 }), nil)',
+      'end)',
+    ].join('\n'));
+    const pf = cli('test', p6);
+    ok(pf.status === 0 && /2 passed, 0 failed/.test(pf.stdout), `f.prefix and f.postfix behave like Extra Cover (${pf.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+
     // A test file someone else wrote cannot reach the computer (review #1).
     const p5 = path.join(tmp, 'p5');
     cli('init', 'p-five', p5);

@@ -33,8 +33,8 @@ A hook:
 |---|---|
 | `target` | The game function, as `Name.function` (up to four parts, e.g. `Name.part.function`). It must be defined exactly once in the file, as `function Name.fn(`, `function Name:fn(` or `Name.fn = function(`. |
 | `when` | `"before"` or `"after"` the game's own function runs. The game function always runs, and its return values are kept. |
-| `call` | `"update"`: calls `update(dt, ...)`. `"event"`: calls `onEvent(event, ...)`. |
-| `event` | For `"event"` hooks only: a name of letters and digits. |
+| `call` | `"update"`: calls `update(dt, ...)`. `"event"`: calls `onEvent(event, ...)`. `"prefix"` (with `when: "before"`): calls `prefix(event, ...)`, which may change the call. `"postfix"` (with `when: "after"`): calls `postfix(event, results, ...)`, which may change the results. See *Changing what the game does* below. |
+| `event` | For `event`, `prefix` and `postfix` hooks: a name of letters and digits, passed to your function so one function can serve several hooks. |
 | `reset` | Optional `true`: call `reset()` first (put it on the hook that starts a match). |
 
 The same target can be hooked once `before` and once `after`.
@@ -49,10 +49,28 @@ The same target can be hooked once `before` and once `after`.
 | `update(dt, ...)` | From each `update` hook. `dt`: seconds since the previous update call (0 the first time); `...`: the game function's own arguments, e.g. `self`. |
 | `onEvent(name, ...)` | From each `event` hook. |
 | `reset()` | Before a hook marked `reset`. |
+| `prefix(name, ...)` | From a `prefix` hook, before the game function. |
+| `postfix(name, results, ...)` | From a `postfix` hook, after it. `results` is a copy of what it returned (`results.n` values). |
 
 `ctx`: `id`, `version`, `settings` (from `feature.json`), `log(text)`.
 `log` writes to `%TEMP%\extracover-feature-<id>.log`: up to 2,000 lines per
 game start, 400 characters a line, kept at about 256 KB.
+
+## Changing what the game does
+
+Most features only watch and react. A `prefix` or `postfix` hook can change
+the game's behaviour. Return nothing to leave the game alone; otherwise:
+
+| Function | Return | Effect |
+|---|---|---|
+| `prefix` | `"args", a, b, ...` | The game function runs with these arguments instead (include `self` first for a method). |
+| `prefix` | `"skip", r1, r2, ...` | The game function does not run; the call returns these values. |
+| `postfix` | `"replace", r1, r2, ...` | The call returns these values instead of the game's. |
+
+Anything else, an error, a feature switched off, or a match the feature may
+not act in (see `runsIn`): the game function behaves exactly as it would
+without the feature. The signing review reads every `prefix` and `postfix`
+closely, so keep them small and explain them in your description.
 
 ## Code rules
 
@@ -78,7 +96,7 @@ Files in `test/` ending `_test.lua`, run by `ec-feature test`:
 |---|---|
 | `test(name, fn)` | Declare a test. |
 | `expect(cond, msg)`, `expect_eq(actual, expected, msg)`, `expect_near(actual, expected, eps, msg)` | Assertions. |
-| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.reset()`, `f.errors()`. |
+| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.reset()`, `f.prefix(name, ...)` and `f.postfix(name, results, ...)` (they return the answer Extra Cover would act on, or nothing), `f.errors()`. |
 
 ## What `build` makes
 

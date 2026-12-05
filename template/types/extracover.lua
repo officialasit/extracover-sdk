@@ -20,3 +20,10 @@
 ---@field onEvent? fun(name: string, ...: any)
 ---Before a hook marked "reset" (a new match): forget everything about the last one.
 ---@field reset? fun()
+---From a "prefix" hook, before the game function: return nothing to leave it
+---alone, "args", ... to call it with new arguments, or "skip", ... to return
+---these values without calling it.
+---@field prefix? fun(name: string, ...: any): (string|nil), ...
+---From a "postfix" hook, after it: return nothing to keep its results, or
+---"replace", ... to return these instead. results is a copy (results.n values).
+---@field postfix? fun(name: string, results: table, ...: any): (string|nil), ...

@@ -8,6 +8,8 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- `prefix` and `postfix` hooks: change what the game does (new arguments,
+  skip a game function, replace its results). `f.prefix` / `f.postfix` in tests.
 - `runsIn` in `feature.json`: features act only in ordinary offline matches
   unless they say `"anywhere"`. Offline-only is the default.
 - `ec-feature --version` and `ec-feature --help`.

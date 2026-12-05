@@ -62,6 +62,23 @@ local function load_feature(opts)
 	function f.update(dt, ...) call("update", dt, ...) end
 	function f.event(name, ...) call("onEvent", name, ...) end
 	function f.reset() errors = 0; call("reset") end
+	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
+	-- and the values after it, or nil for "the game's own way". An error or a
+	-- verb it does not accept counts as an error and gives nil.
+	local function filter(fname, verbs, ...)
+		local fn = mod[fname]
+		if type(fn) ~= "function" then return nil end
+		local function pack(...) return { n = select("#", ...), ... } end
+		local packed = pack(pcall(fn, ...))   -- called exactly once
+		local count = packed.n
+		local ok, verb = packed[1], packed[2]
+		if not ok then errors = errors + 1; log[#log + 1] = fname .. ": " .. tostring(verb) return nil end
+		if verb == nil or verb == false then return nil end
+		if not verbs[verb] then errors = errors + 1; log[#log + 1] = fname .. ": answered " .. tostring(verb) return nil end
+		return unpack(packed, 2, count)
+	end
+	function f.prefix(name, ...) return filter("prefix", { skip = true, args = true }, name, ...) end
+	function f.postfix(name, results, ...) return filter("postfix", { replace = true }, name, results, ...) end
 	function f.errors() return errors end
 	call("setup", ctx)
 	return f
