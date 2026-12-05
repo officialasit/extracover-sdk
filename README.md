@@ -1,15 +1,31 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.webp">
+  <img alt="Extra Cover: feature SDK for Cricket 26" src="assets/banner-light.webp">
+</picture>
+
 <div align="center">
 
 # Extra Cover SDK
 
-**Build features for Cricket 26 on your own machine, test them, and publish them on GameBanana.**
+**Build features for Cricket 26: write Lua, test it without the game, try it in yours, publish it on GameBanana.**
 
+[![Tests](https://github.com/officialasit/extracover-sdk/actions/workflows/test.yml/badge.svg)](https://github.com/officialasit/extracover-sdk/actions/workflows/test.yml)
+[![SDK version](https://img.shields.io/github/package-json/v/officialasit/extracover-sdk?label=SDK&color=4A8BF5)](CHANGELOG.md)
+[![Extra Cover](https://img.shields.io/github/v/release/officialasit/extracover-releases?filter=v*&label=Extra%20Cover&color=6BA4FF)](https://github.com/officialasit/extracover-releases/releases/latest)
 [![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-4A8BF5)](LICENSE.md)
-![Node 18+](https://img.shields.io/badge/node-18%2B-4A8BF5)
-![LuaJIT 2.1.0-beta3](https://img.shields.io/badge/LuaJIT-2.1.0--beta3-4A8BF5)
-![Status: v0.1](https://img.shields.io/badge/status-v0.1-FFB547)
+<br>
+[![Node 18+](https://img.shields.io/badge/node-18%2B-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![LuaJIT 2.1.0-beta3](https://img.shields.io/badge/LuaJIT-2.1.0--beta3-2C2D72?logo=lua&logoColor=white)](docs/COMPATIBILITY.md#luajit-version)
+[![Dependencies: none](https://img.shields.io/badge/dependencies-none-2EA043)](package.json)
+[![Windows 10 | 11](https://img.shields.io/badge/Extra%20Cover-Windows%2010%20%7C%2011-0078D6)](https://github.com/officialasit/extracover-releases)
+<br>
+[![For AI agents: AGENTS.md](https://img.shields.io/badge/AI%20agents-AGENTS.md-8A63D2)](AGENTS.md)
+[![llms.txt](https://img.shields.io/badge/llms.txt-ready-8A63D2)](llms.txt)
+[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/zfvrW5uDj9)
+[![GameBanana: Extra Cover Mods](https://img.shields.io/badge/GameBanana-Extra%20Cover%20Mods-FFB547)](https://gamebanana.com/mods/cats/49896)
 
-[Quick start](#quick-start) · [Tutorial](docs/TUTORIAL.md) · [What a feature can do](#what-a-feature-can-do) · [Examples](examples/) · [Reference](docs/REFERENCE.md) · [Finding hooks](docs/FINDING_HOOKS.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
+**[Quick start](#quick-start)** · **[What you can build](#what-you-can-build)** · **[Tutorial](docs/TUTORIAL.md)** · **[Examples](examples/)** · **[Reference](docs/REFERENCE.md)**<br>
+[Finding hooks](docs/FINDING_HOOKS.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -21,6 +37,23 @@ camera tweak, a gameplay rule. With this SDK you write it, test it against
 mocks, try it in your own game, and publish it under your own name. Extra
 Cover installs it into each player's game for them, and keeps it working
 safely beside every other mod.
+
+## What you can build
+
+| Capability | How | Example |
+|---|---|---|
+| Run as the game runs, or when a function is called | `update` and `event` hooks | [template](template/) |
+| React to match moments the game announces (a boundary, a wicket, a delivery) | `events` in `hooks.json`, `onGameEvent` | [boundary-tally](examples/boundary-tally/) |
+| Change what the game does: new arguments, skip a function, replace its result | `prefix` and `postfix` hooks | [steady-hands](examples/steady-hands/) |
+| Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
+| Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
+| Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
+| Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
+
+Not possible: adding your own pictures or sounds,
+changing the game's native engine code, or hooking local functions. To find
+the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md);
+every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 
 ## Why use it
 
@@ -143,23 +176,6 @@ return M
 The names above are placeholders: hook the real file and functions from your
 own game files. The full rules, limits and the test API are in
 [docs/FORMAT.md](docs/FORMAT.md).
-
-### What a feature can do
-
-| Capability | How | Example |
-|---|---|---|
-| Run as the game runs, or when a function is called | `update` and `event` hooks | [template](template/) |
-| React to match moments the game announces (a boundary, a wicket, a delivery) | `events` in `hooks.json`, `onGameEvent` | [boundary-tally](examples/boundary-tally/) |
-| Change what the game does: new arguments, skip a function, replace its result | `prefix` and `postfix` hooks | [steady-hands](examples/steady-hands/) |
-| Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
-| Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
-| Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
-| Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
-
-Not possible: adding your own pictures or sounds,
-changing the game's native engine code, or hooking local functions. To find
-the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md);
-every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 
 ### The rules in one minute
 

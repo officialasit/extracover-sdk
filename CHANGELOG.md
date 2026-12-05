@@ -15,6 +15,8 @@ All notable changes to the Extra Cover SDK. The format follows
   environment, is what keeps players safe.
 
 ### Added
+- README: the Extra Cover banner (light and dark), badges, and "What you can
+  build" up front.
 - `overlay` in feature.json: draw boxes and text on screen every frame with
   `draw(canvas, dt)`; `f.draw(dt)` in tests; the `corner-tally` example.
 - Docs for every capability: `docs/REFERENCE.md` (everything on one page),
