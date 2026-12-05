@@ -1,13 +1,204 @@
+<div align="center">
+
 # Extra Cover SDK
 
-Build features for [Extra Cover](https://github.com/officialasit/extracover-releases),
-the Cricket 26 mod manager, on your own machine: write, test and package a
-feature, then submit it for signing and publish it on GameBanana yourself.
+**Build features for Cricket 26 on your own machine, test them, and publish them on GameBanana.**
 
-> **Status: in development.** Nothing here is ready to use yet.
+[![Licence: PolyForm Shield 1.0.0](https://img.shields.io/badge/licence-PolyForm%20Shield%201.0.0-4A8BF5)](LICENSE.md)
+![Node 18+](https://img.shields.io/badge/node-18%2B-4A8BF5)
+![LuaJIT 2.1](https://img.shields.io/badge/LuaJIT-2.1-4A8BF5)
+![Status: v0.1](https://img.shields.io/badge/status-v0.1-FFB547)
+
+[Quick start](#quick-start) · [How it works](#how-it-works) · [Commands](#commands) · [Writing a feature](#writing-a-feature) · [Format reference](docs/FORMAT.md) · [For AI agents](AGENTS.md)
+
+</div>
+
+---
+
+[Extra Cover](https://github.com/officialasit/extracover-releases) is a one-click mod manager for Cricket 26. A **feature** is a small piece of Lua
+that runs inside the game from functions you choose: a new HUD behaviour, a
+camera tweak, a gameplay rule. With this SDK you write it, test it against
+mocks, try it in your own game, and publish it under your own name. Extra
+Cover installs it into each player's game for them, and keeps it working
+safely beside every other mod.
+
+## Why use it
+
+- **No game files to ship.** You describe *where* your feature hooks in
+  (`hooks.json`); Extra Cover builds it into each player's own copy of the game.
+- **Safe by default.** Features get no file or system libraries, and switch
+  themselves off after repeated errors instead of crashing the game.
+- **Works with other mods.** Several features, cameras and gameplay packs can
+  share the same game file.
+- **Updates are visible.** If a game update moves the function you hook,
+  Extra Cover says "needs an update" instead of breaking the game.
+- **Your work, your credit.** You publish on GameBanana yourself; Extra Cover
+  shows your name on every install.
+- **Agent-friendly.** [`AGENTS.md`](AGENTS.md) lets Claude, Codex or any coding
+  agent drive the whole workflow.
+
+## Requirements
+
+| | |
+|---|---|
+| [Node.js](https://nodejs.org) 18 or newer | runs the `ec-feature` command |
+| [LuaJIT 2.1](https://luajit.org) (or Lua 5.1) on `PATH`, or set `EC_LUAJIT` | runs your tests and checks your code compiles |
+| Cricket 26 and [Extra Cover](https://github.com/officialasit/extracover-releases) | to try your feature in the game |
+
+## Quick start
+
+```sh
+git clone <this repository> extracover-sdk
+node extracover-sdk/bin/ec-feature.js init my-feature
+cd my-feature
+node ../extracover-sdk/bin/ec-feature.js check
+node ../extracover-sdk/bin/ec-feature.js test
+node ../extracover-sdk/bin/ec-feature.js build
+```
+
+Tip: `npm link` inside `extracover-sdk` puts `ec-feature` on your `PATH`, so
+the commands become `ec-feature check`, `ec-feature test` and so on.
+
+`build` writes `dist/my-feature-0.1.0.c26pack`. To try it in your game:
+
+1. In Extra Cover, open **Settings → Troubleshooting → Developer mode** and
+   turn it on (Windows asks you to confirm).
+2. Import the `.c26pack` (drag it onto the window, or double-click it).
+3. Click **Install** on its card, then play a match.
+
+Your feature's log is in `%TEMP%\extracover-feature-<id>.log`.
+
+## How it works
+
+```
+ your folder                       ec-feature build              Extra Cover (player's PC)
+ ───────────                       ────────────────              ─────────────────────────
+ feature.json  name, settings  ─┐
+ hooks.json    where it runs   ─┼─▶  my-feature.c26pack  ──▶  reads the player's own game file,
+ src/feature.lua  the code     ─┘    (unsigned: developer      checks every hook still fits,
+ test/*_test.lua  tests              mode only)                 adds your feature, compiles,
+                                                                installs it beside other mods
+```
+
+Unsigned packs install only in developer mode, from a file on that PC. To
+publish, ask for a **signed** build: the maintainer reviews your source and
+signs a build made from it. Signed packs install for everyone, from GameBanana.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `ec-feature init <id> [folder]` | Start a feature from the template. |
+| `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. |
+| `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks. |
+| `ec-feature build [folder]` | `check`, then write `dist/<id>-<version>.c26pack` (unsigned). |
+| `ec-feature submit` | How to ask for a signed build. |
+
+Every command exits non-zero on a problem, so they slot straight into CI.
+
+## Writing a feature
+
+A feature is one Lua module. Extra Cover calls it from the game functions
+listed in `hooks.json`:
+
+```lua
+local M = {}
+local settings, log, match = nil, nil, {}
+
+function M.setup(ctx)            -- once: ctx.settings, ctx.log(text), ctx.id, ctx.version
+  settings, log = ctx.settings, ctx.log
+end
+
+function M.reset() match = {} end           -- before a hook marked "reset" (a new match)
+
+function M.onEvent(name, ...)               -- from an "event" hook
+  if name == "matchStart" then log("match started") end
+end
+
+function M.update(dt, ...)                  -- from an "update" hook: seconds since last update,
+  match.seconds = (match.seconds or 0) + dt -- then the game function's own arguments
+end
+
+return M
+```
+
+```json
+{
+  "file": "sim/hud/example_hud.lua",
+  "anchors": [{ "line": "function ExampleHud.update(", "count": 1 }],
+  "hooks": [
+    { "target": "ExampleHud.update", "when": "after", "call": "update" },
+    { "target": "ExampleHud.startMatch", "when": "before", "call": "event", "event": "matchStart", "reset": true }
+  ]
+}
+```
+
+The names above are placeholders: hook the real file and functions from your
+own game files. The full rules, limits and the test API are in
+[docs/FORMAT.md](docs/FORMAT.md).
+
+### The rules in one minute
+
+- No `io`, `os`, `ffi`, `debug`, `require`, `package`, `load*`, `dofile`,
+  `getfenv`/`setfenv`, `_G`, `rawset`, `collectgarbage`. Log with `ctx.log`.
+- Keep match state in your own tables and clear it in `reset()`. Never keep a
+  game object after the match it came from.
+- Don't edit game files or game globals; react to the calls you get.
+- Fail safe: if something you expect is missing, do nothing.
+
+## Testing
+
+Tests are plain Lua files in `test/`, ending `_test.lua`:
+
+```lua
+test("counts updates during a match", function()
+  local f = load_feature({ settings = { enabled = true } })
+  f.event("matchStart")
+  f.update(0.016, {})          -- pass tables standing in for the game objects
+  expect_eq(f.errors(), 0)
+end)
+```
+
+`load_feature` loads your module the way Extra Cover does, restricted
+environment included. Available: `test`, `expect`, `expect_eq`, `expect_near`,
+`load_feature`.
+
+## Getting it signed and published
+
+1. `ec-feature check` and `ec-feature test` pass, and you have played it in
+   developer mode.
+2. Put the folder in a private GitHub repository and add `officialasit` as a
+   collaborator.
+3. Ask for a signing review on the [Extra Cover Discord](https://discord.gg/zfvrW5uDj9).
+4. The signed `.c26pack` arrives as a release in your repository. Upload it to
+   GameBanana under the **Extra Cover Mods** category, with yourself as author.
+
+Nothing else is ever pushed to your repository.
+
+## Project layout
+
+```
+my-feature/
+├── feature.json        id, name, version, author, description, settings
+├── hooks.json          the game file and functions it runs from
+├── src/feature.lua     the feature
+├── test/*_test.lua     tests
+├── cover.png           optional cover art (768 KB at most)
+└── dist/               built packs (git-ignored)
+```
+
+## Contributing
+
+Issues and pull requests that make the SDK easier to use are welcome: clearer
+errors, better docs, more test helpers. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Run `npm test` before you open a pull request.
 
 ## Licence
 
-[PolyForm Shield 1.0.0](LICENSE.md): use, change and share it for anything
-except building a product that competes with Extra Cover. "Extra Cover" is not
-covered by the licence; don't use the name for your own tool.
+[PolyForm Shield 1.0.0](LICENSE.md): use, change and share this SDK for
+anything except building a product that competes with Extra Cover. Features
+you make with it are yours. "Extra Cover" is a name the licence does not
+cover: don't use it for your own tool.
+
+Cricket 26 is a trademark of its owners. This project is not affiliated with
+or endorsed by them.

@@ -1,0 +1,80 @@
+-- Extra Cover SDK test runner (LuaJIT or Lua 5.1).
+-- Loads your feature the way Extra Cover does: in an environment where the
+-- names it does not allow read as nil, with ctx = { id, version, settings,
+-- log }. Your tests build a pretend game with plain tables (no real game code
+-- here) and call your feature the way the hooks would.
+--
+-- Usage (ec-feature test does this): luajit runner.lua <config.lua>
+
+local cfg = dofile(arg[1])
+
+local BLOCKED = {}
+for _, name in ipairs(cfg.blocked) do BLOCKED[name] = true end
+
+local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end return o end
+
+-- A loaded feature: its module, the ctx it got, and what it logged.
+local function load_feature(opts)
+	opts = opts or {}
+	local game = opts.game or {}
+	local chunk, err = loadfile(cfg.feature)
+	if not chunk then error("the feature does not compile: " .. tostring(err), 2) end
+	-- The game's own globals (your pretend ones), then the standard library.
+	local base = setmetatable(game, { __index = _G })
+	local env = setmetatable({}, { __index = function(_, key)
+		if BLOCKED[key] then return nil end
+		return base[key]
+	end })
+	setfenv(chunk, env)
+	local ok, mod = pcall(chunk)
+	if not ok then error("the feature failed to start: " .. tostring(mod), 2) end
+	if type(mod) ~= "table" then error("the feature must return its module table", 2) end
+	local settings = copy(cfg.settings)
+	for k, v in pairs(opts.settings or {}) do settings[k] = v end
+	local log = {}
+	local ctx = { id = cfg.id, version = cfg.version, settings = settings, log = function(m) log[#log + 1] = tostring(m) end }
+	local errors = 0
+	local f = { module = mod, ctx = ctx, log = log, game = game }
+	-- Calls as the hooks make them; an error counts like it would in the game.
+	local function call(name, ...)
+		local fn = mod[name]
+		if type(fn) ~= "function" then return end
+		local good, e = pcall(fn, ...)
+		if not good then errors = errors + 1; log[#log + 1] = name .. ": " .. tostring(e) end
+	end
+	function f.update(dt, ...) call("update", dt, ...) end
+	function f.event(name, ...) call("onEvent", name, ...) end
+	function f.reset() errors = 0; call("reset") end
+	function f.errors() return errors end
+	call("setup", ctx)
+	return f
+end
+
+local tests = {}
+local function test(name, fn) tests[#tests + 1] = { name = name, fn = fn } end
+local function expect(cond, msg) if not cond then error(msg or "expected true", 2) end end
+local function expect_eq(a, b, msg)
+	if a ~= b then error((msg and msg .. ": " or "") .. "expected " .. tostring(b) .. ", got " .. tostring(a), 2) end
+end
+local function expect_near(a, b, eps, msg)
+	if type(a) ~= "number" or math.abs(a - b) > (eps or 1e-6) then
+		error((msg and msg .. ": " or "") .. "expected about " .. tostring(b) .. ", got " .. tostring(a), 2)
+	end
+end
+
+local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature }
+for _, file in ipairs(cfg.tests) do
+	local chunk, err = loadfile(file)
+	if not chunk then print("FAIL " .. file .. ": " .. tostring(err)) os.exit(1) end
+	setfenv(chunk, setmetatable(copy(api), { __index = _G }))
+	chunk()
+end
+
+local passed, failed = 0, 0
+for _, t in ipairs(tests) do
+	local ok, err = pcall(t.fn)
+	if ok then passed = passed + 1; print("  ok   " .. t.name)
+	else failed = failed + 1; print("  FAIL " .. t.name .. ": " .. tostring(err)) end
+end
+print(string.format("%d passed, %d failed", passed, failed))
+os.exit(failed > 0 and 1 or 0)

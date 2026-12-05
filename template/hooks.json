@@ -1,0 +1,8 @@
+{
+  "file": "sim/hud/example_hud.lua",
+  "anchors": [{ "line": "function ExampleHud.update(", "count": 1 }],
+  "hooks": [
+    { "target": "ExampleHud.update", "when": "after", "call": "update" },
+    { "target": "ExampleHud.startMatch", "when": "before", "call": "event", "event": "matchStart", "reset": true }
+  ]
+}

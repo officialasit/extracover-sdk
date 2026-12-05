@@ -1,0 +1,44 @@
+-- {{name}}: an Extra Cover feature.
+--
+-- Extra Cover calls these from the game functions listed in hooks.json:
+--   setup(ctx)          once, when the game file loads
+--   update(dt, ...)     from an "update" hook. dt: seconds since the last
+--                       update; ...: the game function's own arguments
+--   onEvent(name, ...)  from an "event" hook
+--   reset()             before a hook marked "reset" (a new match):
+--                       forget everything about the last one
+-- ctx.settings holds feature.json's settings; ctx.log(text) writes to the
+-- feature's own log. io, os, ffi, debug, require and load* are not available.
+
+local M = {}
+
+local settings
+local log
+local match = {}   -- this match only; reset() clears it
+
+function M.setup(ctx)
+	settings = ctx.settings
+	log = ctx.log
+end
+
+function M.reset()
+	match = {}
+end
+
+function M.onEvent(name)
+	if name == "matchStart" then
+		match.updates = 0
+		log("match started")
+	end
+end
+
+function M.update(dt, hud)
+	if not settings.enabled then return end
+	match.updates = (match.updates or 0) + 1
+	match.seconds = (match.seconds or 0) + dt
+end
+
+-- For the tests: what the feature has counted this match.
+function M.matchState() return match end
+
+return M

@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+'use strict';
+// The SDK's own checks: npm test. The Lua parts run when LuaJIT is found
+// (PATH or EC_LUAJIT) and are skipped otherwise.
+
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const { compose } = require('../lib/format.js');
+const { lint } = require('../lib/lint.js');
+const { zip, crc32 } = require('../lib/zip.js');
+
+const CLI = path.join(__dirname, '..', 'bin', 'ec-feature.js');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-sdk-test-'));
+let n = 0;
+const ok = (c, m) => { assert.ok(c, m); n++; };
+const cli = (...a) => spawnSync(process.execPath, [CLI, ...a], { encoding: 'utf8' });
+
+try {
+  // ---------------------------------------------------------------- format
+  const F = { id: 'my-thing', name: 'My thing', version: '1.0.0', author: 'Me', settings: { on: true, n: 2, s: 'calm' } };
+  const H = { file: 'a/b.lua', anchors: [{ line: 'function A.b(', count: 1 }], hooks: [{ target: 'A.b', when: 'after', call: 'update' }] };
+  const good = compose(F, H);
+  ok(!good.problems.length && good.recipe.format === 1 && good.manifest.feature.unsigned === true && good.manifest.kind === 'feature', 'a good feature composes');
+  for (const [f, h, what] of [
+    [{ ...F, id: 'My Thing' }, H, 'an id with capitals and spaces'],
+    [{ ...F, version: '1.0-beta' }, H, 'a version that is not numbers'],
+    [{ ...F, settings: { s: 'a"b' } }, H, 'setting text with a quote'],
+    [{ ...F, settings: { end: 1 } }, H, 'a Lua keyword as a setting'],
+    [{ ...F, extra: 1 }, H, 'an unknown field'],
+    [F, { ...H, file: '../x.lua' }, 'a file path that climbs'],
+    [F, { ...H, hooks: [] }, 'no hooks'],
+    [F, { ...H, hooks: [{ target: 'A.b', when: 'during', call: 'update' }] }, 'a bad "when"'],
+    [F, { ...H, hooks: [{ target: 'A.b', when: 'after', call: 'event' }] }, 'an event hook with no event'],
+    [F, { ...H, hooks: [{ target: 'os.execute', when: 'after', call: 'update' }, { target: 'A.b"', when: 'after', call: 'update' }] }, 'a target that is not a name'],
+    [F, { ...H, hooks: [H.hooks[0], H.hooks[0]] }, 'the same hook twice'],
+    [F, { ...H, anchors: [{ line: 'two\nlines', count: 1 }] }, 'an anchor over two lines'],
+  ]) ok(compose(f, h).problems.length > 0, `refused: ${what}`);
+
+  // ---------------------------------------------------------------- lint
+  ok(lint('local M = {}\nreturn M\n').length === 0, 'a clean module passes');
+  ok(lint('local t = os.time()\nreturn {}').some((p) => p.line === 1 && /"os"/.test(p.text)), 'os is flagged with its line');
+  ok(lint('local x = self.os\nlocal y = obj:io()\nreturn {}').length === 0, 'fields named os/io are fine');
+  ok(lint('-- os.exit()\nlocal s = "io.open" --[[ require ]]\nlocal l = [==[ debug ]==]\nreturn {}').length === 0, 'names in comments and strings are fine');
+  ok(lint('local f = loadstring("x")\nreturn {}').length === 1, 'loadstring is flagged');
+  ok(lint('#!/usr/bin/lua\nreturn {}').length === 1 && lint('local s = "\u001b"\nreturn {}').length === 1, 'a "#" first line and byte 27 are flagged');
+  ok(lint('local M = {}').some((p) => /return/.test(p.text)), 'a module that returns nothing is flagged');
+
+  // ---------------------------------------------------------------- zip
+  const z = zip([{ name: 'b.txt', data: Buffer.from('bee') }, { name: 'a.txt', data: Buffer.from('ay') }]);
+  ok(z.readUInt32LE(0) === 0x04034b50 && z.readUInt32LE(z.length - 22) === 0x06054b50 && z.readUInt16LE(z.length - 12) === 2, 'the archive has two entries and an end record');
+  ok(z.indexOf('a.txt') < z.indexOf('b.txt') && z.equals(zip([{ name: 'a.txt', data: Buffer.from('ay') }, { name: 'b.txt', data: Buffer.from('bee') }])), 'sorted and the same every time');
+  ok(crc32(Buffer.from('123456789')) === 0xcbf43926, 'crc32 is the standard one');
+
+  // ---------------------------------------------------------------- the CLI
+  const proj = path.join(tmp, 'radar-ping');
+  ok(cli('init', 'radar-ping', proj).status === 0 && fs.existsSync(path.join(proj, '.gitignore')), 'init makes a project');
+  ok(JSON.parse(fs.readFileSync(path.join(proj, 'feature.json'), 'utf8')).name === 'Radar Ping', 'with its id and name filled in');
+  ok(cli('init', 'radar-ping', proj).status !== 0, 'init refuses a folder that is not empty');
+  ok(cli('init', 'Bad Id').status !== 0, 'init refuses a bad id');
+  ok(cli('check', proj).status === 0, 'the template passes check');
+  ok(cli('build', proj).status === 0, 'and builds');
+  const pack = fs.readFileSync(path.join(proj, 'dist', 'radar-ping-0.1.0.c26pack'));
+  ok(pack.includes('"unsigned": true') && pack.includes('"kind": "feature"') && pack.includes('"source"') && !pack.includes(Buffer.from([0x1b, 0x4c, 0x4a])), 'an unsigned pack carrying source, not bytecode');
+  fs.writeFileSync(path.join(proj, 'src', 'feature.lua'), 'local M = {}\nfunction M.update() os.exit() end\nreturn M\n');
+  const bad = cli('check', proj);
+  ok(bad.status !== 0 && /feature\.lua:2: "os"/.test(bad.stdout), 'check names a forbidden call and its line');
+  ok(cli('build', proj).status !== 0, 'and build refuses it');
+
+  // ---------------------------------------------------------------- Lua (tests run)
+  const lua = [process.env.EC_LUAJIT, 'luajit'].filter(Boolean).find((e) => spawnSync(e, ['-v']).status === 0);
+  if (!lua) console.log('  (LuaJIT not found: test runner checks skipped)');
+  else {
+    const p2 = path.join(tmp, 'p2');
+    cli('init', 'p-two', p2);
+    const run = cli('test', p2);
+    ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
+    fs.appendFileSync(path.join(p2, 'test', 'feature_test.lua'), '\ntest("fails on purpose", function() expect_eq(1, 2) end)\n');
+    const fail = cli('test', p2);
+    ok(fail.status !== 0 && /FAIL fails on purpose/.test(fail.stdout), 'a failing test fails the run');
+    fs.writeFileSync(path.join(p2, 'test', 'feature_test.lua'), 'test("no os in the feature", function() local f = load_feature() expect_eq(f.module.peek(), nil) end)\n');
+    fs.writeFileSync(path.join(p2, 'src', 'feature.lua'), 'local M = {}\nfunction M.peek() return rawget and nil end\nreturn M\n');
+    ok(cli('test', p2).status === 0, 'a feature loads in the restricted environment');
+    fs.writeFileSync(path.join(p2, 'src', 'feature.lua'), 'local M = {\nreturn M\n');
+    const broken = cli('check', p2);
+    ok(broken.status !== 0 && /does not compile: line \d/.test(broken.stdout), 'check reports a Lua syntax error with its line');
+  }
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+console.log(`sdk-test: ${n} checks passed`);
