@@ -8,6 +8,8 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- `more` in hooks.json: one feature can hook up to four game files, sharing one
+  instance of the module.
 - `prefix` and `postfix` hooks: change what the game does (new arguments,
   skip a game function, replace its results). `f.prefix` / `f.postfix` in tests.
 - `runsIn` in `feature.json`: features act only in ordinary offline matches

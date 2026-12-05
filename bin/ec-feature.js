@@ -135,7 +135,8 @@ const commands = {
   check(folder) {
     const r = inspect(path.resolve(folder || '.'));
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
-    say(`OK: ${r.recipe.id} ${r.recipe.version}, ${r.recipe.hooks.length} hook(s) in ${r.recipe.file}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
+    const parts = [r.recipe, ...(r.recipe.more || [])];
+    say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
     if (r.lua) {
       const v = luaVersion(r.lua);
       if (!v.game) say(`Note: checked with ${v.line}. Extra Cover compiles with ${GAME_LUAJIT}, which refuses newer syntax (bit operators like & and |, continue, !=). Avoid it, or check with ${GAME_LUAJIT}.`);

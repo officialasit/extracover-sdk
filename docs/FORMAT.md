@@ -26,13 +26,24 @@ the feature, and by the signing review.
 | `file` | yes | One game Lua file, as its path in the game's gameplay scripts: `a-z`, `0-9`, `_` and `/`, ending `.lua`, at most 120 characters. |
 | `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line, up to 160 characters); `count` is how many times it occurs there (1–64). If a game update changes either, Extra Cover says your feature needs an update instead of installing it. |
 | `hooks` | yes | 1–16 hooks, below. |
+| `more` | no | Up to 3 further game files, each `{ "file", "anchors", "hooks" }` with the same rules. Each file appears once, and all files together hold at most 16 hooks. |
+
+### Several game files
+
+When a feature needs hooks in more than one game file, list the others in
+`more`. It is still **one** feature: one copy of your module, set up once,
+with one `settings`, one error count and one log, whichever of its files the
+game loads first. Every name your code reads (a game class such as
+`Radar`, a helper the game defines) is looked up in each of its files in
+turn, the main `file` first, so a hook in one file and a class in another
+work together.
 
 A hook:
 
 | Field | Rule |
 |---|---|
 | `target` | The game function, as `Name.function` (up to four parts, e.g. `Name.part.function`). It must be defined exactly once in the file, as `function Name.fn(`, `function Name:fn(` or `Name.fn = function(`. |
-| `when` | `"before"` or `"after"` the game's own function runs. The game function always runs, and its return values are kept. |
+| `when` | `"before"` or `"after"` the game's own function runs. The game function runs and its return values are kept, unless a `prefix` or `postfix` hook changes that. |
 | `call` | `"update"`: calls `update(dt, ...)`. `"event"`: calls `onEvent(event, ...)`. `"prefix"` (with `when: "before"`): calls `prefix(event, ...)`, which may change the call. `"postfix"` (with `when: "after"`): calls `postfix(event, results, ...)`, which may change the results. See *Changing what the game does* below. |
 | `event` | For `event`, `prefix` and `postfix` hooks: a name of letters and digits, passed to your function so one function can serve several hooks. |
 | `reset` | Optional `true`: call `reset()` first (put it on the hook that starts a match). |

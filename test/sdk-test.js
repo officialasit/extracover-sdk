@@ -34,6 +34,13 @@ try {
   ok(compose(F, { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'postfix', event: 'b' }] }).problems.some((p) => /postfix hook runs "after"/.test(p)), 'a postfix must run after');
   ok(compose(F, { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'prefix' }] }).problems.length > 0, 'and each names itself');
   ok(lint('local t = __ecFeatures\nreturn {}').length === 1, 'Extra Cover\'s own match record is off limits');
+  ok(lint('local t = __ecFeatureRuntime\nreturn {}').length === 1, 'and so is its list of running features');
+  const MORE = { ...H, more: [{ file: 'c/d.lua', anchors: [{ line: 'C = {}', count: 1 }], hooks: [{ target: 'C.d', when: 'before', call: 'event', event: 'go', reset: true }] }] };
+  const cm = compose(F, MORE);
+  ok(!cm.problems.length && cm.recipe.more[0].file === 'c/d.lua' && cm.recipe.more[0].hooks[0].reset === true, 'a feature can hook more game files');
+  ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], file: H.file }] }).problems.some((p) => /appears once/.test(p)), 'each file once');
+  ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: Array(16).fill(0).map((_, i) => ({ target: `C.f${i}`, when: 'after', call: 'update' })) }] }).problems.some((p) => /16 hooks in all/.test(p)), 'sixteen hooks across all the files');
+  ok(compose(F, { ...MORE, more: Array(4).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.some((p) => /at most 3/.test(p)), 'at most three more files');
   for (const [f, h, what] of [
     [{ ...F, id: 'My Thing' }, H, 'an id with capitals and spaces'],
     [{ ...F, version: '1.0-beta' }, H, 'a version that is not numbers'],
