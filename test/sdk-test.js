@@ -41,6 +41,12 @@ try {
   ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], file: H.file }] }).problems.some((p) => /appears once/.test(p)), 'each file once');
   ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: Array(16).fill(0).map((_, i) => ({ target: `C.f${i}`, when: 'after', call: 'update' })) }] }).problems.some((p) => /16 hooks in all/.test(p)), 'sixteen hooks across all the files');
   ok(compose(F, { ...MORE, more: Array(4).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.some((p) => /at most 3/.test(p)), 'at most three more files');
+  const { EVENT_FILE } = require('../lib/format.js');
+  const EV = { file: EVENT_FILE, hooks: [], events: ['BowlingStartEvent', 'BoundaryCrossEvent'] };
+  ok(!compose(F, EV).problems.length && compose(F, EV).recipe.events.length === 2, 'an events-only feature composes');
+  ok(compose(F, { ...EV, file: 'a/b.lua' }).problems.some((p) => /hooks: a list of 1/.test(p)), 'only in the event file may it have no hooks');
+  ok(compose(F, { ...EV, events: ['bowling'] }).problems.some((p) => /not a game event name/.test(p)), 'event names are the game\'s');
+  ok(compose(F, { ...H, events: ['BowlingStartEvent'] }).recipe.hooks.length === 1, 'hooks and events together');
   for (const [f, h, what] of [
     [{ ...F, id: 'My Thing' }, H, 'an id with capitals and spaces'],
     [{ ...F, version: '1.0-beta' }, H, 'a version that is not numbers'],
@@ -128,6 +134,16 @@ try {
     ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
     const { luaVersion } = require('../lib/lua.js');
     const v = luaVersion(lua);
+    // game events in tests
+    const p7 = path.join(tmp, 'p7');
+    cli('init', 'p-seven', p7);
+    fs.writeFileSync(path.join(p7, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], events: ['BoundaryCrossEvent'] }));
+    fs.writeFileSync(path.join(p7, 'src', 'feature.lua'), 'local M = {}\nlocal fours = 0\nfunction M.onGameEvent(name, event) if name == "BoundaryCrossEvent" and event.runs == 4 then fours = fours + 1 end end\nfunction M.reset() fours = 0 end\nfunction M.fours() return fours end\nreturn M\n');
+    fs.writeFileSync(path.join(p7, 'test', 'feature_test.lua'), 'test("counts fours", function()\n  local f = load_feature()\n  f.gameEvent("BoundaryCrossEvent", { runs = 4 })\n  f.gameEvent("BoundaryCrossEvent", { runs = 6 })\n  expect_eq(f.module.fours(), 1)\n  f.reset()\n  expect_eq(f.module.fours(), 0)\nend)\n');
+    const ge = cli('test', p7);
+    ok(ge.status === 0 && /1 passed, 0 failed/.test(ge.stdout), `f.gameEvent reaches onGameEvent (${ge.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+    ok(cli('build', p7).status === 0, 'and an events-only feature builds');
+
     // prefix / postfix in tests: the answer Extra Cover would act on
     const p6 = path.join(tmp, 'p6');
     cli('init', 'p-six', p6);

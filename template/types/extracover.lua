@@ -18,6 +18,10 @@
 ---From each "event" hook: the event's name from hooks.json, then the game
 ---function's own arguments.
 ---@field onEvent? fun(name: string, ...: any)
+---From each game event in hooks.json "events": its name (e.g. "BowlingStartEvent"),
+---then what the game sends (the event, then its own extras). Read what you need
+---and keep only numbers and text: never keep the event or a player after returning.
+---@field onGameEvent? fun(name: string, event: any, ...: any)
 ---Before a hook marked "reset" (a new match): forget everything about the last one.
 ---@field reset? fun()
 ---From a "prefix" hook, before the game function: return nothing to leave it

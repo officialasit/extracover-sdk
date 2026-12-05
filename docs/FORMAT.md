@@ -27,6 +27,26 @@ the feature, and by the signing review.
 | `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line, up to 160 characters); `count` is how many times it occurs there (1–64). If a game update changes either, Extra Cover says your feature needs an update instead of installing it. |
 | `hooks` | yes | 1–16 hooks, below. |
 | `more` | no | Up to 3 further game files, each `{ "file", "anchors", "hooks" }` with the same rules. Each file appears once, and all files together hold at most 16 hooks. |
+| `events` | no | Up to 32 game event names, each once (see *Game events*). |
+
+### Game events
+
+Many things in a match reach the game's own code as named events:
+`BowlingStartEvent`, `BowlingReleaseEvent`, `BatStrikeEvent`,
+`StrikerHitEvent`, `BoundaryCrossEvent`, `FallOfWicketEvent`,
+`EndOfBallEvent`, `BallIsDeadEvent`, `DisposalEvent` and many more (search the
+game's Lua for `"…Event"` strings to find others). List the ones you want in
+`events` and Extra Cover calls `onGameEvent(name, event, ...)` with each, as
+the game sends it, in every match. Each new match calls `reset()` first.
+
+A feature that only hears events needs no hooks: set `file` to
+`listeners/vibration/vibration_listener.lua` (the game file events reach
+features through) and `hooks` to `[]`.
+
+Read what you need from the event and keep numbers and text only. Never keep
+the event, a player or any other game object after `onGameEvent` returns: the
+match lets go of them, and a feature still holding one can crash the next
+match. The signing review checks this.
 
 ### Several game files
 
@@ -107,7 +127,7 @@ Files in `test/` ending `_test.lua`, run by `ec-feature test`:
 |---|---|
 | `test(name, fn)` | Declare a test. |
 | `expect(cond, msg)`, `expect_eq(actual, expected, msg)`, `expect_near(actual, expected, eps, msg)` | Assertions. |
-| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.reset()`, `f.prefix(name, ...)` and `f.postfix(name, results, ...)` (they return the answer Extra Cover would act on, or nothing), `f.errors()`. |
+| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()`, `f.prefix(name, ...)` and `f.postfix(name, results, ...)` (they return the answer Extra Cover would act on, or nothing), `f.errors()`. |
 
 ## What `build` makes
 

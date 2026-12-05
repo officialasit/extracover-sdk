@@ -8,6 +8,8 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- `events` in hooks.json: hear the game's own match events through
+  `onGameEvent`; `f.gameEvent` in tests.
 - `more` in hooks.json: one feature can hook up to four game files, sharing one
   instance of the module.
 - `prefix` and `postfix` hooks: change what the game does (new arguments,

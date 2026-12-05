@@ -62,6 +62,8 @@ local function load_feature(opts)
 	function f.update(dt, ...) call("update", dt, ...) end
 	function f.event(name, ...) call("onEvent", name, ...) end
 	function f.reset() errors = 0; call("reset") end
+	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
+	function f.gameEvent(name, ...) call("onGameEvent", name, ...) end
 	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
 	-- and the values after it, or nil for "the game's own way". An error or a
 	-- verb it does not accept counts as an error and gives nil.
