@@ -126,6 +126,23 @@ Unsigned packs install only in developer mode, from a file on that PC. To
 publish, ask for a **signed** build: the maintainer reviews your source and
 signs a build made from it. Signed packs install for everyone, from GameBanana.
 
+### Ask for a signed build
+
+1. Put your feature in a GitHub repository (private is fine), commit and push.
+2. Run `ec-feature submit` in the feature folder. It runs `test`, then, with the
+   [GitHub CLI](https://cli.github.com) logged in (`gh auth login`):
+   - adds `officialasit` as a collaborator on your repository, so the source
+     can be read and the signed build put back there;
+   - opens a **Signing request** issue on this repository with your repository,
+     commit, folder, feature id and version. The issue is public; your code is not.
+
+   Without `gh` it prints a link to the same form, filled in.
+3. The review comes back on that issue. After fixing something, raise
+   `version`, commit, push and run `submit` again: it adds the new commit to
+   your open request.
+4. The signed `.c26pack` arrives as a release in your repository, and the issue
+   is closed. Upload it to GameBanana.
+
 ## Commands
 
 | Command | What it does |
@@ -134,7 +151,7 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. |
 | `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks. |
 | `ec-feature build [folder]` | `check`, then write `dist/<id>-<version>.c26pack` (unsigned). |
-| `ec-feature submit` | How to ask for a signed build. |
+| `ec-feature submit [folder]` | `test`, then open a signing request on GitHub (see above). |
 
 Every command exits non-zero on a problem, so they slot straight into CI.
 

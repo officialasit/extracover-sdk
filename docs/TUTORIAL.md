@@ -143,8 +143,11 @@ Extra Cover disable the old one before installing the new one.
 
 ## 7. Share it
 
-When it works, run `node ../extracover-sdk/bin/ec-feature.js submit` for the
-steps to get a signed build, which every player can install from GameBanana.
+When it works, commit and push it to a GitHub repository (private is fine) and
+run `node ../extracover-sdk/bin/ec-feature.js submit`. It runs your tests and
+opens a signing request; the signed build, which every player can install from
+GameBanana, comes back as a release in your repository. See the README's "Ask
+for a signed build".
 
 ## 8. Going further
 

@@ -1,0 +1,23 @@
+name: Label signing requests
+
+# ec-feature submit opens signing requests through the API, where GitHub drops
+# labels set by people without write access. This adds the label. It reads
+# nothing from the issue but its title, and only in the condition below.
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    if: startsWith(github.event.issue.title, 'Signing request')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add the signing-request label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: gh api -X POST "repos/$REPO/issues/$NUMBER/labels" -f "labels[]=signing-request" --silent

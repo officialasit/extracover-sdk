@@ -15,6 +15,10 @@ All notable changes to the Extra Cover SDK. The format follows
   environment, is what keeps players safe.
 
 ### Added
+- `ec-feature submit` sends the request: after `test` passes it checks the
+  commit is pushed, adds `officialasit` as a collaborator and opens (or adds to)
+  a **Signing request** issue on the SDK repository with the GitHub CLI.
+  Without it, it prints a link to the filled-in issue form.
 - The Windows download carries LuaJIT 2.1.0-beta3 (the game's version) in
   `luajit/`, and `ec-feature` uses it by itself: only Node is needed.
 - `"optional": true` on a hook: left out if a game update removes its

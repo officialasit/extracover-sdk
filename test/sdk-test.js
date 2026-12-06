@@ -150,6 +150,64 @@ try {
   ok(cli('init', 'trail-', path.join(tmp, 'p4')).status === 0, 'init accepts an id ending in "-"');
   ok(cli().status !== 0, 'no command at all exits non-zero, with the help');
 
+  // ---------------------------------------------------------------- submit (signing request)
+  const S = require('../lib/submit.js');
+  ok(S.parseRemote('https://github.com/me/my-thing.git') === 'me/my-thing' && S.parseRemote('git@github.com:me/my.thing') === 'me/my.thing'
+    && S.parseRemote('https://token@github.com/me/x/') === 'me/x' && S.parseRemote('ssh://git@github.com/me/x.git') === 'me/x', 'a GitHub remote gives owner/name');
+  ok(S.parseRemote('https://gitlab.com/me/x') === null && S.parseRemote('https://github.com/me/x/y') === null && S.parseRemote('https://github.com.evil/me/x') === null, 'anything else is not GitHub');
+  const SF = { repository: 'me/my-thing', commit: 'a'.repeat(40), folder: '', feature: 'my-thing', version: '1.2.0' };
+  const B = S.body(SF, { checks: 'ok' });
+  ok(B.includes('### Repository\n\nme/my-thing\n\n### Commit\n\n' + 'a'.repeat(40) + '\n\n### Feature folder\n\n_No response_\n\n### Feature id\n\nmy-thing\n\n### Version\n\n1.2.0'), 'the request body has the issue form\'s headings, in its order');
+  ok(S.sameRequest(B, SF) && !S.sameRequest(B, { ...SF, feature: 'other' }) && S.sameRequest(S.body({ ...SF, commit: 'b'.repeat(40) }, { update: true }), SF), 'a new commit of the same feature is the same request');
+  const form = new URL(S.formUrl({ ...SF, folder: 'feat' }, 'My thing'));
+  ok(form.origin === 'https://github.com' && form.pathname === '/officialasit/extracover-sdk/issues/new' && form.searchParams.get('template') === 'signing-request.yml'
+    && form.searchParams.get('commit') === SF.commit && form.searchParams.get('folder') === 'feat' && form.searchParams.get('title') === 'Signing request: My thing 1.2.0', 'without gh: the issue form, filled in');
+  const tpl = fs.readFileSync(path.join(__dirname, '..', '.github', 'ISSUE_TEMPLATE', 'signing-request.yml'), 'utf8');
+  ok(S.FIELDS.every(([id, label]) => tpl.includes(`id: ${id}\n    attributes:\n      label: ${label}\n`)) && tpl.includes('labels: [signing-request]'), 'the issue form has the same fields and labels its issues');
+
+  // locate(): a real git repository in a temp folder.
+  const hasGit = spawnSync('git', ['--version']).status === 0;
+  if (hasGit) {
+    const repo = path.join(tmp, 'sub-repo'), feat = path.join(repo, 'features', 'my-thing');
+    fs.mkdirSync(feat, { recursive: true });
+    const g = (...a) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
+    g('init', '-q'); fs.writeFileSync(path.join(feat, 'feature.json'), '{}');
+    const git = (args) => { const x = spawnSync('git', args, { encoding: 'utf8' }); return { ok: x.status === 0, stdout: x.stdout || '', stderr: x.stderr || '' }; };
+    const rel = (root, d) => path.relative(fs.realpathSync(root), fs.realpathSync(d)).split(path.sep).join('/');
+    const refusal = (fn) => { try { fn(); return ''; } catch (e) { return e instanceof S.SubmitError ? e.message : `other: ${e.message}`; } };
+    ok(/no commit yet|Commit your changes/.test(refusal(() => S.locate(feat, git, rel))), 'nothing committed: not submitted');
+    g('add', '.'); g('commit', '-qm', 'one');
+    ok(/origin is not on GitHub/.test(refusal(() => S.locate(feat, git, rel))), 'no GitHub origin: not submitted');
+    g('remote', 'add', 'origin', 'https://github.com/me/my-thing.git');
+    ok(/not pushed yet/.test(refusal(() => S.locate(feat, git, rel))), 'a commit not pushed: not submitted');
+    const head = g('rev-parse', 'HEAD').stdout.trim();
+    g('update-ref', 'refs/remotes/origin/main', head);
+    const at = S.locate(feat, git, rel);
+    ok(at.repository === 'me/my-thing' && at.commit === head && at.folder === 'features/my-thing', 'committed and pushed: repository, commit and folder');
+    fs.writeFileSync(path.join(feat, 'feature.json'), '{"x":1}');
+    ok(/Commit your changes/.test(refusal(() => S.locate(feat, git, rel))), 'a change not committed: not submitted');
+  }
+
+  // send(): gh stand-in.
+  const ghCalls = [];
+  const fakeGh = (answers) => (args) => { ghCalls.push(args); const k = Object.keys(answers).find((p) => args.join(' ').startsWith(p)); const v = k ? answers[k] : { ok: false, stderr: 'HTTP 404' }; return { ok: true, stdout: '', stderr: '', ...v }; };
+  const sayNothing = () => {};
+  ok(S.send(SF, 'My thing', { gh: () => ({ ok: false, missing: true, stdout: '', stderr: '' }), checks: '', say: sayNothing }).manual.startsWith('https://github.com/officialasit/extracover-sdk/issues/new?'), 'no gh: the form link instead');
+  ghCalls.length = 0;
+  const made = S.send(SF, 'My thing', { checks: 'ok', say: sayNothing, gh: fakeGh({
+    'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
+    'api repos/me/my-thing/collaborators/officialasit --silent': { ok: false }, 'api -X PUT repos/me/my-thing/collaborators/officialasit': {},
+    'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '12\n' } }) });
+  const create = ghCalls.find((a) => a[1] === 'repos/officialasit/extracover-sdk/issues');
+  ok(made.url === 'https://github.com/officialasit/extracover-sdk/issues/12' && made.invited && !made.updated, 'with gh: invites the maintainer and opens the issue');
+  ok(create.includes('title=Signing request: My thing 1.2.0') && create.includes('labels[]=signing-request') && create.includes(`body=${S.body(SF, { checks: 'ok' })}`) && !create.some((x) => /^-F$/.test(x)), 'title, label and body as plain fields (never gh\'s -F file reading)');
+  const again = S.send({ ...SF, commit: 'b'.repeat(40) }, 'My thing', { checks: '', say: sayNothing, gh: fakeGh({
+    'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${'b'.repeat(40)}`]: { stdout: `${'b'.repeat(40)}\n` }, 'api repos/me/my-thing/collaborators/officialasit': {},
+    'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: JSON.stringify([{ number: 12, title: 'Signing request: My thing 1.2.0', body: B }]) },
+    'api repos/officialasit/extracover-sdk/issues/12/comments': { stdout: 'x' } }) });
+  ok(again.updated && again.url.endsWith('/issues/12') && !again.invited, 'a new commit goes on the open request as a comment');
+  ok(/GitHub has no commit/.test((() => { try { S.send(SF, 'x', { checks: '', say: sayNothing, gh: fakeGh({ 'api user': { stdout: 'me\n' } }) }); return ''; } catch (e) { return e.message; } })()), 'a commit GitHub does not have is not submitted');
+
   // ---------------------------------------------------------------- Lua (tests run)
   const lua = findLua();
   if (!lua) console.log('  (LuaJIT not found: test runner checks skipped)');

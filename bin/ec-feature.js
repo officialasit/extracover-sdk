@@ -6,7 +6,7 @@
 //   ec-feature check [folder]       check feature.json, hooks.json and src/feature.lua
 //   ec-feature test  [folder]       run test/*_test.lua against the mocks (needs LuaJIT)
 //   ec-feature build [folder]       make dist/<id>-<version>.c26pack (unsigned, developer mode)
-//   ec-feature submit [folder]      how to ask for a signed build
+//   ec-feature submit [folder]      test, then open a signing request (GitHub issue)
 // No dependencies beyond Node 18+; `test` needs LuaJIT on PATH or in EC_LUAJIT.
 //
 // A feature folder may come from someone else, so everything read from it is
@@ -21,6 +21,8 @@ const { compose } = require('../lib/format.js');
 const { lint, notes: lintNotes, BLOCKED } = require('../lib/lint.js');
 const { zip } = require('../lib/zip.js');
 const { findLua, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
+const Submit = require('../lib/submit.js');
+const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
@@ -177,6 +179,7 @@ const commands = {
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
     }
+    return r;
   },
 
   build(folder) {
@@ -206,12 +209,48 @@ const commands = {
     say('Unsigned: it installs only in Extra Cover\'s developer mode (Settings → Troubleshooting), from this file.');
   },
 
-  submit() {
-    say('A signed build is made by the maintainer from your source, never from your files.');
-    say('1. Run ec-feature check and ec-feature test until both pass.');
-    say('2. Put this folder in a private GitHub repository and add officialasit as a collaborator.');
-    say('3. Ask on the Extra Cover Discord for a signing review, with the repository link.');
-    say('The signed .c26pack comes back as a release in your repository; you publish it on GameBanana.');
+  submit(folder) {
+    const dir = path.resolve(folder || '.');
+    const r = commands.test(dir);
+    if (process.exitCode) die('Tests fail: fix them, then submit again.');
+    say('');
+    // git and gh run from the SDK folder, never from the feature folder.
+    const tool = (cmd) => (args) => {
+      const x = spawnSync(cmd, cmd === 'git' ? ['-c', 'core.fsmonitor=false', ...args] : args, {
+        cwd: SDK, encoding: 'utf8', windowsHide: true, timeout: 60 * 1000, maxBuffer: 8 << 20,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', NO_COLOR: '1' },
+      });
+      return { ok: !x.error && x.status === 0, missing: Boolean(x.error && x.error.code === 'ENOENT'), stdout: x.stdout || '', stderr: x.stderr || '' };
+    };
+    const relative = (root, d) => {
+      const rel = path.relative(fs.realpathSync(root), fs.realpathSync(d));
+      if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Submit.SubmitError('The feature folder is outside its git repository.');
+      return rel.split(path.sep).join('/');
+    };
+    try {
+      const where = Submit.locate(dir, tool('git'), relative);
+      const f = { ...where, feature: r.recipe.id, version: r.recipe.version };
+      const parts = [r.recipe, ...(r.recipe.more || [])];
+      const checks = [
+        `ec-feature ${VERSION}: check passed (${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}), tests passed with ${luaVersion(r.lua).line}.`,
+        ...(r.notes.length ? ['', 'For a closer look:', ...r.notes.slice(0, 20).map((n) => `- ${n}`)] : []),
+      ].join('\n');
+      say(`Asking for a signed build of ${r.manifest.name || r.recipe.id} ${r.recipe.version}`);
+      say(`  ${f.repository} @ ${f.commit.slice(0, 7)}${f.folder ? ` (${f.folder})` : ''}`);
+      const sent = Submit.send(f, r.manifest.name || r.recipe.id, { gh: tool('gh'), checks, say });
+      if (sent.manual) {
+        say(`Not sent: ${sent.why}. Send it from your browser instead:`);
+        say(`  1. Add ${Submit.MAINTAINER} as a collaborator on ${f.repository} (Settings → Collaborators).`);
+        say('  2. Open this address; the form is filled in. Press Create.');
+        say(`     ${sent.manual}`);
+        return;
+      }
+      say(sent.updated ? `Added commit ${f.commit.slice(0, 7)} to your open request: ${sent.url}` : `Signing request opened: ${sent.url}`);
+      say('You will get the review there. The signed .c26pack comes back as a release in your repository; you publish it on GameBanana.');
+    } catch (err) {
+      if (err instanceof Submit.SubmitError) die(`Not submitted: ${err.message}`);
+      throw err;
+    }
   },
 };
 
@@ -221,7 +260,7 @@ function help() {
   say('  check [folder]       check feature.json, hooks.json and src/feature.lua');
   say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
-  say('  submit               how to ask for a signed build');
+  say('  submit [folder]      test, then open a signing request on GitHub');
   say('Docs: README.md, docs/TUTORIAL.md, docs/FORMAT.md');
 }
 
