@@ -138,7 +138,10 @@ local function load_feature(opts)
 		local d = props[class]
 		if not d then error("f.viewModel: hooks.json props adds nothing to " .. tostring(class), 2) end
 		local vm = setmetatable({}, { __type = class })
-		for k, t in pairs(d) do if t ~= "image" then vm[k] = (t == "string" and "") or (t == "bool" and false) or 0 end end
+		-- as Extra Cover starts them: text "", bool false, numbers 0, an image nil
+		for k, t in pairs(d) do
+			if t == "string" then vm[k] = "" elseif t == "bool" then vm[k] = false elseif t ~= "image" then vm[k] = 0 end
+		end
 		return vm
 	end
 	function f.stored() local out = {} for k, v in pairs(data) do out[k] = v end return out end

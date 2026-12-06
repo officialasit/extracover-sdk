@@ -316,6 +316,17 @@ try {
     const broken = cli('check', p2);
     ok(broken.status !== 0 && /does not compile: line \d/.test(broken.stdout), 'check reports a Lua syntax error with its line');
 
+    // f.viewModel starts each property as Extra Cover does: a bool is false,
+    // not 0 (found porting Match Center & Playing XI).
+    const pDefaults = path.join(tmp, 'props-defaults');
+    cli('init', 'props-defaults', pDefaults);
+    const hDefaults = JSON.parse(fs.readFileSync(path.join(pDefaults, 'hooks.json'), 'utf8'));
+    hDefaults.props = [{ file: 'a/vm.lua', class: 'NVMThing', add: { EcLine: 'string', EcOn: 'bool', EcN: 'number', EcPic: 'image' } }];
+    fs.writeFileSync(path.join(pDefaults, 'hooks.json'), JSON.stringify(hDefaults));
+    fs.writeFileSync(path.join(pDefaults, 'test', 'feature_test.lua'), 'test("defaults", function() local vm = load_feature().viewModel("NVMThing") expect_eq(vm.EcLine, "") expect_eq(vm.EcOn, false) expect_eq(vm.EcN, 0) expect_eq(vm.EcPic, nil) end)\n');
+    const tDefaults = cli('test', pDefaults);
+    ok(tDefaults.status === 0, `f.viewModel starts text "", bool false, number 0, image nil (${tDefaults.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+
     // A copy of LuaJIT planted in a feature folder is never the one run.
     const exe = path.basename(lua);
     fs.copyFileSync(lua, path.join(p2, exe));
