@@ -18,7 +18,7 @@ test/*_test.lua     tests, run by `ec-feature test`
 cover.png           optional cover picture (at most 768 KB)
 ```
 
-Commands: `ec-feature init <id> [folder]`, `check`, `test`, `build`, `submit`,
+Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of UI edits), `check`, `test`, `build`, `submit`,
 `ui-diff <file> <stock.xaml> <edited.xaml> [folder]`,
 `game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]` (your game's Lua, decompiled, into `game/lua` and its XAML into `game/xaml`, through the Extra Cover you have installed; `EC_APP` names its folder, `EC_GAME` the game's, if they are elsewhere),
 `dev [folder] [--no-open] [--no-watch]` (build, hand the pack to Extra Cover as a double-click would, then show the feature's log).

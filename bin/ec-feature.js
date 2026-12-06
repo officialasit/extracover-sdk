@@ -292,8 +292,11 @@ const commands = {
     Game.watchLog(log, { say });
   },
 
-  init(id, folder) {
-    if (!id || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('Usage: ec-feature init <id> [folder]   (id: 2-40 of a-z, 0-9 and -)');
+  init(...args) {
+    // --ui: a feature made only of UI edits (feature.json and ui.json, no Lua)
+    const uiOnly = flag(args, '--ui');
+    const [id, folder] = args;
+    if (!id || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('Usage: ec-feature init <id> [folder] [--ui]   (id: 2-40 of a-z, 0-9 and -)');
     const dest = path.resolve(folder || id);
     const template = path.join(SDK, 'template');
     if ((dest + path.sep).toLowerCase().startsWith(template.toLowerCase() + path.sep)) die('Choose a folder outside the SDK\'s template.');
@@ -305,6 +308,7 @@ const commands = {
     const walk = (from, to) => {
       fs.mkdirSync(to, { recursive: true });
       for (const e of fs.readdirSync(from, { withFileTypes: true })) {
+        if (uiOnly && from === template && ['hooks.json', 'src', 'test', 'types', '.luarc.json'].includes(e.name)) continue;
         const target = path.join(to, e.name === 'gitignore' ? '.gitignore' : e.name);
         if (e.isDirectory()) walk(path.join(from, e.name), target);
         else fs.writeFileSync(target, fs.readFileSync(path.join(from, e.name), 'utf8').replace(/\{\{id\}\}/g, id).replace(/\{\{name\}\}/g, name));
@@ -312,6 +316,17 @@ const commands = {
     };
     walk(template, dest);
     say(`Created ${dest}`);
+    if (uiOnly) {
+      // feature.json without the settings a Lua feature has
+      const fj = path.join(dest, 'feature.json');
+      const f = JSON.parse(fs.readFileSync(fj, 'utf8'));
+      delete f.settings;
+      fs.writeFileSync(fj, `${JSON.stringify(f, null, 2)}\n`);
+      fs.writeFileSync(path.join(dest, 'ui.json'), '{ "edits": [] }\n');
+      say('A feature made only of UI edits. Next: ec-feature game pull --xaml-only, copy the game\'s XAML file from game/xaml, edit the copy, then');
+      say('  ec-feature ui-diff views/<path>.xaml game/xaml/views/<path>.xaml <your edited copy>, and ec-feature check.');
+      return;
+    }
     say('Next: edit hooks.json (your game file and functions), src/feature.lua and test/, then run ec-feature check and ec-feature test.');
   },
 
@@ -485,7 +500,7 @@ const commands = {
 
 function help() {
   say(`ec-feature ${VERSION}: build an Extra Cover feature on your own machine.`);
-  say('  init <id> [folder]   start a feature from the template');
+  say('  init <id> [folder]   start a feature from the template (--ui: made only of UI edits)');
   say('  check [folder]       check feature.json, hooks.json, src/ and data/');
   say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
