@@ -83,23 +83,31 @@ function plainLua(text, rel) {
 function inspect(dir) {
   const problems = [];
   const feature = readJson(dir, 'feature.json');
-  const hooks = readJson(dir, 'hooks.json');
   const ui = readJson(dir, 'ui.json', { max: LIMITS.ui, optional: true });
+  // ui.json and no hooks.json: a feature made only of UI edits, with no Lua.
+  const uiOnly = ui.value !== undefined && readInside(dir, 'hooks.json', LIMITS.json, { optional: true }) === null;
+  const hooks = uiOnly ? { value: null } : readJson(dir, 'hooks.json');
   for (const j of [feature, hooks, ui]) if (j.error) problems.push(j.error);
-  const { recipe, manifest, problems: formatProblems } = compose(feature.value || {}, hooks.value || {}, ui.value);
-  if (feature.value && hooks.value) problems.push(...formatProblems);
+  const { recipe, manifest, problems: formatProblems } = compose(feature.value || {}, uiOnly ? null : hooks.value || {}, ui.value);
+  if (feature.value && (uiOnly || hooks.value)) problems.push(...formatProblems);
   let source = null;
-  try { source = utf8(readInside(dir, 'src/feature.lua', LIMITS.source), 'src/feature.lua'); }
-  catch (err) { problems.push(err.message); }
+  if (uiOnly) {
+    if (readInside(dir, 'src/feature.lua', LIMITS.source, { optional: true }) !== null) problems.push('src/feature.lua is there but hooks.json is not: add hooks.json, or delete src/ for a feature made only of UI edits');
+  } else {
+    try { source = utf8(readInside(dir, 'src/feature.lua', LIMITS.source), 'src/feature.lua'); }
+    catch (err) { problems.push(err.message); }
+  }
   if (source !== null) for (const p of lint(source)) problems.push(`src/feature.lua:${p.line}: ${p.text}`);
   const reviewNotes = source !== null ? lintNotes(source).map((p) => `src/feature.lua:${p.line}: ${p.text}`) : [];
+  if (recipe.sound) reviewNotes.unshift('ctx.sound: plays the game\'s own sounds (at most 8 a second): the review checks when, never over commentary or every frame');
+  if (recipe.props) reviewNotes.unshift(`props: adds ${recipe.props.map((p) => `${Object.keys(p.add).join(', ')} to ${p.class}`).join('; ')}: the review checks what the feature puts in them`);
   if (recipe.ui) reviewNotes.unshift(`ui.json: ${recipe.ui.length} UI edit(s) in ${Ui.files(recipe.ui).join(', ')}: every edit's text is read in the review`);
   let cover = null;
   try {
     cover = readInside(dir, 'cover.png', LIMITS.cover, { optional: true });
     if (cover && !cover.subarray(0, 8).equals(PNG)) throw new InputError('cover.png is not a PNG picture');
   } catch (err) { problems.push(err.message); cover = null; }
-  const lua = findLua({ untrusted: [dir] });
+  const lua = uiOnly ? null : findLua({ untrusted: [dir] });
   // Compiled only when everything else is clean: a file with byte 27 never
   // reaches LuaJIT's loader.
   if (source !== null && lua && !problems.length) {
@@ -107,7 +115,7 @@ function inspect(dir) {
       { env: { EC_FEATURE_SRC: path.join(dir, 'src', 'feature.lua') } });
     if (r.status !== 0) problems.push(`src/feature.lua does not compile: ${(r.stderr || 'timed out').trim().replace(/^.*feature\.lua:/, 'line ')}`);
   }
-  return { problems, notes: reviewNotes, recipe, manifest, source, cover, lua };
+  return { problems, notes: reviewNotes, recipe, manifest, source, cover, lua, uiOnly };
 }
 
 function luaValue(v) {
@@ -161,6 +169,12 @@ const commands = {
   check(folder) {
     const r = inspect(path.resolve(folder || '.'));
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
+    if (r.uiOnly) {
+      say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
+      checkUi(r.recipe.ui);
+      if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
+      return r;
+    }
     const parts = [r.recipe, ...(r.recipe.more || [])];
     say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
     if (r.recipe.ui) checkUi(r.recipe.ui);
@@ -175,6 +189,7 @@ const commands = {
   test(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.check(dir);
+    if (r.uiOnly) { say('No Lua, so no tests to run: check has done everything.'); return r; }
     if (!r.lua) die('LuaJIT is needed to run tests: install it and put it on PATH, or set EC_LUAJIT to its full path.');
     const testDir = path.join(dir, 'test');
     let names = [];
@@ -194,6 +209,8 @@ const commands = {
         `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
         `  store = ${r.recipe.store ? 'true' : 'false'},`,
         `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
+        `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
+        `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
         `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
         '}',
       ].join('\n'));
@@ -210,7 +227,7 @@ const commands = {
     const dir = path.resolve(folder || '.');
     const r = commands.check(dir);
     const manifest = { ...r.manifest, builtWith: { tool: 'ec-feature', version: VERSION } };
-    const entries = [{ name: 'feature.dat', data: Buffer.from(JSON.stringify({ format: 1, recipe: r.recipe, source: r.source }), 'utf8') }];
+    const entries = [{ name: 'feature.dat', data: Buffer.from(JSON.stringify({ format: 1, recipe: r.recipe, ...(r.uiOnly ? {} : { source: r.source }) }), 'utf8') }];
     if (r.cover) {
       manifest.thumbnail = 'cover.png';
       entries.push({ name: 'cover.png', data: r.cover });
@@ -280,10 +297,11 @@ const commands = {
     try {
       const where = Submit.locate(dir, tool('git'), relative);
       const f = { ...where, feature: r.recipe.id, version: r.recipe.version };
-      const parts = [r.recipe, ...(r.recipe.more || [])];
+      const parts = r.uiOnly ? [] : [r.recipe, ...(r.recipe.more || [])];
       const checks = {
-        summary: `passed (${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}), ec-feature ${VERSION}`,
-        lua: luaVersion(r.lua).line,
+        summary: r.uiOnly ? `passed (made only of UI edits: ${r.recipe.ui.length}, no Lua), ec-feature ${VERSION}`
+          : `passed (${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}), ec-feature ${VERSION}`,
+        lua: r.uiOnly ? 'no Lua' : luaVersion(r.lua).line,
         notes: r.notes,
       };
       say(`Asking for a signed build of ${r.manifest.name || r.recipe.id} ${r.recipe.version}`);

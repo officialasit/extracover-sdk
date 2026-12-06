@@ -1,0 +1,22 @@
+{
+  "edits": [
+    {
+      "file": "views/hud/papitchcondition.xaml",
+      "find": "<GradientStop Offset=\"0\" Color=\"#000000\" />",
+      "action": "replace",
+      "text": "<GradientStop Offset=\"0\" Color=\"#0B3D2E\" />"
+    },
+    {
+      "file": "views/hud/papitchcondition.xaml",
+      "find": "<GradientStop Offset=\"1\" Color=\"#262626\" />",
+      "action": "replace",
+      "text": "<GradientStop Offset=\"1\" Color=\"#145A43\" />"
+    },
+    {
+      "file": "views/hud/papitchcondition.xaml",
+      "find": "x:Name=\"HeaderText\"",
+      "action": "after",
+      "text": " FontWeight=\"SemiBold\""
+    }
+  ]
+}

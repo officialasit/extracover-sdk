@@ -49,9 +49,11 @@ safely beside every other mod.
 | Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
-| Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff` | [FORMAT.md → ui.json](docs/FORMAT.md#uijson-ui-edits) |
+| Play the game's own sounds | `"sound": true`, `ctx.sound.play(name)` | [pitch-wind-note](examples/pitch-wind-note/) |
+| Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json` | [pitch-wind-note](examples/pitch-wind-note/) |
+| Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff`; with no Lua at all if that is all it does | [pitch-report-accent](examples/pitch-report-accent/) |
 
-Not possible: adding your own pictures or sounds,
+Not possible: adding your own pictures or sound files,
 changing the game's native engine code, or hooking local functions. To find
 the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md);
 every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).

@@ -26,6 +26,19 @@ try {
   const good = compose(F, H);
   ok(!good.problems.length && good.recipe.format === 1 && good.manifest.feature.unsigned === true && good.manifest.kind === 'feature', 'a good feature composes');
   ok(good.recipe.runsIn === 'offline', 'with no runsIn a feature is offline-only');
+  // sound and props (the game's own sounds; properties on its view models)
+  const PR = [{ file: 'a/vm.lua', class: 'NVMThing', add: { EcLine: 'string', EcOn: 'bool' } }];
+  const sp = compose({ ...F, sound: true }, { ...H, props: PR });
+  ok(!sp.problems.length && sp.recipe.sound === true && sp.recipe.props[0].add.EcOn === 'bool', 'sound and props compose into the recipe');
+  ok(compose({ ...F, sound: 'yes' }, H).problems.some((p) => /sound: true or false/.test(p)), 'sound is true or false');
+  ok(compose(F, { ...H, props: [{ ...PR[0], add: { Line: 'string' } }] }).problems.some((p) => /must start with Ec/.test(p)), 'a property name starts with Ec and a capital');
+  ok(compose(F, { ...H, props: [{ ...PR[0], add: { EcLine: 'table' } }] }).problems.some((p) => /"string", "bool", "number" or "int"/.test(p)), 'a property type is string, bool, number or int');
+  ok(compose(F, { ...H, props: [PR[0], PR[0]] }).problems.some((p) => /listed twice/.test(p)), 'a class once');
+  ok(compose(F, { ...H, props: Array(5).fill(PR[0]) }).problems.some((p) => /1-4 view model classes/.test(p)), 'at most 4 classes');
+  ok(!compose(F, { file: 'a/vm.lua', anchors: [], hooks: [], props: PR }).problems.length, 'the props file may have no hooks');
+  ok(!compose({ ...F, sound: true }, { file: 'app/sound/sound_mixin.lua', anchors: [], hooks: [] }).problems.length, 'the sound file may have no hooks');
+  ok(compose(F, { file: 'a/vm.lua', anchors: [], hooks: [] }).problems.length > 0, 'any other file needs a hook');
+  ok(compose({ id: 'x', name: 'X', version: '1.0.0', author: 'Me', sound: true }, null, { edits: [] }).problems.some((p) => /no Lua, so no sound/.test(p)), 'a feature made only of UI edits has no sound');
   ok(compose({ ...F, runsIn: 'anywhere' }, H).recipe.runsIn === 'anywhere' && !compose({ ...F, runsIn: 'anywhere' }, H).problems.length, 'runsIn "anywhere" is accepted');
   ok(compose({ ...F, runsIn: 'online' }, H).problems.some((p) => /runsIn/.test(p)), 'any other runsIn is refused');
   const PF = { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'prefix', event: 'b' }, { target: 'A.b', when: 'after', call: 'postfix', event: 'b' }] };
@@ -318,7 +331,8 @@ try {
     for (const name of fs.readdirSync(EX).filter((d) => fs.statSync(path.join(EX, d)).isDirectory())) {
       const c = cli('check', path.join(EX, name));
       const t = cli('test', path.join(EX, name));
-      ok(c.status === 0 && t.status === 0 && /, 0 failed/.test(t.stdout), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+      const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json'));
+      ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
     }
   }
 
@@ -398,6 +412,31 @@ try {
   fs.writeFileSync(path.join(gameUi, 'hud', 'x.xaml'), '<Grid>\n  <Z/>\n</Grid>\n');
   r = spawnSync(process.execPath, [CLI, 'check', uiProj], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gameUi } });
   ok(r.status !== 0 && /not there/.test(r.stdout), 'edits the game\'s XAML no longer fits: check fails');
+  // The pitch-report-accent example's edits apply to text shaped like the game's own.
+  const exUi = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'examples', 'pitch-report-accent', 'ui.json'), 'utf8'));
+  const exStock = '<UserControl xmlns:x="x">\r\n  <Grid x:Name="HeaderGrid">\r\n    <Grid.Background><LinearGradientBrush>\r\n      <GradientStop Offset="0" Color="#000000" />\r\n      <GradientStop Offset="1" Color="#262626" />\r\n    </LinearGradientBrush></Grid.Background>\r\n    <TextBlock x:Name="HeaderText" Text="{Binding Title}" />\r\n  </Grid>\r\n</UserControl>\r\n';
+  const exOut = Ui.apply(exStock, Ui.read(exUi).edits, 'views/hud/papitchcondition.xaml');
+  Ui.wellFormed(exOut);
+  ok(exOut.includes('Color="#0B3D2E"') && exOut.includes('x:Name="HeaderText" FontWeight="SemiBold"') && !Ui.read(exUi).problems.length, 'the pitch-report-accent example applies and stays well-formed');
+  // A feature made only of UI edits: no hooks.json, no src, no Lua.
+  const onlyUi = path.join(tmp, 'only-ui');
+  fs.mkdirSync(onlyUi);
+  fs.writeFileSync(path.join(onlyUi, 'feature.json'), JSON.stringify({ id: 'only-ui', name: 'Only UI', version: '1.0.0', author: 'Me' }));
+  fs.writeFileSync(path.join(onlyUi, 'ui.json'), JSON.stringify({ edits: d }));
+  r = cli('check', onlyUi);
+  ok(r.status === 0 && /made only of UI edits/.test(r.stdout), 'ui.json with no hooks.json: a feature made only of UI edits');
+  r = cli('test', onlyUi);
+  ok(r.status === 0 && /no tests to run/.test(r.stdout), 'test needs no LuaJIT for it');
+  r = cli('build', onlyUi);
+  ok(r.status === 0 && fs.existsSync(path.join(onlyUi, 'dist', 'only-ui-1.0.0.c26pack')), 'build packs it');
+  fs.mkdirSync(path.join(onlyUi, 'src'));
+  fs.writeFileSync(path.join(onlyUi, 'src', 'feature.lua'), 'return {}');
+  r = cli('check', onlyUi);
+  ok(r.status !== 0 && /hooks\.json is not/.test(r.stdout), 'src/feature.lua without hooks.json is a problem');
+  fs.rmSync(path.join(onlyUi, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(onlyUi, 'feature.json'), JSON.stringify({ id: 'only-ui', name: 'Only UI', version: '1.0.0', author: 'Me', store: true }));
+  ok(cli('check', onlyUi).status !== 0, 'a feature made only of UI edits cannot ask for store');
+  ok(!compose(F, null, { edits: d }).problems.some((p) => !/unknown field|no Lua/.test(p)) && compose({ id: 'x1', name: 'X', version: '1.0', author: 'Me' }, null, { edits: d }).recipe.file === undefined, 'compose with hooks null and ui: no Lua in the recipe');
   r = cli('build', uiProj);
   const datZip = fs.readFileSync(path.join(uiProj, 'dist', 'ui-thing-0.1.0.c26pack'));
   ok(r.status === 0 && datZip.includes(Buffer.from('"ui":[')), 'build carries the UI edits in the recipe');

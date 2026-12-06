@@ -15,6 +15,17 @@ All notable changes to the Extra Cover SDK. The format follows
   environment, is what keeps players safe.
 
 ### Added
+- **Features made only of UI edits**: `feature.json` and `ui.json`, no
+  `hooks.json` or `src/`. No Lua, so nothing to test; `check` does
+  everything. Example: `examples/pitch-report-accent`.
+- **The game's own sounds** (`"sound": true`): `ctx.sound.play(name)` asks
+  the game's sound player to play one of its sound names (at most 8 a
+  second). Tests: `f.sounds()`.
+- **Your values in the game's screens** (`props` in `hooks.json`): adds
+  `Ec…` properties to a game view model class; `ctx.ui.set(vm, name, value)`
+  sets them, typed and checked, and `ui.json` binds them like the game's own.
+  Tests: `f.viewModel(class)`. Example: `examples/pitch-wind-note`.
+  These need an Extra Cover that knows them.
 - **UI edits** (`ui.json`): a feature can change the game's own XAML with
   literal edits (`replace`, `before`, `after`) that Extra Cover applies to the
   player's own files at install time. `check` validates them (and applies

@@ -24,6 +24,7 @@ code, [examples/](../examples/).
 | `controls` | no | Up to 16 settings players may change in Extra Cover (see *Settings players can change*). |
 | `store` | no | `true` gives your code `ctx.store`, a few values kept between sessions (see *Remembering things*). |
 | `overlay` | no | `true` lets your code draw on screen (see *Drawing on screen*). |
+| `sound` | no | `true` gives your code `ctx.sound`, to play the game's own sounds (see *Playing the game's sounds*). |
 
 ### Drawing on screen
 
@@ -66,6 +67,18 @@ edit by hand, so treat what you read back as untrusted: check its type and
 range. Keep nothing personal in it. In tests, start it with
 `load_feature{ store = { runs = 3 } }` and read it with `f.stored()`.
 
+### Playing the game's sounds
+
+With `"sound": true`, `ctx.sound.play(name)` asks the game's own sound player
+to play one of the game's sound names, such as `"Select"`. The names are the
+game's own (find them where the game's Lua calls `playSound`); a name the game
+does not know plays nothing. A name is letters, digits and `_` (up to 48), at
+most 8 sounds a second. It returns `false` and a reason when it did not ask:
+a bad name, too many, or the game's sound player has not run yet (it is
+found the first time the game uses it). In tests, `f.sounds()` lists what
+your feature asked to play; time there moves with the `dt` you pass
+`f.update`.
+
 ### Settings players can change
 
 Each entry in `controls` names a setting and how Extra Cover shows it. The
@@ -102,6 +115,7 @@ safe: the signing review checks it.
 | `hooks` | yes | 1–16 hooks, below. |
 | `more` | no | Up to 3 further game files, each `{ "file", "anchors", "hooks" }` with the same rules. Each file appears once, and all files together hold at most 16 hooks. |
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
+| `props` | no | Up to 4 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
 
 ### Game events
 
@@ -145,12 +159,49 @@ A hook:
 
 The same target can be hooked once `before` and once `after`.
 
+### Showing your values in the game's UI
+
+The game's screens (XAML) show values from its view models: classes made with
+`ns.Class("Name", ...)` whose `Bindings` list their `Properties`. `props` adds
+properties of your own to one of those classes, and `ui.json` binds them on
+screen:
+
+```json
+"props": [
+  { "file": "app/noesis/hud/nvm_prematchhud.lua", "class": "NVMPitchCondition", "add": { "EcWindNote": "string" } }
+]
+```
+
+- `file` is the game Lua file that makes the class, `class` its name.
+- `add` is 1–8 properties, name → type. Names start with `Ec` and a capital
+  letter (`EcWindNote`), up to 32 letters and digits, and must be new to the
+  class. Types: `"string"`, `"bool"`, `"number"`, `"int"`. Each starts empty,
+  `false` or `0`.
+- A props file needs no hooks of its own.
+
+Your code sets them on a view model the game passed it (a hook on one of the
+class's own functions gets it as `self`) with `ctx.ui.set(vm, name, value)`.
+Only your own properties can be set, the value is converted to its type
+(text: up to 256 characters, control characters become spaces), and the
+screen updates as it does for the game's own. It returns `false` and a reason
+otherwise. In ui.json, bind it like the game's own: `Text="{Binding EcWindNote}"`.
+In tests, `f.viewModel("NVMPitchCondition")` makes a pretend view model of
+that class. See `examples/pitch-wind-note`.
+
+If a game update moves or changes the class, Extra Cover says your feature
+needs an update instead of installing it.
+
 ## ui.json: UI edits
 
 Optional. Edits your feature makes to the game's own interface (XAML, drawn
 by NoesisGUI). A pack never carries a game file: Extra Cover applies your
 edits to the player's own files when the feature is installed, and takes
 them out again when it is removed.
+
+A feature can be **made only of UI edits**: `feature.json` and `ui.json`,
+with no `hooks.json` and no `src/`. It has no Lua, so no settings, controls,
+store, overlay or sound, and no tests to run (`check` does everything). See
+`examples/pitch-report-accent`.
 
 ```json
 {
@@ -274,7 +325,7 @@ Files in `test/` ending `_test.lua`, run by `ec-feature test`:
 |---|---|
 | `test(name, fn)` | Declare a test. |
 | `expect(cond, msg)`, `expect_eq(actual, expected, msg)`, `expect_near(actual, expected, eps, msg)` | Assertions. |
-| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()`, `f.prefix(name, ...)` and `f.postfix(name, results, ...)` (they return the answer Extra Cover would act on, or nothing), `f.errors()`. |
+| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()`, `f.prefix(name, ...)` and `f.postfix(name, results, ...)` (they return the answer Extra Cover would act on, or nothing), `f.errors()`; with sound, `f.sounds()`; with props, `f.viewModel(class)`. |
 
 ## What `build` makes
 

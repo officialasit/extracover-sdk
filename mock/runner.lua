@@ -1,7 +1,7 @@
 -- Extra Cover SDK test runner (LuaJIT or Lua 5.1).
 -- Loads your feature the way Extra Cover does: in an environment where the
 -- names it does not allow read as nil, with ctx = { id, version, settings,
--- log }. Your tests build a pretend game with plain tables (no real game code
+-- log } (and store, sound, ui when the feature asks for them). Your tests build a pretend game with plain tables (no real game code
 -- here) and call your feature the way the hooks would.
 --
 -- Usage (ec-feature test does this): luajit runner.lua <config.lua>
@@ -86,8 +86,53 @@ local function load_feature(opts)
 	elseif opts.store then
 		error("load_feature: store given, but feature.json has no \"store\": true", 2)
 	end
+	-- ctx.sound, with Extra Cover's checks: a plain sound name, at most 8 a
+	-- second. Time here moves only with the dt you pass f.update. What it would
+	-- play: f.sounds(). (In the game a name it does not know plays nothing.)
+	local now, sounds = 0, {}
+	if cfg.sound then
+		local window, count = -1, 0
+		ctx.sound = { play = function(name)
+			if type(name) ~= "string" or #name > 48 or not name:match("^%a[%w_]*$") then return false, "a sound is one of the game's sound names" end
+			if now - window >= 1 then window, count = now, 0 end
+			if count >= 8 then return false, "at most 8 sounds a second" end
+			count = count + 1
+			sounds[#sounds + 1] = name
+			return true
+		end }
+	end
+	-- ctx.ui, with Extra Cover's checks: only the properties hooks.json "props"
+	-- adds, on a view model of that class, the value converted to its type. Make
+	-- a pretend view model with f.viewModel("ClassName").
+	local props = cfg.props or {}
+	if next(props) then
+		ctx.ui = { set = function(vm, name, value)
+			if type(vm) ~= "table" or type(name) ~= "string" then return false, "ctx.ui.set(viewModel, name, value)" end
+			local mt = getmetatable(vm)
+			local d = type(mt) == "table" and props[rawget(mt, "__type") or false]
+			local kind = d and d[name]
+			if not kind then return false, tostring(name) .. " is not a property this feature added to that view model" end
+			if kind == "string" then value = (tostring(value == nil and "" or value):gsub("%c", " "):sub(1, 256))
+			elseif kind == "bool" then value = value and true or false
+			else
+				value = tonumber(value)
+				if not value or value ~= value or value == math.huge or value == -math.huge then return false, name .. " takes a number" end
+				if kind == "int" then value = math.max(-2147483648, math.min(2147483647, math.floor(value))) end
+			end
+			rawset(vm, name, value)
+			return true
+		end }
+	end
 	local errors = 0
 	local f = { module = mod, ctx = ctx, log = log, game = game }
+	function f.sounds() local out = {} for i, v in ipairs(sounds) do out[i] = v end return out end
+	function f.viewModel(class)
+		local d = props[class]
+		if not d then error("f.viewModel: hooks.json props adds nothing to " .. tostring(class), 2) end
+		local vm = setmetatable({}, { __type = class })
+		for k, t in pairs(d) do vm[k] = (t == "string" and "") or (t == "bool" and false) or 0 end
+		return vm
+	end
 	function f.stored() local out = {} for k, v in pairs(data) do out[k] = v end return out end
 	-- Calls as the hooks make them; an error counts like it would in the game.
 	local function call(name, ...)
@@ -96,7 +141,7 @@ local function load_feature(opts)
 		local good, e = pcall(fn, ...)
 		if not good then errors = errors + 1; log[#log + 1] = name .. ": " .. tostring(e) end
 	end
-	function f.update(dt, ...) call("update", dt, ...) end
+	function f.update(dt, ...) now = now + (tonumber(dt) or 0) call("update", dt, ...) end
 	function f.event(name, ...) call("onEvent", name, ...) end
 	function f.reset() errors = 0; call("reset") end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends

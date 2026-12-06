@@ -36,10 +36,12 @@ and [examples/](examples/) has small complete features to copy from.
 | Settings the player can change | `controls` in feature.json | steady-hands, boundary-tally |
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
+| Play one of the game's own sounds | `"sound": true`, `ctx.sound.play(name)` | pitch-wind-note |
+| Show a value in one of the game's screens | `props` in hooks.json + `ctx.ui.set(vm, name, value)` + a `{Binding EcName}` in ui.json | pitch-wind-note |
 | Act online, ranked or co-op | `"runsIn": "anywhere"`, only if it cannot change play | boundary-tally |
-| Change the game's interface (XAML) | `ui.json` edits from `ec-feature ui-diff` (never a whole game file) | docs/FORMAT.md → ui.json |
+| Change the game's interface (XAML) | `ui.json` edits from `ec-feature ui-diff` (never a whole game file); no hooks.json or src/ if that is all | pitch-report-accent |
 
-It **cannot** add its own pictures or sounds, change
+It **cannot** add its own pictures or sound files, change
 native engine code, or hook local functions. Say so rather than attempting
 a workaround.
 

@@ -1,0 +1,10 @@
+{
+  "edits": [
+    {
+      "file": "views/hud/papitchcondition.xaml",
+      "find": "<TextBlock x:Name=\"HeaderText\"",
+      "action": "before",
+      "text": "<TextBlock x:Name=\"ECWindNote\" Text=\"{Binding EcWindNote}\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,12,0\" FontWeight=\"SemiBold\" Foreground=\"White\" />\n                "
+    }
+  ]
+}
