@@ -19,9 +19,10 @@ cover.png           optional cover picture (at most 768 KB)
 ```
 
 Commands: `ec-feature init <id> [folder]`, `check`, `test`, `build`, `submit`,
-`ui-diff <file> <stock.xaml> <edited.xaml> [folder]`.
-LuaJIT is found on `PATH` or through `EC_LUAJIT`; the game's XAML, for
-checking UI edits, through `EC_GAME_UI`.
+`ui-diff <file> <stock.xaml> <edited.xaml> [folder]`,
+`game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]` (your game's Lua, decompiled, into `game/lua` and its XAML into `game/xaml`, through the Extra Cover you have installed; `EC_APP` names its folder, `EC_GAME` the game's, if they are elsewhere),
+`dev [folder] [--no-open] [--no-watch]` (build, hand the pack to Extra Cover as a double-click would, then show the feature's log).
+LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` tests `hooks.json` against `game/lua` and `ui.json` against `game/xaml` (or `EC_GAME_UI`).
 
 ## feature.json
 

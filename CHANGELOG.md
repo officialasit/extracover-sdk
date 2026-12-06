@@ -24,6 +24,12 @@ All notable changes to the Extra Cover SDK. The format follows
 - Test stand-ins for all of it (`f.engine`, `f.texture`, `f.pictures`,
   `f.files`, `load_feature{ files }`); example `pitch-tips`.
 - Needs an Extra Cover with these capabilities (the one after 0.6.0).
+- **`ec-feature game pull`**: your game's Lua (decompiled) and XAML into
+  `game/`, through the Extra Cover you have installed (its engine and
+  decompiler, run as programs; stock files through its backups). `check`
+  then tests `hooks.json` against `game/lua` as Extra Cover does at install,
+  `ui.json` against `game/xaml`, and says when `game/` is from an older build.
+- **`ec-feature dev`**: build, hand the pack to Extra Cover, show the log.
 
 ### Fixed
 - The mock's `f.viewModel` started `bool` properties at `0`; they start

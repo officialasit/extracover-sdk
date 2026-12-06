@@ -35,9 +35,16 @@ publish.
 ## 3. Choose where it runs
 
 This feature runs from functions in one of the game's Lua files (a feature
-can use up to four). Open the game file you are interested in, in your own
-decompiled copy of the game's scripts ([FINDING_HOOKS.md](FINDING_HOOKS.md)
-explains how to get one and how to choose), and pick:
+can use up to four). Get your own copy of the game's scripts first (Extra
+Cover installed, and opened once so it found your game):
+
+```sh
+node ../extracover-sdk/bin/ec-feature.js game pull
+```
+
+It puts them in `game/lua` (decompiled) and the screens in `game/xaml`; they
+stay on your PC. Open the game file you are interested in there
+([FINDING_HOOKS.md](FINDING_HOOKS.md) explains how to choose), and pick:
 
 - a function the game calls **every frame** during a match, for `update`;
 - a function it calls **once as a match ends** (or starts), for an event that
@@ -126,16 +133,19 @@ node ../extracover-sdk/bin/ec-feature.js test
 
 ## 6. Try it in your game
 
-```sh
-node ../extracover-sdk/bin/ec-feature.js build
-```
-
 1. In Extra Cover: **Settings → Troubleshooting → Developer mode**, then
    confirm in the Windows dialog.
-2. Drag `dist/match-timer-0.1.0.c26pack` onto Extra Cover, then **Install**.
-   It shows an **Unsigned** tag: only you can install it, from this file.
-3. Close Extra Cover, play a short match, quit to the menu.
-4. Open `%TEMP%\extracover-feature-match-timer.log`.
+2. Run:
+
+   ```sh
+   node ../extracover-sdk/bin/ec-feature.js dev
+   ```
+
+   It builds `dist/match-timer-0.1.0.c26pack` and hands it to Extra Cover (as
+   dragging it onto the window would). Confirm there, then **Install**. It
+   shows an **Unsigned** tag: only you can install it, from this file.
+3. Play a short match. `dev` shows the feature's log
+   (`%TEMP%\extracover-feature-match-timer.log`) as it grows; Ctrl+C stops it.
 
 Nothing in the log at all? The game never loaded your file: go back to step 3.
 An error in the log? Fix it, raise `version` in `feature.json`, build, and in

@@ -8,17 +8,33 @@ catching" to a `hooks.json` that Extra Cover accepts.
 ## 1. Get the game's scripts as text
 
 The game's gameplay logic is Lua (LuaJIT 2.1 bytecode) packed inside its data
-files. You need it as readable text:
+files, and its screens are XAML. With Extra Cover installed and your game
+found by it (open it once), run in your feature's folder:
 
-1. Extract the gameplay script archive from your own install with a community
-   extraction tool (ask in the Cricket 26 modding community on GameBanana or
-   Discord for the current one).
-2. Decompile the bytecode with
-   [luajit-decompiler-v2](https://github.com/marsinator358/luajit-decompiler-v2):
-   `luajit-decompiler-v2 <input folder> -s -f -o <output folder>`.
-   Create the output folder first: the tool stops quietly if it is missing.
+```
+ec-feature game pull
+```
 
-Keep these files to yourself: they are the game's, not yours to share.
+Extra Cover's own engine reads your game (it only reads) and its decompiler
+turns the Lua into text:
+
+- `game/lua/`: every gameplay script, decompiled. This is where hook
+  targets and anchors come from.
+- `game/xaml/`: every screen's XAML. `check` tests `ui.json` against it,
+  and `ui-diff` takes its stock copy from there.
+
+With packs applied, it reads Extra Cover's backups, so the files are stock.
+Mods installed by hand are not known to Extra Cover: verify the game in Steam
+first. `--only rules/prematch/,sim/hud/x.lua` pulls just those (adding to what
+is there), `--lua-only` and `--xaml-only` one kind. Run it again after a game
+update: `check` says when `game/` is from an older build.
+
+Once `game/lua` is there, `ec-feature check` also checks `hooks.json` against
+it the way Extra Cover does at install: every anchor as often as stated,
+every target defined exactly once.
+
+Keep these files to yourself: they are the game's, not yours to share. The
+template's `.gitignore` leaves `game/` out of git.
 
 ## 2. Read decompiled code
 

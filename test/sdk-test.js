@@ -392,6 +392,33 @@ try {
     ok(/data\/con\.txt: a data file name/.test(cli('check', pCaps).stdout), 'a Windows device name is not a data file name');
     fs.rmSync(path.join(pCaps, 'data', 'con.txt'));
 
+    // hooks.json against game/lua (what ec-feature game pull makes)
+    const pHooks = path.join(tmp, 'hooks-vs-game');
+    cli('init', 'hooks-vs-game', pHooks);
+    const gHooks = JSON.parse(fs.readFileSync(path.join(pHooks, 'hooks.json'), 'utf8'));
+    const gameLua = path.join(pHooks, 'game', 'lua', ...gHooks.file.split('/'));
+    fs.mkdirSync(path.dirname(gameLua), { recursive: true });
+    const stockText = 'ExampleHud = {}\nfunction ExampleHud.update(arg_1_0, arg_1_1)\n\treturn arg_1_1\nend\nfunction ExampleHud:startMatch(arg_2_1)\nend\n';
+    fs.writeFileSync(gameLua, stockText);
+    ok(/Hooks fit your game's files/.test(cli('check', pHooks).stdout), 'check tests hooks.json against game/lua when it is there');
+    fs.writeFileSync(gameLua, stockText.replace('function ExampleHud:startMatch', 'function ExampleHud.begin'));
+    const wrongT = cli('check', pHooks);
+    ok(wrongT.status !== 0 && /ExampleHud\.startMatch is defined 0 time\(s\) in your game/.test(wrongT.stdout), 'a target the game does not define fails check, before the game');
+    fs.writeFileSync(gameLua, stockText.replace('function ExampleHud.update(arg_1_0, arg_1_1)', 'function ExampleHud.update(arg_9_0, arg_9_1)') + 'function ExampleHud.update(arg_3_0)\nend\n');
+    const twice = cli('check', pHooks);
+    ok(twice.status !== 0 && /anchor "function ExampleHud\.update\(" is there 2 time\(s\)/.test(twice.stdout) && /ExampleHud\.update is defined 2 time\(s\)/.test(twice.stdout), 'and so does an anchor or a target found twice');
+    fs.writeFileSync(path.join(pHooks, 'hooks.json'), JSON.stringify({ ...gHooks, hooks: gHooks.hooks.map((h) => (h.target === 'ExampleHud.startMatch' ? { ...h, optional: true } : h)) }));
+    fs.writeFileSync(gameLua, stockText.replace('function ExampleHud:startMatch', 'function ExampleHud.begin'));
+    ok(cli('check', pHooks).status === 0, 'an optional hook may be missing');
+    fs.rmSync(gameLua);
+    ok(/is not in game\/lua: pull it/.test(cli('check', pHooks).stdout), 'a file missing from game/lua says how to pull it');
+    fs.rmSync(path.join(pHooks, 'game'), { recursive: true });
+    ok(/hooks not checked against your game\. Run ec-feature game pull/.test(cli('check', pHooks).stdout), 'without game/lua, check says how to get it');
+
+    // ec-feature dev: build, and (with --no-open) say where the pack is
+    const dv = cli('dev', pHooks, '--no-open', '--no-watch');
+    ok(dv.status === 0 && fs.existsSync(path.join(pHooks, 'dist', 'hooks-vs-game-0.1.0.c26pack')), `dev builds the pack (${dv.stderr.trim()})`);
+
     // A copy of LuaJIT planted in a feature folder is never the one run.
     const exe = path.basename(lua);
     fs.copyFileSync(lua, path.join(p2, exe));
@@ -414,6 +441,40 @@ try {
       ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
     }
   }
+
+  // ---------------------------------------------------------------- your game, through Extra Cover
+  const Game = require('../lib/game.js');
+  const fake = path.join(tmp, 'fake-ec');
+  const touch = (p) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, ''); };
+  touch(path.join(fake, 'Programs', 'Extra Cover', 'resources', 'engine', 'C26Customizer.Cli.exe'));
+  touch(path.join(fake, 'Programs', 'Extra Cover', 'resources', 'luatools', 'luajit-decompiler-v2.exe'));
+  touch(path.join(fake, 'Programs', 'Extra Cover', 'Extra Cover.exe'));
+  const found = Game.findApp({ LOCALAPPDATA: fake });
+  ok(found && /resources[\\/]engine[\\/]C26Customizer\.Cli\.exe$/.test(found.engine) && /Extra Cover\.exe$/.test(found.app), 'Extra Cover\'s engine and tools are found in its default install');
+  ok(Game.findApp({ EC_APP: path.join(fake, 'Programs', 'Extra Cover', 'resources') }).engine === found.engine, 'or through EC_APP, at its folder or its resources');
+  ok(Game.findApp({ LOCALAPPDATA: fake }, { untrusted: [path.join(fake, 'Programs')] }) === null, 'never from inside a folder someone sent you');
+  ok(Game.findApp({ LOCALAPPDATA: path.join(tmp, 'nowhere') }) === null, 'and none when it is not installed');
+  const steamapps = path.join(tmp, 'steam', 'steamapps');
+  const gameDir = path.join(steamapps, 'common', 'Cricket 26');
+  touch(path.join(gameDir, 'data', 'data-0.blobset.pc'));
+  fs.writeFileSync(path.join(steamapps, 'appmanifest_123.acf'), '"AppState"\n{\n\t"installdir"\t\t"Cricket 26"\n\t"buildid"\t\t"26557458"\n}\n');
+  ok(Game.steamBuild(gameDir) === '26557458', 'the game\'s Steam build is read from its appmanifest');
+  const ecData = path.join(tmp, 'appdata', 'extra-cover');
+  fs.mkdirSync(ecData, { recursive: true });
+  fs.writeFileSync(path.join(ecData, 'settings.json'), JSON.stringify({ gamePath: gameDir }));
+  ok(Game.findGame({ APPDATA: path.join(tmp, 'appdata') }) === path.resolve(gameDir), 'the game is the one Extra Cover found');
+  ok(Game.findGame({ EC_GAME: gameDir }) === path.resolve(gameDir), 'or EC_GAME');
+  let gameErr = null; try { Game.findGame({ EC_GAME: tmp }); } catch (e) { gameErr = e; }
+  ok(gameErr instanceof Game.GameError, 'an EC_GAME without the game is refused');
+  const logFile = path.join(tmp, 'feature.log');
+  fs.writeFileSync(logFile, 'old line\n');
+  let pos = fs.statSync(logFile).size;
+  fs.appendFileSync(logFile, 'new line\n');
+  const t1 = Game.tail(logFile, pos);
+  pos = t1.pos;
+  ok(t1.text === 'new line' && Game.tail(logFile, pos).text === '', `dev shows only what the log gains (${t1.text})`);
+  fs.writeFileSync(logFile, 'after rotation\n');
+  ok(Game.tail(logFile, pos).text === 'after rotation', 'and starts again from the top when the log is rotated');
 
   // ---------------------------------------------------------------- the docs
   // Every relative link in the docs leads to a file that exists.

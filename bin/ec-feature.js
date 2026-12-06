@@ -7,6 +7,10 @@
 //   ec-feature test  [folder]       run test/*_test.lua against the mocks (needs LuaJIT)
 //   ec-feature build [folder]       make dist/<id>-<version>.c26pack (unsigned, developer mode)
 //   ec-feature submit [folder]      test, then open a signing request (GitHub issue)
+//   ec-feature game pull [folder] [--only <path,...>] [--lua-only|--xaml-only]
+//                                   your game's Lua (decompiled) and XAML into game/, through Extra Cover
+//   ec-feature dev [folder] [--no-open] [--no-watch]
+//                                   build, hand the pack to Extra Cover, show the feature's log
 //   ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]
 //                                   write ui.json edits from your edited copy of a game XAML file
 // No dependencies beyond Node 18+; `test` needs LuaJIT on PATH or in EC_LUAJIT.
@@ -26,6 +30,8 @@ const { findLua, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
 const Submit = require('../lib/submit.js');
 const Ui = require('../lib/ui.js');
 const Bundle = require('../lib/bundle.js');
+const Game = require('../lib/game.js');
+const Stock = require('../lib/stock.js');
 const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
@@ -182,7 +188,7 @@ function inspect(dir) {
       }
     } finally { fs.rmSync(work, { recursive: true, force: true }); }
   }
-  return { problems, notes: reviewNotes, recipe, manifest, source, map, modules, data, cover, lua, uiOnly };
+  return { dir, problems, notes: reviewNotes, recipe, manifest, source, map, modules, data, cover, lua, uiOnly };
 }
 
 function luaValue(v) {
@@ -196,9 +202,11 @@ const luaString = (s) => `"${String(s).replace(/[\\"\u0000-\u001f\u007f]/g, (c) 
 // UI edits against the game's own XAML, when EC_GAME_UI names a folder of it
 // (noesis/workspace/ copied out of the game, e.g. by a HUD tool). Without it,
 // the edits are checked for form only: Extra Cover checks them on install.
-function checkUi(edits) {
-  const root = process.env.EC_GAME_UI;
-  if (!root) { say('Note: UI edits checked for form only. Set EC_GAME_UI to a folder of the game\'s XAML (noesis/workspace) to check them against it.'); return; }
+function checkUi(edits, dir) {
+  // EC_GAME_UI, else the game/xaml folder ec-feature game pull made
+  const pulled = dir ? path.join(dir, 'game', 'xaml') : null;
+  const root = process.env.EC_GAME_UI || (pulled && fs.existsSync(path.join(pulled, 'views')) ? pulled : null);
+  if (!root) { say('Note: UI edits checked for form only. Run ec-feature game pull (or set EC_GAME_UI to a folder of the game\'s XAML) to check them against your game.'); return; }
   const problems = [];
   for (const file of Ui.files(edits)) {
     let stock;
@@ -209,7 +217,80 @@ function checkUi(edits) {
   say(`UI edits fit the game's XAML in ${root}.`);
 }
 
+// hooks.json against game/lua (ec-feature game pull), as Extra Cover checks it
+// at install: anchors as often as stated, each target defined once.
+function checkHooks(r) {
+  const root = path.join(r.dir, 'game', 'lua');
+  if (!fs.existsSync(root)) { say('Note: hooks not checked against your game. Run ec-feature game pull to check them.'); return; }
+  const parts = [r.recipe, ...(r.recipe.more || [])];
+  const problems = [];
+  const checked = [];
+  for (const part of parts) {
+    let text;
+    try { text = utf8(readInside(root, part.file, 8 * 1024 * 1024), part.file); }
+    catch { if (part.hooks.length || part.anchors.length) problems.push(`${part.file} is not in game/lua: pull it (ec-feature game pull --only ${part.file}), or check the path`); continue; }
+    problems.push(...Stock.checkPart(part, text));
+    checked.push(part.file);
+  }
+  if (problems.length) { problems.forEach((p) => say(`  - ${p}`)); die(`${problems.length} hook problem(s) against your game's files.`); }
+  if (checked.length) say(`Hooks fit your game's files (${checked.join(', ')}).`);
+}
+
+// game/ from an older game build: hooks and anchors may have moved.
+function staleGame(dir) {
+  const was = Game.pulledBuild(dir);
+  if (!was) return;
+  let now = null;
+  try { const g = Game.findGame(); now = g ? Game.steamBuild(g) : null; } catch { /* no game here */ }
+  if (now && now !== was) say(`Note: game/ is from game build ${was}; your game is build ${now}. Run ec-feature game pull again.`);
+}
+
+const flag = (rest, name) => { const i = rest.indexOf(name); if (i < 0) return false; rest.splice(i, 1); return true; };
+const option = (rest, name) => { const i = rest.indexOf(name); if (i < 0) return null; const v = rest[i + 1]; rest.splice(i, 2); return v || null; };
+
 const commands = {
+  game(sub, ...rest) {
+    if (sub !== 'pull') die('Usage: ec-feature game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]');
+    const only = option(rest, '--only');
+    const luaOnly = flag(rest, '--lua-only'), xamlOnly = flag(rest, '--xaml-only');
+    if (luaOnly && xamlOnly) die('--lua-only or --xaml-only, not both.');
+    const dir = path.resolve(rest[0] || '.');
+    if (!fs.existsSync(path.join(dir, 'feature.json'))) die(`${dir} has no feature.json: run this in your feature's folder.`);
+    const out = path.join(dir, 'game');
+    try { if (fs.lstatSync(out).isSymbolicLink()) die('game must be a plain folder, not a link.'); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    const onlyList = only ? only.split(',').map((s) => s.trim().replace(/\\/g, '/')).filter(Boolean) : null;
+    if (onlyList && onlyList.some((s) => !/^[a-z0-9_/.-]+$/.test(s) || s.includes('..'))) die('--only takes game paths such as rules/prematch/ or sim/hud/teamlineup_hud.lua');
+    try {
+      const r = Game.pull({ out, lua: !xamlOnly, xaml: !luaOnly, only: onlyList, say, untrusted: [dir] });
+      say(`Pulled from ${r.game}${r.build ? ` (game build ${r.build})` : ''}${r.viaBackups ? ', stock files through Extra Cover\'s backups' : ''}:`);
+      if (!xamlOnly) say(`  game/lua   ${r.decompiled} decompiled Lua files`);
+      if (!luaOnly) say(`  game/xaml  ${r.xaml} XAML files (check uses them for ui.json)`);
+      say('They are the game\'s: never commit or share them (game/ is in .gitignore).');
+      say('If you installed mods by hand (not through Extra Cover), verify the game in Steam first, or these are not stock.');
+    } catch (err) {
+      if (err instanceof Game.GameError) die(err.message);
+      throw err;
+    }
+  },
+
+  dev(...rest) {
+    const noOpen = flag(rest, '--no-open'), noWatch = flag(rest, '--no-watch');
+    const dir = path.resolve(rest[0] || '.');
+    commands.build(dir);
+    const r = inspect(dir);
+    const pack = path.join(dir, 'dist', `${r.recipe.id}-${r.recipe.version}.c26pack`);
+    if (!noOpen) {
+      const o = Game.openInApp(pack, process.env, { untrusted: [dir] });
+      if (o.ok) say('Handed to Extra Cover: confirm there (developer mode on), Install or Update, then play.');
+      else say(`${o.why}: ${pack}`);
+    }
+    if (r.uiOnly || noWatch) return;
+    const log = Game.logPath(r.recipe.id);
+    if (!log) return;
+    say(`Watching ${log} (Ctrl+C to stop)...`);
+    Game.watchLog(log, { say });
+  },
+
   init(id, folder) {
     if (!id || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('Usage: ec-feature init <id> [folder]   (id: 2-40 of a-z, 0-9 and -)');
     const dest = path.resolve(folder || id);
@@ -238,13 +319,15 @@ const commands = {
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
     if (r.uiOnly) {
       say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
-      checkUi(r.recipe.ui);
+      checkUi(r.recipe.ui, r.dir);
       if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
       return r;
     }
     const parts = [r.recipe, ...(r.recipe.more || [])];
     say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
-    if (r.recipe.ui) checkUi(r.recipe.ui);
+    if (r.recipe.ui) checkUi(r.recipe.ui, r.dir);
+    checkHooks(r);
+    staleGame(r.dir);
     if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
     if (r.lua) {
       const v = luaVersion(r.lua);
@@ -406,6 +489,10 @@ function help() {
   say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
   say('  submit [folder]      test, then open a signing request on GitHub');
+  say('  game pull [folder]   your game\'s Lua (decompiled) and XAML into game/, through Extra Cover');
+  say('                       --only <path,...>, --lua-only, --xaml-only');
+  say('  dev [folder]         build, hand the pack to Extra Cover, show the feature\'s log');
+  say('                       --no-open, --no-watch');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
   say('Docs: README.md, docs/TUTORIAL.md, docs/FORMAT.md');

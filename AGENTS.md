@@ -13,16 +13,19 @@ and [examples/](examples/) has small complete features to copy from.
 2. Work out with the person what the feature should do, then pick the
    capabilities it needs (table below). Ask before using `prefix`/`postfix`,
    `runsIn: "anywhere"` or `store`: each gets a closer signing review.
-3. Find the game functions to hook in **their** decompiled game files
-   (docs/FINDING_HOOKS.md). Copy anchor lines exactly and count them. If you
-   cannot see the game files, ask for the relevant ones; never guess names.
+3. Get **their** game files with `ec-feature game pull` (Extra Cover and the
+   game on their PC; it fills `game/lua` and `game/xaml`, never committed).
+   Find the functions to hook there (docs/FINDING_HOOKS.md). Copy anchor lines
+   exactly; `check` then verifies every anchor and target against `game/lua`.
+   If you cannot see the game files, ask for the relevant ones; never guess
+   names.
 4. Write `src/feature.lua` against the module interface, and tests in
    `test/*_test.lua` that stand in for the game with plain tables and cover
    the behaviour, including the "do nothing" paths.
 5. Loop until clean: `ec-feature check`, then `ec-feature test`.
-6. `ec-feature build`, and tell the person to try the pack in Extra Cover's
-   developer mode and report what they saw (and the feature's log,
-   `%TEMP%\extracover-feature-<id>.log`).
+6. `ec-feature dev` (or `build`), and tell the person to confirm it in Extra
+   Cover (developer mode on), play, and report what they saw; `dev` shows the
+   feature's log (`%TEMP%\extracover-feature-<id>.log`) as it grows.
 
 ## Which capability
 
