@@ -20,7 +20,8 @@
 
 ---Sets a property hooks.json "props" added to one of the game's view models,
 ---on a view model the game passed your code. The value is converted to the
----declared type (text: up to 256 characters, no control characters).
+---declared type (text: up to 256 characters, no control characters; an image
+---is a picture the game made, native.CNoesisTextureSource(texture), or nil).
 ---@class ExtraCoverUi
 ---@field set fun(viewModel: table, name: string, value: any): boolean, string?  false and a reason if it is not one of yours, or not a number for a number.
 

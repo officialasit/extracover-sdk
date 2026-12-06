@@ -173,10 +173,12 @@ screen:
 ```
 
 - `file` is the game Lua file that makes the class, `class` its name.
-- `add` is 1–8 properties, name → type. Names start with `Ec` and a capital
-  letter (`EcWindNote`), up to 32 letters and digits, and must be new to the
-  class. Types: `"string"`, `"bool"`, `"number"`, `"int"`. Each starts empty,
-  `false` or `0`.
+- `add` is 1–32 properties, name → type. Names start with `Ec` and a capital
+  letter (`EcWindNote`, `EcMCXI_Runs`), up to 32 letters, digits and `_`, and
+  must be new to the class. Types: `"string"`, `"bool"`, `"number"`, `"int"`
+  (start empty, `false` or `0`) and `"image"`: a picture the game made,
+  `native.CNoesisTextureSource(texture)`, bound like the game's own pictures
+  (`Source="{Binding EcPortrait}"`); it starts empty. Up to 8 classes.
 - A props file needs no hooks of its own.
 
 Your code sets them on a view model the game passed it (a hook on one of the
@@ -187,6 +189,10 @@ screen updates as it does for the game's own. It returns `false` and a reason
 otherwise. In ui.json, bind it like the game's own: `Text="{Binding EcWindNote}"`.
 In tests, `f.viewModel("NVMPitchCondition")` makes a pretend view model of
 that class. See `examples/pitch-wind-note`.
+
+In the game, `type(x)` on a game object (a class or view model) gives its
+class name, not `"table"`; `rawtype(x)` gives the plain answer. The test
+runner does the same.
 
 If a game update moves or changes the class, Extra Cover says your feature
 needs an update instead of installing it.
@@ -221,7 +227,7 @@ store, overlay or sound, and no tests to run (`check` does everything). See
 | `file` | The game file, as its path under `noesis/workspace/`: a-z, 0-9, `_` and `/`, ending `.xaml`. |
 | `find` | Literal text from that file (1-4096 characters). No patterns. |
 | `action` | `"replace"` the found text, or put `text` `"before"` or `"after"` it. |
-| `text` | Your XAML (up to 32768 characters). `replace` may use `""` to delete. |
+| `text` | Your XAML (up to 256 KB). `replace` may use `""` to delete. |
 
 How it applies:
 
@@ -232,7 +238,7 @@ How it applies:
 - The edited file must still be well-formed XML.
 - Not allowed in an edit: a DTD or `<!ENTITY`, processing instructions
   (`<?`), `x:Code`, control characters.
-- Limits: 64 edits, 8 files, 256 KB of edits in all.
+- Limits: 256 edits, 16 files, 1 MB of edits in all.
 - **One owner per game file.** If a HUD pack, a scenario's screens or another
   feature already changes a file you edit, Extra Cover refuses to install
   yours and names the other one. Edit as few files as you can.

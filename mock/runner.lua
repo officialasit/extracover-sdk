@@ -20,7 +20,11 @@ local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end r
 local SAFE = {
 	assert = assert, error = error, ipairs = ipairs, next = next, pairs = pairs, pcall = pcall,
 	print = print, rawequal = rawequal, rawget = rawget, select = select, setmetatable = setmetatable,
-	getmetatable = getmetatable, tonumber = tonumber, tostring = tostring, type = type,
+	getmetatable = getmetatable, tonumber = tonumber, tostring = tostring,
+	-- The game's own type(): anything with a metatable reads as its __type
+	-- (a game class or view model: "NVMLineupPlayer", not "table"); rawtype
+	-- is the plain one.
+	type = function(v) return getmetatable(v) and v.__type or type(v) end, rawtype = type,
 	unpack = unpack, xpcall = xpcall,
 	string = { byte = string.byte, char = string.char, find = string.find, format = string.format,
 		gmatch = string.gmatch, gsub = string.gsub, len = string.len, lower = string.lower,
@@ -114,6 +118,9 @@ local function load_feature(opts)
 			if not kind then return false, tostring(name) .. " is not a property this feature added to that view model" end
 			if kind == "string" then value = (tostring(value == nil and "" or value):gsub("%c", " "):sub(1, 256))
 			elseif kind == "bool" then value = value and true or false
+			elseif kind == "image" then
+				local t = type(value)
+				if value ~= nil and (t == "string" or t == "number" or t == "boolean" or t == "function") then return false, name .. " takes a picture the game made (native.CNoesisTextureSource), or nil" end
 			else
 				value = tonumber(value)
 				if not value or value ~= value or value == math.huge or value == -math.huge then return false, name .. " takes a number" end
@@ -130,7 +137,7 @@ local function load_feature(opts)
 		local d = props[class]
 		if not d then error("f.viewModel: hooks.json props adds nothing to " .. tostring(class), 2) end
 		local vm = setmetatable({}, { __type = class })
-		for k, t in pairs(d) do vm[k] = (t == "string" and "") or (t == "bool" and false) or 0 end
+		for k, t in pairs(d) do if t ~= "image" then vm[k] = (t == "string" and "") or (t == "bool" and false) or 0 end end
 		return vm
 	end
 	function f.stored() local out = {} for k, v in pairs(data) do out[k] = v end return out end

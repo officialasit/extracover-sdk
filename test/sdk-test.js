@@ -32,9 +32,10 @@ try {
   ok(!sp.problems.length && sp.recipe.sound === true && sp.recipe.props[0].add.EcOn === 'bool', 'sound and props compose into the recipe');
   ok(compose({ ...F, sound: 'yes' }, H).problems.some((p) => /sound: true or false/.test(p)), 'sound is true or false');
   ok(compose(F, { ...H, props: [{ ...PR[0], add: { Line: 'string' } }] }).problems.some((p) => /must start with Ec/.test(p)), 'a property name starts with Ec and a capital');
-  ok(compose(F, { ...H, props: [{ ...PR[0], add: { EcLine: 'table' } }] }).problems.some((p) => /"string", "bool", "number" or "int"/.test(p)), 'a property type is string, bool, number or int');
+  ok(compose(F, { ...H, props: [{ ...PR[0], add: { EcLine: 'table' } }] }).problems.some((p) => /"string", "bool", "number", "int" or "image"/.test(p)), 'a property type is string, bool, number, int or image');
+  ok(!compose(F, { ...H, props: [{ ...PR[0], add: { EcMCXI_Portrait: 'image', EcMCXI_Runs: 'int' } }] }).problems.length, 'names may hold _ and a picture is a type');
   ok(compose(F, { ...H, props: [PR[0], PR[0]] }).problems.some((p) => /listed twice/.test(p)), 'a class once');
-  ok(compose(F, { ...H, props: Array(5).fill(PR[0]) }).problems.some((p) => /1-4 view model classes/.test(p)), 'at most 4 classes');
+  ok(compose(F, { ...H, props: Array(9).fill(0).map((_, i) => ({ ...PR[0], class: `C${i}` })) }).problems.some((p) => /1-8 view model classes/.test(p)), 'at most 8 classes');
   ok(!compose(F, { file: 'a/vm.lua', anchors: [], hooks: [], props: PR }).problems.length, 'the props file may have no hooks');
   ok(!compose({ ...F, sound: true }, { file: 'app/sound/sound_mixin.lua', anchors: [], hooks: [] }).problems.length, 'the sound file may have no hooks');
   ok(compose(F, { file: 'a/vm.lua', anchors: [], hooks: [] }).problems.length > 0, 'any other file needs a hook');
@@ -375,14 +376,14 @@ try {
   ok(!compose(F, H, { edits: [UE('hud/prematchhud.xaml', '<A/>', 'after', '<B/>')] }).problems.length && compose(F, H, { edits: [UE('hud/prematchhud.xaml', '<A/>', 'after', '<B/>')] }).recipe.ui.length === 1, 'ui.json edits go into the recipe');
   ok(!('ui' in compose(F, H).recipe), 'no ui.json, no ui in the recipe');
   for (const [ui, re, why] of [
-    [{ edits: [] }, /1-64/, 'no edits'],
+    [{ edits: [] }, /1-256/, 'no edits'],
     [{ edits: [UE('a.xaml', 'x', 'after', 'y')], more: 1 }, /unknown field/, 'an unknown field'],
     [{ edits: [UE('../a.xaml', 'x', 'after', 'y')] }, /XAML path/, 'a path out of the UI folder'],
     [{ edits: [UE('a.xaml', 'x', 'move', 'y')] }, /action/, 'an unknown action'],
     [{ edits: [UE('a.xaml', 'x', 'after', '')] }, /needs text/, 'nothing to add'],
     [{ edits: [UE('a.xaml', 'x', 'after', '<!DOCTYPE a>')] }, /DTD/, 'a DTD'],
     [{ edits: [UE('a.xaml', 'x', 'after', '<x:Code/>')] }, /x:Code/, 'inline code'],
-    [{ edits: Array.from({ length: 9 }, (_, i) => UE(`f${i}.xaml`, 'x', 'after', 'y')) }, /8 files/, 'more than 8 files'],
+    [{ edits: Array.from({ length: 17 }, (_, i) => UE(`f${i}.xaml`, 'x', 'after', 'y')) }, /16 files/, 'more than 16 files'],
   ]) ok(compose(F, H, ui).problems.some((p) => re.test(p)), `ui.json refused: ${why}`);
   const stockX = '\uFEFF<Grid>\r\n  <A/>\r\n  <B/>\r\n  <A/>\r\n</Grid>\r\n';
   const editX = '<Grid>\n  <A/>\n  <B Size="2"/>\n  <A/>\n  <C/>\n</Grid>\n';
