@@ -11,7 +11,7 @@ const { spawnSync } = require('child_process');
 const { compose } = require('../lib/format.js');
 const { lint } = require('../lib/lint.js');
 const { zip, crc32 } = require('../lib/zip.js');
-const { findLua } = require('../lib/lua.js');
+const { findLua, bundled } = require('../lib/lua.js');
 
 const CLI = path.join(__dirname, '..', 'bin', 'ec-feature.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-sdk-test-'));
@@ -236,9 +236,14 @@ try {
     const exe = path.basename(lua);
     fs.copyFileSync(lua, path.join(p2, exe));
     for (const dll of fs.readdirSync(path.dirname(lua)).filter((f) => /\.dll$/i.test(f))) fs.copyFileSync(path.join(path.dirname(lua), dll), path.join(p2, dll));
-    ok(findLua({ untrusted: [p2], env: { PATH: p2 } }) === null, 'an interpreter inside the feature folder is never used, even on PATH');
-    ok(findLua({ env: { PATH: 'relative/bin', EC_LUAJIT: undefined } }) === null && findLua({ env: { EC_LUAJIT: exe } }) === null, 'relative PATH entries and a relative EC_LUAJIT are ignored');
-    ok(findLua({ env: { PATH: path.dirname(lua) } }) === path.join(path.dirname(lua), exe) && path.isAbsolute(lua), 'the interpreter is found by absolute path');
+    // (With the Windows download's bundled LuaJIT present, that one is found
+    // first, so the PATH cases below only hold without it.)
+    if (!fs.existsSync(bundled())) {
+      ok(findLua({ untrusted: [p2], env: { PATH: p2 } }) === null, 'an interpreter inside the feature folder is never used, even on PATH');
+      ok(findLua({ env: { PATH: 'relative/bin', EC_LUAJIT: undefined } }) === null, 'relative PATH entries are ignored');
+      ok(findLua({ env: { PATH: path.dirname(lua) } }) === path.join(path.dirname(lua), exe) && path.isAbsolute(lua), 'the interpreter is found by absolute path');
+    }
+    ok(findLua({ env: { EC_LUAJIT: exe } }) === null, 'a relative EC_LUAJIT is ignored');
 
     // Every example passes check and test, so the docs' working code stays working.
     const EX = path.join(__dirname, '..', 'examples');
@@ -279,6 +284,8 @@ try {
   for (const word of ['prefix', 'postfix', 'events', 'onGameEvent', 'more', 'controls', 'store', 'runsIn', 'overlay', 'draw(canvas, dt)']) {
     ok([agents, ref, fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')].every((t) => t.includes(word)), `"${word}" is documented for people and agents`);
   }
+  // The Windows download's LuaJIT is looked for beside bin/, by absolute path.
+  ok(path.isAbsolute(bundled()) && path.dirname(path.dirname(bundled())) === path.resolve(__dirname, '..') && path.basename(path.dirname(bundled())) === 'luajit', 'the bundled LuaJIT is <sdk>/luajit, by absolute path');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

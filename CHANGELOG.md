@@ -15,6 +15,8 @@ All notable changes to the Extra Cover SDK. The format follows
   environment, is what keeps players safe.
 
 ### Added
+- The Windows download carries LuaJIT 2.1.0-beta3 (the game's version) in
+  `luajit/`, and `ec-feature` uses it by itself: only Node is needed.
 - `"optional": true` on a hook: left out if a game update removes its
   function, while the rest of the feature keeps working. Anchors ignore the
   decompiler's numbered names. `docs/GAME_UPDATES.md`.
