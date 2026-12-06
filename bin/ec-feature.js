@@ -29,7 +29,7 @@ const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
-const LIMITS = { json: 64 * 1024, ui: 2 * 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024 };
+const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
 

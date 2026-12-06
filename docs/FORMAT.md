@@ -227,7 +227,7 @@ store, overlay or sound, and no tests to run (`check` does everything). See
 | `file` | The game file, as its path under `noesis/workspace/`: a-z, 0-9, `_` and `/`, ending `.xaml`. |
 | `find` | Literal text from that file (1-4096 characters). No patterns. |
 | `action` | `"replace"` the found text, or put `text` `"before"` or `"after"` it. |
-| `text` | Your XAML (up to 256 KB). `replace` may use `""` to delete. |
+| `text` | Your XAML (up to 128 KB; never a web or file address, network share or drive path). `replace` may use `""` to delete. |
 
 How it applies:
 
@@ -238,7 +238,7 @@ How it applies:
 - The edited file must still be well-formed XML.
 - Not allowed in an edit: a DTD or `<!ENTITY`, processing instructions
   (`<?`), `x:Code`, control characters.
-- Limits: 256 edits, 16 files, 1 MB of edits in all.
+- Limits: 128 edits, 16 files, 512 KB of edits in all.
 - **One owner per game file.** If a HUD pack, a scenario's screens or another
   feature already changes a file you edit, Extra Cover refuses to install
   yours and names the other one. Edit as few files as you can.

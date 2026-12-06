@@ -10,7 +10,7 @@ bug.
 ```
 feature.json        what the feature is, its settings
 hooks.json          where it runs: game files, hooks, game events
-ui.json             optional: edits to the game's XAML (at most 2 MB)
+ui.json             optional: edits to the game's XAML (at most 1 MB)
 src/feature.lua     the feature: one Lua module (plain text, at most 1 MB)
 test/*_test.lua     tests, run by `ec-feature test`
 cover.png           optional cover picture (at most 768 KB)
@@ -84,9 +84,9 @@ player's own XAML at install time.
 | `file` | Path under `noesis/workspace/`: `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.xaml$` |
 | `find` | Literal text, 1-4096 characters, found exactly once (as earlier edits left the file) |
 | `action` | `replace`, `before` or `after` |
-| `text` | Up to 262144 characters (256 KB); empty only for `replace` |
+| `text` | Up to 131072 characters (128 KB); never a web or file address, network share or drive path (namespace `xmlns` values are fine); empty only for `replace` |
 
-Limits: 256 edits, 16 files, 1 MB in all. No DTD, `<!ENTITY`, `<?`, `x:Code`
+Limits: 128 edits, 16 files, 512 KB in all. No DTD, `<!ENTITY`, `<?`, `x:Code`
 or control characters. The result must be well-formed XML. One owner per
 game file: a file a HUD pack or another feature changes is refused. Details:
 [FORMAT.md → ui.json](FORMAT.md#uijson-ui-edits).

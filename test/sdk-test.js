@@ -378,7 +378,7 @@ try {
   ok(!compose(F, H, { edits: [UE('hud/prematchhud.xaml', '<A/>', 'after', '<B/>')] }).problems.length && compose(F, H, { edits: [UE('hud/prematchhud.xaml', '<A/>', 'after', '<B/>')] }).recipe.ui.length === 1, 'ui.json edits go into the recipe');
   ok(!('ui' in compose(F, H).recipe), 'no ui.json, no ui in the recipe');
   for (const [ui, re, why] of [
-    [{ edits: [] }, /1-256/, 'no edits'],
+    [{ edits: [] }, /1-128/, 'no edits'],
     [{ edits: [UE('a.xaml', 'x', 'after', 'y')], more: 1 }, /unknown field/, 'an unknown field'],
     [{ edits: [UE('../a.xaml', 'x', 'after', 'y')] }, /XAML path/, 'a path out of the UI folder'],
     [{ edits: [UE('a.xaml', 'x', 'move', 'y')] }, /action/, 'an unknown action'],

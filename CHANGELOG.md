@@ -76,8 +76,9 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Changed
 - `props`: up to 128 properties per class (8 classes).
-- `ui.json` allows 256 edits, 16 files, 256 KB an edit and 1 MB in all
-  (was 64, 8, 32 KB and 256 KB).
+- `ui.json` allows 128 edits, 16 files, 128 KB an edit and 512 KB in all
+  (was 64, 8, 32 KB and 256 KB). Added text may not point outside the
+  game's UI (web or file addresses, network shares, drive paths).
 - The test runner's `type()` now behaves like the game's: a game object
   (anything whose metatable gives it a `__type`) reads as its class name;
   `rawtype()` gives the plain answer.

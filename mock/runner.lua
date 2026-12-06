@@ -119,8 +119,9 @@ local function load_feature(opts)
 			if kind == "string" then value = (tostring(value == nil and "" or value):gsub("%c", " "):sub(1, 256))
 			elseif kind == "bool" then value = value and true or false
 			elseif kind == "image" then
+				-- in the game only a native object; here any table stands in for one
 				local t = type(value)
-				if value ~= nil and (t == "string" or t == "number" or t == "boolean" or t == "function") then return false, name .. " takes a picture the game made (native.CNoesisTextureSource), or nil" end
+				if value ~= nil and t ~= "userdata" and t ~= "table" then return false, name .. " takes a picture the game made (native.CNoesisTextureSource), or nil" end
 			else
 				value = tonumber(value)
 				if not value or value ~= value or value == math.huge or value == -math.huge then return false, name .. " takes a number" end
