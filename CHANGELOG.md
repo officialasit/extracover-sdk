@@ -19,6 +19,8 @@ All notable changes to the Extra Cover SDK. The format follows
   back at reset, switch-off, or when an offline feature leaves an offline
   match.
 - `ctx.now()` for every feature.
+- **`imports`** in hooks.json: game modules Extra Cover loads for the feature
+  (the game's own `load()`, read-only), reached by their last part.
 - `needs`: `build` writes the capabilities a feature uses into the pack,
   so an Extra Cover too old for it says "needs a newer Extra Cover".
 - Test stand-ins for all of it (`f.engine`, `f.texture`, `f.pictures`,

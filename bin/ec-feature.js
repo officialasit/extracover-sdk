@@ -147,6 +147,7 @@ function inspect(dir) {
   const reviewNotes = source !== null ? lintNotes(source).map((p) => `${at(p.line)}: ${p.text}`) : [];
   if (modules.length) reviewNotes.unshift(`source in ${modules.length + 1} files (src/feature.lua, ${modules.join(', ')}): every one is read in the review`);
   if (recipe.data) reviewNotes.unshift(`data/: ${Object.keys(recipe.data).join(', ')}: every data file is read in the review (no game content, nothing personal)`);
+  if (recipe.imports) reviewNotes.unshift(`imports: ${recipe.imports.join(', ')}: the review checks what the feature calls in each`);
   if (recipe.writes) reviewNotes.unshift(`writes: ${recipe.writes.join(', ')}: the review checks each one, and that the feature changes the game only through ctx.game.set`);
   if (recipe.pictures) reviewNotes.unshift('ctx.pictures: makes pictures or reads a texture\'s pixels: the review checks what, and that it releases what it no longer shows');
   if (recipe.files) reviewNotes.unshift('ctx.files: keeps files in a folder of its own on the player\'s PC: the review checks it keeps nothing personal and copes with any file read back');

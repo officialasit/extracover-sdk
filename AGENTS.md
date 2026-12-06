@@ -49,6 +49,7 @@ and [examples/](examples/) has small complete features to copy from.
 | Keep files on the player's PC (records, caches, files the player edits) | `"files": true`, `ctx.files` (its own folder only) | pitch-tips |
 | Make a picture from pixels, or read a texture's pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | REFERENCE.md |
 | Set a field on a game object | `writes` in hooks.json + `ctx.game.set(obj, field, value)`; put back at reset | REFERENCE.md |
+| Use a game module the hooked files do not import | `imports` in hooks.json (never call `import` yourself) | REFERENCE.md |
 
 It **cannot** add its own sound files, change native engine code, hook
 local functions, or reach files outside its own folder. Say so rather than

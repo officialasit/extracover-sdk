@@ -37,6 +37,8 @@ try {
   ok(!compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(128).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.length, '128 properties on one class');
   ok(compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(129).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.some((p) => /1-128 properties/.test(p)), 'not 129');
   ok(compose(F, { ...H, props: [PR[0], PR[0]] }).problems.some((p) => /listed twice/.test(p)), 'a class once');
+  ok(!compose(F, { ...H, imports: ['rendering.scene.thumbnail_factory'] }).problems.length && compose(F, { ...H, imports: ['rendering.scene.thumbnail_factory'] }).recipe.needs.includes('imports'), 'imports: a game module, and a capability');
+  ok(['single', 'a.io', 'a.end', 'a.B'].every((m) => compose(F, { ...H, imports: [m] }).problems.some((p) => /not a game module a feature may import/.test(p))) && compose(F, { ...H, imports: ['a.x', 'b.x'] }).problems.some((p) => /two modules end in/.test(p)), 'imports refuses bad names and a shared last part');
   ok(compose(F, { ...H, props: Array(9).fill(0).map((_, i) => ({ ...PR[0], class: `C${i}` })) }).problems.some((p) => /1-8 view model classes/.test(p)), 'at most 8 classes');
   ok(!compose(F, { file: 'a/vm.lua', anchors: [], hooks: [], props: PR }).problems.length, 'the props file may have no hooks');
   ok(!compose({ ...F, sound: true }, { file: 'app/sound/sound_mixin.lua', anchors: [], hooks: [] }).problems.length, 'the sound file may have no hooks');
