@@ -32,6 +32,8 @@ All notable changes to the Extra Cover SDK. The format follows
   then tests `hooks.json` against `game/lua` as Extra Cover does at install,
   `ui.json` against `game/xaml`, and says when `game/` is from an older build.
 - **`ec-feature dev`**: build, hand the pack to Extra Cover, show the log.
+- The game index `game pull` makes is shared by every feature folder
+  (`%LOCALAPPDATA%\Extra Cover SDK\cache`): a second feature pulls in about a second.
 
 ### Fixed
 - The mock's `f.viewModel` started `bool` properties at `0`; they start
