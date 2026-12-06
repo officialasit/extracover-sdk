@@ -145,6 +145,68 @@ A hook:
 
 The same target can be hooked once `before` and once `after`.
 
+## ui.json: UI edits
+
+Optional. Edits your feature makes to the game's own interface (XAML, drawn
+by NoesisGUI). A pack never carries a game file: Extra Cover applies your
+edits to the player's own files when the feature is installed, and takes
+them out again when it is removed.
+
+```json
+{
+  "edits": [
+    {
+      "file": "hud/prematchhud.xaml",
+      "find": "<TextBlock x:Name=\"Venue\"",
+      "action": "before",
+      "text": "<TextBlock Text=\"Pitch report\" />\n    "
+    }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `file` | The game file, as its path under `noesis/workspace/`: a-z, 0-9, `_` and `/`, ending `.xaml`. |
+| `find` | Literal text from that file (1-4096 characters). No patterns. |
+| `action` | `"replace"` the found text, or put `text` `"before"` or `"after"` it. |
+| `text` | Your XAML (up to 32768 characters). `replace` may use `""` to delete. |
+
+How it applies:
+
+- Edits run in order. Each `find` must be in the file **exactly once**, as
+  the edits before it left it. Otherwise the feature needs an update for the
+  current game version, and Extra Cover says so instead of installing it.
+- Line endings don't matter: match with `\n`, and the file keeps its own.
+- The edited file must still be well-formed XML.
+- Not allowed in an edit: a DTD or `<!ENTITY`, processing instructions
+  (`<?`), `x:Code`, control characters.
+- Limits: 64 edits, 8 files, 256 KB of edits in all.
+- **One owner per game file.** If a HUD pack, a scenario's screens or another
+  feature already changes a file you edit, Extra Cover refuses to install
+  yours and names the other one. Edit as few files as you can.
+- A feature with UI edits still has its Lua module and `hooks.json`; a
+  feature made only of UI edits is not possible yet.
+
+Don't write the edits by hand. Copy the game file into `game/` twice (a stock
+copy and one you edit), edit yours, then:
+
+```
+ec-feature ui-diff hud/prematchhud.xaml game/stock/prematchhud.xaml game/mine/prematchhud.xaml
+```
+
+`game/` is in the template's `.gitignore`: the copies are the game's files,
+so they never go in your repository. Only `ui.json` does.
+
+That writes the smallest edits that turn the stock file into yours, each
+with enough surrounding text to be found exactly once, into `ui.json`
+(replacing any edits for that file already there). `check` validates them.
+Set `EC_GAME_UI` to a folder of the game's XAML (its `noesis/workspace`)
+and `check` also applies them to it.
+
+Keep `find` short: the less of the game's text you depend on, the fewer game
+updates break your feature. The signing review reads every edit's text.
+
 ## The module
 
 `src/feature.lua` returns a table. Every function is optional.
@@ -217,7 +279,7 @@ Files in `test/` ending `_test.lua`, run by `ec-feature test`:
 ## What `build` makes
 
 `dist/<id>-<version>.c26pack`, a zip of `manifest.json`, `feature.dat` (the
-recipe and your source) and `cover.png` if you have one. It is unsigned:
+recipe, your source and your UI edits) and `cover.png` if you have one. It is unsigned:
 Extra Cover installs it only in developer mode, from a file on that PC, and
 marks it **Unsigned** everywhere. A signed build is made from your source by
 the maintainer; see the README.

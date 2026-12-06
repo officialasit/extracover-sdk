@@ -1,1 +1,3 @@
 dist/
+# copies of the game's own files (e.g. XAML for ec-feature ui-diff): never commit them
+game/

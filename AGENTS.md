@@ -37,6 +37,7 @@ and [examples/](examples/) has small complete features to copy from.
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
 | Act online, ranked or co-op | `"runsIn": "anywhere"`, only if it cannot change play | boundary-tally |
+| Change the game's interface (XAML) | `ui.json` edits from `ec-feature ui-diff` (never a whole game file) | docs/FORMAT.md → ui.json |
 
 It **cannot** add its own pictures or sounds, change
 native engine code, or hook local functions. Say so rather than attempting
@@ -57,6 +58,9 @@ a workaround.
 - Every `prefix`/`postfix` returns nothing unless it is sure: check the types
   of the arguments and results it reads. Nothing is the game's own behaviour.
 - Keep match state in the module's own tables and clear it in `reset()`.
+- Change the game's interface only through `ui.json` edits, made with
+  `ec-feature ui-diff`. Never commit a game file (the stock or edited XAML
+  copies): keep them in `game/`, which the template's `.gitignore` leaves out.
   Never keep a game object (an event, a player, `self`) after the call it
   came with: copy out numbers and text.
 - In `onGameEvent`, read only fields you have seen the game's own code read

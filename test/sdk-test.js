@@ -351,6 +351,53 @@ try {
   }
   // The Windows download's LuaJIT is looked for beside bin/, by absolute path.
   ok(path.isAbsolute(bundled()) && path.dirname(path.dirname(bundled())) === path.resolve(__dirname, '..') && path.basename(path.dirname(bundled())) === 'luajit', 'the bundled LuaJIT is <sdk>/luajit, by absolute path');
+
+  // ---------------------------------------------------------------- UI edits
+  const Ui = require('../lib/ui.js');
+  const UE = (file, find, action, text) => ({ file, find, action, text });
+  ok(!compose(F, H, { edits: [UE('hud/prematchhud.xaml', '<A/>', 'after', '<B/>')] }).problems.length && compose(F, H, { edits: [UE('hud/prematchhud.xaml', '<A/>', 'after', '<B/>')] }).recipe.ui.length === 1, 'ui.json edits go into the recipe');
+  ok(!('ui' in compose(F, H).recipe), 'no ui.json, no ui in the recipe');
+  for (const [ui, re, why] of [
+    [{ edits: [] }, /1-64/, 'no edits'],
+    [{ edits: [UE('a.xaml', 'x', 'after', 'y')], more: 1 }, /unknown field/, 'an unknown field'],
+    [{ edits: [UE('../a.xaml', 'x', 'after', 'y')] }, /XAML path/, 'a path out of the UI folder'],
+    [{ edits: [UE('a.xaml', 'x', 'move', 'y')] }, /action/, 'an unknown action'],
+    [{ edits: [UE('a.xaml', 'x', 'after', '')] }, /needs text/, 'nothing to add'],
+    [{ edits: [UE('a.xaml', 'x', 'after', '<!DOCTYPE a>')] }, /DTD/, 'a DTD'],
+    [{ edits: [UE('a.xaml', 'x', 'after', '<x:Code/>')] }, /x:Code/, 'inline code'],
+    [{ edits: Array.from({ length: 9 }, (_, i) => UE(`f${i}.xaml`, 'x', 'after', 'y')) }, /8 files/, 'more than 8 files'],
+  ]) ok(compose(F, H, ui).problems.some((p) => re.test(p)), `ui.json refused: ${why}`);
+  const stockX = '\uFEFF<Grid>\r\n  <A/>\r\n  <B/>\r\n  <A/>\r\n</Grid>\r\n';
+  const editX = '<Grid>\n  <A/>\n  <B Size="2"/>\n  <A/>\n  <C/>\n</Grid>\n';
+  const d = Ui.diff(stockX, editX, 'hud/x.xaml');
+  ok(d.length === 2 && Ui.apply(stockX, d, 'hud/x.xaml') === editX.replace(/\n/g, '\r\n'), 'ui-diff edits rebuild the edited file; the stock file keeps its CRLF');
+  ok(d.every((e) => !compose(F, H, { edits: [e] }).problems.length), 'ui-diff edits pass the format rules');
+  let threw = null; try { Ui.apply(stockX, [UE('hud/x.xaml', '<A/>', 'after', '<D/>')], 'hud/x.xaml'); } catch (e) { threw = e; }
+  ok(threw && /there 2 times/.test(threw.message), 'a find that is there twice is refused');
+  threw = null; try { Ui.wellFormed('<Grid><A></Grid>'); } catch (e) { threw = e; }
+  ok(threw && /closes <A>/.test(threw.message), 'XAML that is not well-formed is refused');
+
+  const uiProj = path.join(tmp, 'ui-proj');
+  ok(cli('init', 'ui-thing', uiProj).status === 0, 'init for the UI checks');
+  fs.writeFileSync(path.join(tmp, 'stock.xaml'), stockX);
+  fs.writeFileSync(path.join(tmp, 'edited.xaml'), editX);
+  let r = cli('ui-diff', 'hud/x.xaml', path.join(tmp, 'stock.xaml'), path.join(tmp, 'edited.xaml'), uiProj);
+  ok(r.status === 0 && JSON.parse(fs.readFileSync(path.join(uiProj, 'ui.json'), 'utf8')).edits.length === 2, `ui-diff writes ui.json (${r.stderr.trim()})`);
+  r = cli('ui-diff', 'hud/x.xaml', path.join(tmp, 'stock.xaml'), path.join(tmp, 'edited.xaml'), uiProj);
+  ok(r.status === 0 && JSON.parse(fs.readFileSync(path.join(uiProj, 'ui.json'), 'utf8')).edits.length === 2, 'running ui-diff again replaces that file\'s edits');
+  r = cli('check', uiProj);
+  ok(r.status === 0 && /2 UI edit\(s\)/.test(r.stdout) && /form only/.test(r.stdout), `check counts the UI edits (${r.stdout.trim().split('\n')[0]})`);
+  const gameUi = path.join(tmp, 'game-ui');
+  fs.mkdirSync(path.join(gameUi, 'hud'), { recursive: true });
+  fs.writeFileSync(path.join(gameUi, 'hud', 'x.xaml'), stockX);
+  r = spawnSync(process.execPath, [CLI, 'check', uiProj], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gameUi } });
+  ok(r.status === 0 && /fit the game's XAML/.test(r.stdout), 'with EC_GAME_UI, check applies the edits to the game\'s XAML');
+  fs.writeFileSync(path.join(gameUi, 'hud', 'x.xaml'), '<Grid>\n  <Z/>\n</Grid>\n');
+  r = spawnSync(process.execPath, [CLI, 'check', uiProj], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gameUi } });
+  ok(r.status !== 0 && /not there/.test(r.stdout), 'edits the game\'s XAML no longer fits: check fails');
+  r = cli('build', uiProj);
+  const datZip = fs.readFileSync(path.join(uiProj, 'dist', 'ui-thing-0.1.0.c26pack'));
+  ok(r.status === 0 && datZip.includes(Buffer.from('"ui":[')), 'build carries the UI edits in the recipe');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

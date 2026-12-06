@@ -49,6 +49,7 @@ safely beside every other mod.
 | Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
+| Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff` | [FORMAT.md → ui.json](docs/FORMAT.md#uijson-ui-edits) |
 
 Not possible: adding your own pictures or sounds,
 changing the game's native engine code, or hooking local functions. To find
@@ -152,6 +153,7 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks. |
 | `ec-feature build [folder]` | `check`, then write `dist/<id>-<version>.c26pack` (unsigned). |
 | `ec-feature submit [folder]` | `test`, then open a signing request on GitHub (see above). |
+| `ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]` | Write `ui.json` edits that turn the game's XAML file into your edited copy. |
 
 Every command exits non-zero on a problem, so they slot straight into CI.
 

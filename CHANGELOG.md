@@ -15,6 +15,12 @@ All notable changes to the Extra Cover SDK. The format follows
   environment, is what keeps players safe.
 
 ### Added
+- **UI edits** (`ui.json`): a feature can change the game's own XAML with
+  literal edits (`replace`, `before`, `after`) that Extra Cover applies to the
+  player's own files at install time. `check` validates them (and applies
+  them to the game's XAML when `EC_GAME_UI` is set), `build` packs them, and
+  `ec-feature ui-diff <file> <stock.xaml> <edited.xaml>` writes them from your
+  edited copy of a game file. Needs an Extra Cover that knows UI edits.
 - `ec-feature submit` sends the request: after `test` passes it checks the
   commit is pushed, adds `officialasit` as a collaborator and opens (or adds to)
   a **Signing request** issue on the SDK repository with the GitHub CLI.
