@@ -394,6 +394,15 @@ try {
     ok(/data\/con\.txt: a data file name/.test(cli('check', pCaps).stdout), 'a Windows device name is not a data file name');
     fs.rmSync(path.join(pCaps, 'data', 'con.txt'));
 
+    // init --ui: a feature made only of UI edits, nothing of Lua to delete
+    const pUi = path.join(tmp, 'ui-start');
+    const initUi = cli('init', 'ui-start', pUi, '--ui');
+    ok(initUi.status === 0 && ['feature.json', 'ui.json', 'README.md', '.gitignore'].every((f) => fs.existsSync(path.join(pUi, f))) &&
+      !['hooks.json', 'src', 'test'].some((f) => fs.existsSync(path.join(pUi, f))), 'init --ui makes a UI-only feature (no hooks.json, src or test)');
+    ok(!('settings' in JSON.parse(fs.readFileSync(path.join(pUi, 'feature.json'), 'utf8'))), 'with no settings, which a UI-only feature cannot have');
+    fs.writeFileSync(path.join(pUi, 'ui.json'), JSON.stringify({ edits: [{ file: 'views/hud/a.xaml', find: '<Grid>', action: 'after', text: '<Border />' }] }));
+    ok(/made only of UI edits: 1 in views\/hud\/a\.xaml/.test(cli('check', pUi).stdout), 'and checks once it has an edit');
+
     // hooks.json against game/lua (what ec-feature game pull makes)
     const pHooks = path.join(tmp, 'hooks-vs-game');
     cli('init', 'hooks-vs-game', pHooks);
