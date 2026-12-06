@@ -169,7 +169,7 @@ try {
   const form = new URL(S.formUrl({ ...SF, folder: 'feat' }, 'My thing'));
   ok(form.origin === 'https://github.com' && form.pathname === '/officialasit/extracover-sdk/issues/new' && form.searchParams.get('template') === 'signing-request.yml'
     && form.searchParams.get('commit') === SF.commit && form.searchParams.get('folder') === 'feat' && form.searchParams.get('title') === 'Signing request: My thing 1.2.0', 'without gh: the issue form, filled in');
-  const tpl = fs.readFileSync(path.join(__dirname, '..', '.github', 'ISSUE_TEMPLATE', 'signing-request.yml'), 'utf8');
+  const tpl = fs.readFileSync(path.join(__dirname, '..', '.github', 'ISSUE_TEMPLATE', 'signing-request.yml'), 'utf8').replace(/\r\n/g, '\n');
   ok(S.FIELDS.every(([id, label]) => tpl.includes(`id: ${id}\n    attributes:\n      label: ${label}\n`)) && tpl.includes('labels: [signing-request]'), 'the issue form has the same fields and labels its issues');
 
   // locate(): a real git repository in a temp folder.
