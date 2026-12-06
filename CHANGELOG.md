@@ -74,6 +74,13 @@ All notable changes to the Extra Cover SDK. The format follows
   conduct, a security policy, issue and pull-request templates, and automated
   tests on every push.
 
+### Changed
+- `ui.json` allows 256 edits, 16 files, 256 KB an edit and 1 MB in all
+  (was 64, 8, 32 KB and 256 KB).
+- The test runner's `type()` now behaves like the game's: a game object
+  (anything whose metatable gives it a `__type`) reads as its class name;
+  `rawtype()` gives the plain answer.
+
 ### Fixed
 - A `feature.json` with a byte-order mark is read; one that is `null` is a
   problem, not a crash. `init` accepts ids ending in `-`. A test run that
