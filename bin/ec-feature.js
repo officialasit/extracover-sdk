@@ -3,7 +3,7 @@
 
 // ec-feature: build an Extra Cover feature on your own machine.
 //   ec-feature init <id> [folder]   start a feature from the template
-//   ec-feature check [folder]       check feature.json, hooks.json and src/feature.lua
+//   ec-feature check [folder]       check feature.json, hooks.json, src/ and data/
 //   ec-feature test  [folder]       run test/*_test.lua against the mocks (needs LuaJIT)
 //   ec-feature build [folder]       make dist/<id>-<version>.c26pack (unsigned, developer mode)
 //   ec-feature submit [folder]      test, then open a signing request (GitHub issue)
@@ -25,11 +25,12 @@ const { zip } = require('../lib/zip.js');
 const { findLua, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
 const Submit = require('../lib/submit.js');
 const Ui = require('../lib/ui.js');
+const Bundle = require('../lib/bundle.js');
 const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
-const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024 };
+const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
 
@@ -79,6 +80,40 @@ function plainLua(text, rel) {
   return text;
 }
 
+// A folder's plain files (never a link or a subfolder: those are problems).
+function folderFiles(dir, sub) {
+  const at = path.join(dir, sub);
+  let st;
+  try { st = fs.lstatSync(at); } catch { return []; }
+  if (st.isSymbolicLink() || !st.isDirectory()) throw new InputError(`${sub} must be a plain folder, not a link`);
+  const out = [];
+  for (const e of fs.readdirSync(at, { withFileTypes: true })) {
+    if (!e.isFile()) throw new InputError(`${sub}/${e.name}: ${sub}/ holds plain files only (no folders or links)`);
+    out.push(e.name);
+  }
+  return out.sort();
+}
+
+// src/feature.lua and its modules (src/<name>.lua, loaded with use("name")),
+// joined as Extra Cover's signing service joins them (lib/bundle.js).
+function readSource(dir) {
+  const files = {};
+  for (const name of folderFiles(dir, 'src')) {
+    const rel = `src/${name}`;
+    files[rel] = plainLua(utf8(readInside(dir, rel, LIMITS.source), rel), rel);
+  }
+  if (!files['src/feature.lua']) throw new InputError('src/feature.lua is missing');
+  const b = Bundle.bundle(files);
+  return { ...b, chunks: Bundle.chunks(files), modules: Object.keys(files).filter((k) => k !== 'src/feature.lua').sort() };
+}
+
+// data/: files the pack brings (ctx.data), as bytes.
+function readData(dir) {
+  const out = {};
+  for (const name of folderFiles(dir, 'data')) out[name] = readInside(dir, `data/${name}`, LIMITS.data);
+  return out;
+}
+
 // Everything `check` looks at; problems as text.
 function inspect(dir) {
   const problems = [];
@@ -88,17 +123,27 @@ function inspect(dir) {
   const uiOnly = ui.value !== undefined && readInside(dir, 'hooks.json', LIMITS.json, { optional: true }) === null;
   const hooks = uiOnly ? { value: null } : readJson(dir, 'hooks.json');
   for (const j of [feature, hooks, ui]) if (j.error) problems.push(j.error);
-  const { recipe, manifest, problems: formatProblems } = compose(feature.value || {}, uiOnly ? null : hooks.value || {}, ui.value);
+  let data = {};
+  try { data = readData(dir); } catch (err) { problems.push(err.message); }
+  const sizes = Object.fromEntries(Object.entries(data).map(([n, b]) => [n, b.length]));
+  const { recipe, manifest, problems: formatProblems } = compose(feature.value || {}, uiOnly ? null : hooks.value || {}, ui.value, sizes);
   if (feature.value && (uiOnly || hooks.value)) problems.push(...formatProblems);
-  let source = null;
+  let source = null, map = null, modules = [], chunks = [];
   if (uiOnly) {
     if (readInside(dir, 'src/feature.lua', LIMITS.source, { optional: true }) !== null) problems.push('src/feature.lua is there but hooks.json is not: add hooks.json, or delete src/ for a feature made only of UI edits');
   } else {
-    try { source = utf8(readInside(dir, 'src/feature.lua', LIMITS.source), 'src/feature.lua'); }
+    try { ({ source, map, modules, chunks } = readSource(dir)); }
     catch (err) { problems.push(err.message); }
   }
-  if (source !== null) for (const p of lint(source)) problems.push(`src/feature.lua:${p.line}: ${p.text}`);
-  const reviewNotes = source !== null ? lintNotes(source).map((p) => `src/feature.lua:${p.line}: ${p.text}`) : [];
+  // messages name the file and line the code came from, even with modules
+  const at = (line) => (map ? Bundle.where(map, line) : `line ${line}`);
+  if (source !== null) for (const p of lint(source)) problems.push(`${at(p.line)}: ${p.text}`);
+  const reviewNotes = source !== null ? lintNotes(source).map((p) => `${at(p.line)}: ${p.text}`) : [];
+  if (modules.length) reviewNotes.unshift(`source in ${modules.length + 1} files (src/feature.lua, ${modules.join(', ')}): every one is read in the review`);
+  if (recipe.data) reviewNotes.unshift(`data/: ${Object.keys(recipe.data).join(', ')}: every data file is read in the review (no game content, nothing personal)`);
+  if (recipe.writes) reviewNotes.unshift(`writes: ${recipe.writes.join(', ')}: the review checks each one, and that the feature changes the game only through ctx.game.set`);
+  if (recipe.pictures) reviewNotes.unshift('ctx.pictures: makes pictures or reads a texture\'s pixels: the review checks what, and that it releases what it no longer shows');
+  if (recipe.files) reviewNotes.unshift('ctx.files: keeps files in a folder of its own on the player\'s PC: the review checks it keeps nothing personal and copes with any file read back');
   if (recipe.sound) reviewNotes.unshift('ctx.sound: plays the game\'s own sounds (at most 8 a second): the review checks when, never over commentary or every frame');
   if (recipe.props) reviewNotes.unshift(`props: adds ${recipe.props.map((p) => `${Object.keys(p.add).join(', ')} to ${p.class}`).join('; ')}: the review checks what the feature puts in them`);
   if (recipe.ui) reviewNotes.unshift(`ui.json: ${recipe.ui.length} UI edit(s) in ${Ui.files(recipe.ui).join(', ')}: every edit's text is read in the review`);
@@ -111,11 +156,33 @@ function inspect(dir) {
   // Compiled only when everything else is clean: a file with byte 27 never
   // reaches LuaJIT's loader.
   if (source !== null && lua && !problems.length) {
-    const r = runLua(lua, ['-e', 'local f, e = loadfile(os.getenv("EC_FEATURE_SRC")) if not f then io.stderr:write(e) os.exit(1) end'],
-      { env: { EC_FEATURE_SRC: path.join(dir, 'src', 'feature.lua') } });
-    if (r.status !== 0) problems.push(`src/feature.lua does not compile: ${(r.stderr || 'timed out').trim().replace(/^.*feature\.lua:/, 'line ')}`);
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-check-'));
+    try {
+      const compiles = (file) => runLua(lua, ['-e', 'local f, e = loadfile(os.getenv("EC_FEATURE_SRC")) if not f then io.stderr:write(e) os.exit(1) end'],
+        { env: { EC_FEATURE_SRC: file } });
+      // with modules, every file compiles on its own first (as signing checks):
+      // a file that is not a complete chunk could reach outside its wrapper
+      if (modules.length) {
+        for (const [i, c] of chunks.entries()) {
+          const one = path.join(work, `chunk-${i}.lua`);
+          fs.writeFileSync(one, c.text);
+          const r1 = compiles(one);
+          if (r1.status !== 0) problems.push(`${c.file} does not compile on its own: ${(r1.stderr || 'timed out').trim().replace(/^.*chunk-\d+\.lua:/, 'line ')}`);
+        }
+      }
+      const file = path.join(work, 'feature.lua');
+      fs.writeFileSync(file, source);
+      const r = problems.length ? { status: 0 } : compiles(file);
+      if (r.status !== 0) {
+        const msg = (r.stderr || 'timed out').trim();
+        const m = /feature\.lua:(\d+):\s*(.*)$/s.exec(msg);
+        const loc = m ? at(Number(m[1])) : '';
+        const lm = /^(.*):(\d+)$/.exec(loc);
+        problems.push(lm ? `${lm[1]} does not compile: line ${lm[2]}: ${m[2]}` : `src/feature.lua does not compile: ${msg}`);
+      }
+    } finally { fs.rmSync(work, { recursive: true, force: true }); }
   }
-  return { problems, notes: reviewNotes, recipe, manifest, source, cover, lua, uiOnly };
+  return { problems, notes: reviewNotes, recipe, manifest, source, map, modules, data, cover, lua, uiOnly };
 }
 
 function luaValue(v) {
@@ -201,9 +268,17 @@ const commands = {
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
     try {
       const cfg = path.join(work, 'config.lua');
+      // the source as Extra Cover compiles it (with its modules), and a map back to src/
+      const featureFile = path.join(work, 'feature.lua');
+      fs.writeFileSync(featureFile, r.source);
       fs.writeFileSync(cfg, [
         'return {',
-        `  feature = ${luaString(path.join(dir, 'src', 'feature.lua'))},`,
+        `  feature = ${luaString(featureFile)},`,
+        `  map = { ${(r.map || []).map((m) => `{ file = ${luaString(m.file)}, from = ${m.from}, to = ${m.to} }`).join(', ')} },`,
+        `  data = { ${Object.keys(r.data || {}).sort().map((n) => `[${luaString(n)}] = ${luaString(path.join(dir, 'data', n))}`).join(', ')} },`,
+        `  files = ${r.recipe.files ? 'true' : 'false'},`,
+        `  pictures = ${r.recipe.pictures ? 'true' : 'false'},`,
+        `  writes = { ${(r.recipe.writes || []).map((w) => luaString(w)).join(', ')} },`,
         `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
         `  settings = { ${Object.entries(r.recipe.settings).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
         `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
@@ -227,7 +302,8 @@ const commands = {
     const dir = path.resolve(folder || '.');
     const r = commands.check(dir);
     const manifest = { ...r.manifest, builtWith: { tool: 'ec-feature', version: VERSION } };
-    const entries = [{ name: 'feature.dat', data: Buffer.from(JSON.stringify({ format: 1, recipe: r.recipe, ...(r.uiOnly ? {} : { source: r.source }) }), 'utf8') }];
+    const data = r.recipe.data ? { data: Object.fromEntries(Object.keys(r.recipe.data).sort().map((n) => [n, r.data[n].toString('base64')])) } : {};
+    const entries = [{ name: 'feature.dat', data: Buffer.from(JSON.stringify({ format: 1, recipe: r.recipe, ...(r.uiOnly ? {} : { source: r.source }), ...data }), 'utf8') }];
     if (r.cover) {
       manifest.thumbnail = 'cover.png';
       entries.push({ name: 'cover.png', data: r.cover });
@@ -326,7 +402,7 @@ const commands = {
 function help() {
   say(`ec-feature ${VERSION}: build an Extra Cover feature on your own machine.`);
   say('  init <id> [folder]   start a feature from the template');
-  say('  check [folder]       check feature.json, hooks.json and src/feature.lua');
+  say('  check [folder]       check feature.json, hooks.json, src/ and data/');
   say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
   say('  submit [folder]      test, then open a signing request on GitHub');

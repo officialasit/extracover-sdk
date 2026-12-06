@@ -25,12 +25,13 @@ You need three things besides the mod's source:
 
 | The mod | The feature |
 |---|---|
-| Several Lua modules loaded with `require` | One `src/feature.lua`, a section per module. Keep each module's functions as `M.something` so tests can reach them |
+| Several Lua modules loaded with `require` | The same modules in `src/<name>.lua`, loaded with `use("name")` instead of `require`. Each must compile on its own |
 | Replaces a game function by assignment and calls the original | A hook in `hooks.json`: `event`/`update` to react, `prefix`/`postfix` to change what happens |
-| Writes a field on a game object to change what the game does next | A `prefix` or `postfix` answer (below), or the game's own method that sets it |
+| Writes a field on a game object to change what the game does next | A `prefix` or `postfix` answer (below), the game's own method that sets it, or `ctx.game.set` for a field listed in `writes` (put back at reset) |
 | Adds properties to a view model (`Bindings.Properties`) | `props` in `hooks.json`, set with `ctx.ui.set`. Names start `Ec`: rename the mod's own prefix in its Lua and in its XAML bindings (not its `x:Name`s) |
 | Its own timers from `os.clock()` | `dt` in `update`, or the game's own time argument in other hooks (below) |
-| Reads or writes files, a debug log | `ctx.log`; a few values in `ctx.store`; files are not possible |
+| Reads or writes files, a debug log | `ctx.log` for logs; `ctx.files` for files in the feature's own folder (records a player edits, caches); `data/` for tables it ships |
+| Writes pixels to a file and reads them back to make a texture | `ctx.pictures.readPixels` and `fromPixels`: Extra Cover does the file round trip |
 | Keeps game objects in its state (the rule state, view models) | Keep numbers and text. Take the object again from the next call's arguments |
 | Its own online/co-op check | Keep `runsIn` offline: Extra Cover's match guard already keeps the feature out of online, ranked and co-op matches |
 
@@ -106,10 +107,8 @@ function. The SDK's mocks behave the same way.
 
 Say so in your submission rather than working round it:
 
-- Read or write files, or turn pixels into a picture. A feature can show a
-  picture the game made (`image` props) but cannot make or change one.
-- Change a value inside something the game has already queued (an event
-  table, a request) after the call that made it.
+- Read or write files outside its own folder (`ctx.files`), or call the
+  game's file system itself.
 - Hook a local function, or change the native engine.
 
 If the mod depends on one of these, port the rest and describe what is

@@ -11,6 +11,53 @@
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field sound? ExtraCoverSound  Only with "sound": true in feature.json.
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
+---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt.
+---@field game? ExtraCoverGame  Only with "writes" in hooks.json.
+---@field files? ExtraCoverFiles  Only with "files": true in feature.json.
+---@field data? ExtraCoverData  Only with a data/ folder.
+---@field pictures? ExtraCoverPictures  Only with "pictures": true in feature.json.
+
+---Sets one of the game fields hooks.json "writes" lists. Values: nil,
+---true/false, finite numbers, text up to 4096, or a small plain table of those
+---(copied). Put back at the feature's reset or switch-off, unless the game
+---changed it since.
+---@class ExtraCoverGame
+---@field set fun(object: any, field: string, value: any): boolean, string?
+
+---A folder of the feature's own (64 files, 4 MB each, 16 MB in all, 16 writes a
+---second). Names: a-z, 0-9, _ and -, an optional .extension. Players can edit
+---or add files: check what you read back.
+---@class ExtraCoverFiles
+---@field read fun(name: string): string|nil, string?
+---@field write fun(name: string, text: string): boolean, string?
+---@field remove fun(name: string): boolean
+---@field list fun(): string[]
+---@field size fun(): number
+
+---The files in the feature's data/ folder, byte for byte.
+---@class ExtraCoverData
+---@field read fun(name: string): string|nil, string?
+---@field list fun(): string[]
+
+---A picture or pixels, made over a few frames: state "working", then
+---"ready" or "failed" (why).
+---@class ExtraCoverPicture
+---@field state string
+---@field why string?
+---@field picture any?   fromPixels: a picture for an "image" prop
+---@field pixels string?  readPixels: 4 bytes a pixel
+---@field width number?
+---@field height number?
+
+---@class ExtraCoverPictures
+---@field fromPixels fun(engine: any, width: number, height: number, rgba: string): ExtraCoverPicture|nil, string?
+---@field readPixels fun(engine: any, texture: any): ExtraCoverPicture|nil, string?
+---@field release fun(handle: ExtraCoverPicture)
+---@field step fun()
+
+---Loads src/<name>.lua once and returns what it returned.
+---@type fun(name: string): any
+use = use
 
 ---The game's own sounds. play(name) asks the game's sound player to play one
 ---of its sound names (e.g. "Select"); a name the game does not know plays

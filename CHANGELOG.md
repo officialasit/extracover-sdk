@@ -7,6 +7,24 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Modules**: `src/<name>.lua` beside `src/feature.lua`, loaded with
+  `use("name")`. Each must compile on its own; Extra Cover's signing joins
+  them exactly as `ec-feature` does. Errors name the file and line.
+- **Data files**: `data/` travels in the pack; `ctx.data.read(name)`.
+- **`"files": true`**: `ctx.files`, a folder of the feature's own.
+- **`"pictures": true`**: `ctx.pictures.fromPixels` / `readPixels` /
+  `release`, handles that turn ready over a few frames.
+- **`writes`** in hooks.json: `ctx.game.set` for listed game fields, put
+  back at reset, switch-off, or when an offline feature leaves an offline
+  match.
+- `ctx.now()` for every feature.
+- `needs`: `build` writes the capabilities a feature uses into the pack,
+  so an Extra Cover too old for it says "needs a newer Extra Cover".
+- Test stand-ins for all of it (`f.engine`, `f.texture`, `f.pictures`,
+  `f.files`, `load_feature{ files }`); example `pitch-tips`.
+- Needs an Extra Cover with these capabilities (the one after 0.6.0).
+
 ### Fixed
 - The mock's `f.viewModel` started `bool` properties at `0`; they start
   `false`, as in Extra Cover.

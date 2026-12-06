@@ -13,6 +13,16 @@ for _, name in ipairs(cfg.blocked) do BLOCKED[name] = true end
 
 local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end return o end
 
+-- An error message from the joined source (src/feature.lua and its modules)
+-- names the file and line it came from.
+local function where(msg)
+	return (tostring(msg):gsub("feature%.lua:(%d+):", function(n)
+		n = tonumber(n)
+		for _, m in ipairs(cfg.map or {}) do if n >= m.from and n <= m.to then return m.file .. ":" .. (n - m.from + 1) .. ":" end end
+		return "feature.lua:" .. n .. ":"
+	end))
+end
+
 -- What a feature and the tests may use: the plain language and its safe
 -- libraries, nothing that reaches files, programs or loaders. A short allowed
 -- list, never the whole global table, so a folder someone sent you cannot
@@ -38,8 +48,10 @@ for name in pairs(BLOCKED) do SAFE[name] = nil end
 local function load_feature(opts)
 	opts = opts or {}
 	local game = opts.game or {}
-	local chunk, err = loadfile(cfg.feature)
-	if not chunk then error("the feature does not compile: " .. tostring(err), 2) end
+	local fh = assert(io.open(cfg.feature, "rb")) local text = fh:read("*a") fh:close()
+	-- named "feature.lua", so messages read feature.lua:<line>, mapped back to src/
+	local chunk, err = loadstring(text, "=feature.lua")
+	if not chunk then error("the feature does not compile: " .. where(err), 2) end
 	-- The game's own globals (your pretend ones), then the safe library.
 	local base = setmetatable(game, { __index = SAFE })
 	local env = setmetatable({}, { __index = function(_, key)
@@ -48,7 +60,7 @@ local function load_feature(opts)
 	end })
 	setfenv(chunk, env)
 	local ok, mod = pcall(chunk)
-	if not ok then error("the feature failed to start: " .. tostring(mod), 2) end
+	if not ok then error("the feature failed to start: " .. where(mod), 2) end
 	if type(mod) ~= "table" then error("the feature must return its module table", 2) end
 	local settings = copy(cfg.settings)
 	for k, v in pairs(opts.settings or {}) do settings[k] = v end
@@ -131,8 +143,197 @@ local function load_feature(opts)
 			return true
 		end }
 	end
+	-- ctx.now(): seconds. Here: the time the dt you pass f.update adds up to.
+	ctx.now = function() return now end
+
+	-- ctx.game.set, with Extra Cover's checks: only the fields hooks.json
+	-- "writes" lists, plain values (nil, true/false, finite numbers, text up
+	-- to 4096, a small table of those, copied). f.reset() puts each field back
+	-- unless something changed it since, as Extra Cover does at a reset, a
+	-- switch-off, or when an offline-only feature leaves an offline match.
+	local wrote = setmetatable({}, { __mode = "k" })
+	local function restore()
+		for obj, rec in pairs(wrote) do
+			for field, w in pairs(rec) do if rawequal(rawget(obj, field), w.val) then rawset(obj, field, w.orig) end end
+		end
+		wrote = setmetatable({}, { __mode = "k" })
+	end
+	if #(cfg.writes or {}) > 0 then
+		local allowed = {}
+		for _, w in ipairs(cfg.writes) do allowed[w] = true end
+		local function plain(v, depth)
+			local t = type(v)
+			if t == "nil" or t == "boolean" then return true, v end
+			if t == "number" then return v == v and v ~= math.huge and v ~= -math.huge, v end
+			if t == "string" then return #v <= 4096, v end
+			if t == "table" and depth < 2 and getmetatable(v) == nil then
+				local out, n = {}, 0
+				for k, x in pairs(v) do
+					n = n + 1
+					local kt = type(k)
+					if n > 64 or (kt ~= "string" and kt ~= "number") then return false end
+					local good, c = plain(x, depth + 1)
+					if not good then return false end
+					out[k] = c
+				end
+				return true, out
+			end
+			return false
+		end
+		ctx.game = { set = function(obj, field, value)
+			if type(obj) ~= "table" and type(obj) ~= "userdata" then return false, "ctx.game.set(object, field, value)" end
+			if type(field) ~= "string" or not allowed[field] then return false, tostring(field) .. " is not a field this feature lists in writes" end
+			local good, v = plain(value, 0)
+			if not good then return false, field .. " takes nil, true/false, a number, text or a small plain table" end
+			local rec = wrote[obj]
+			if not rec then rec = {} wrote[obj] = rec end
+			if not rec[field] then rec[field] = { orig = rawget(obj, field) } end
+			rawset(obj, field, v)
+			rec[field].val = v
+			return true
+		end }
+	end
+
+	-- ctx.files, in memory with Extra Cover's limits: names a-z, 0-9, _ and -
+	-- with an optional .extension (never a Windows device name), 4 MB a file,
+	-- 16 MB and 64 files in all, 16 writes a second. Files a player put in the
+	-- folder: load_feature{ files = { ["name.txt"] = "..." } } (readable, not
+	-- listed, as in the game). What it wrote: f.files().
+	local owned, unlisted, nfiles, total = {}, {}, 0, 0
+	if cfg.files then
+		local function okName(n)
+			if type(n) ~= "string" or #n > 57 then return false end
+			local stem, ext = n:match("^([%l%d][%l%d_%-]*)%.([%l%d]+)$")
+			if not stem then stem, ext = n:match("^[%l%d][%l%d_%-]*$"), "" end
+			if stem == nil or #stem > 48 or #ext > 8 then return false end
+			if stem == "con" or stem == "prn" or stem == "aux" or stem == "nul" or stem:match("^com%d$") or stem:match("^lpt%d$") then return false end
+			return true
+		end
+		local BADNAME = "a file name is a-z, 0-9, _ and -, with an optional .extension"
+		for k, v in pairs(opts.files or {}) do assert(okName(k) and type(v) == "string", "load_feature files: " .. tostring(k)) unlisted[k] = v end
+		local winT, winN = -1, 0
+		local files = {}
+		function files.read(name)
+			if not okName(name) then return nil, BADNAME end
+			local v = owned[name] or unlisted[name]
+			if v == nil then return nil, "no such file" end
+			return v
+		end
+		function files.write(name, text)
+			if not okName(name) then return false, BADNAME end
+			if type(text) ~= "string" then return false, "write(name, text)" end
+			if #text > 4 * 1024 * 1024 then return false, "a file holds at most 4194304 bytes" end
+			if now - winT >= 1 then winT, winN = now, 0 end
+			if winN >= 16 then return false, "at most 16 writes a second" end
+			local old = owned[name]
+			if not old and nfiles >= 64 then return false, "at most 64 files" end
+			if total - (old and #old or 0) + #text > 16 * 1024 * 1024 then return false, "the folder holds at most 16777216 bytes" end
+			winN = winN + 1
+			if not old then nfiles = nfiles + 1 end
+			total = total - (old and #old or 0) + #text
+			owned[name] = text
+			unlisted[name] = nil
+			return true
+		end
+		function files.remove(name)
+			if not okName(name) then return false, BADNAME end
+			if owned[name] then total = total - #owned[name] nfiles = nfiles - 1 owned[name] = nil end
+			unlisted[name] = nil
+			return true
+		end
+		function files.list() local out = {} for n in pairs(owned) do out[#out + 1] = n end table.sort(out) return out end
+		function files.size() return total end
+		ctx.files = files
+	elseif opts.files then
+		error("load_feature: files given, but feature.json has no \"files\": true", 2)
+	end
+
+	-- ctx.data: the files in your data/ folder, byte for byte.
+	if next(cfg.data or {}) then
+		local bytes = {}
+		for name, file in pairs(cfg.data) do local h = assert(io.open(file, "rb")) bytes[name] = h:read("*a") h:close() end
+		ctx.data = {
+			read = function(name) if type(name) ~= "string" then return nil, "read(name)" end local v = bytes[name] if v == nil then return nil, "no data file called " .. name end return v end,
+			list = function() local out = {} for n in pairs(bytes) do out[#out + 1] = n end table.sort(out) return out end,
+		}
+	end
+
+	-- ctx.pictures: as in the game, a call returns a handle at once; it is
+	-- "ready" (or "failed", with .why) at the next hook call (the game takes a
+	-- few frames). Pretend objects: f.engine() for the game's engine,
+	-- f.texture(w, h, pixels) for a texture the game made. f.reset() frees
+	-- every picture; f.pictures() says how many are alive and working.
+	local jobs, alive, nAlive, textures = {}, {}, 0, setmetatable({}, { __mode = "k" })
+	local engines = setmetatable({}, { __mode = "k" })
+	if cfg.pictures then
+		local pictures = {}
+		local function start(job)
+			local working = 0
+			for _ in pairs(jobs) do working = working + 1 end
+			if working >= 8 then return nil, "at most 8 pictures at a time" end
+			if nAlive >= 64 then return nil, "at most 64 pictures: release some" end
+			local h = { state = "working" }
+			jobs[h] = job
+			return h
+		end
+		function pictures.fromPixels(engine, w, h, pixels)
+			if not engines[engine] then return nil, "pass the game's engine first (from a hook's arguments; in tests, f.engine())" end
+			w, h = tonumber(w), tonumber(h)
+			if not w or not h or w ~= math.floor(w) or h ~= math.floor(h) or w < 1 or h < 1 or w > 2048 or h > 2048 or w * h > 1048576 then
+				return nil, "a picture is 1-2048 pixels a side, at most 1048576 pixels"
+			end
+			if type(pixels) ~= "string" or #pixels ~= w * h * 4 then return nil, "pixels are width x height x 4 bytes (RGBA)" end
+			return start({ kind = "from", w = w, h = h, pixels = pixels })
+		end
+		function pictures.readPixels(engine, texture)
+			if not engines[engine] then return nil, "pass the game's engine first (from a hook's arguments; in tests, f.engine())" end
+			local own = type(texture) == "table" and alive[texture]
+			local tex = own and own.tex or textures[texture]
+			if not tex then return nil, "readPixels(engine, texture): a texture the game made, or one of this feature's pictures" end
+			return start({ kind = "read", tex = tex })
+		end
+		function pictures.release(h)
+			if type(h) ~= "table" then return end
+			if jobs[h] then jobs[h] = nil h.state, h.why = "failed", "released" end
+			if alive[h] then alive[h] = nil nAlive = nAlive - 1 end
+			h.picture = nil
+		end
+		function pictures.step() end
+		ctx.pictures = pictures
+	end
+	local function stepPictures()
+		for h, job in pairs(jobs) do
+			jobs[h] = nil
+			if job.kind == "from" then
+				local tex = { width = job.w, height = job.h, pixels = job.pixels }
+				alive[h] = { tex = tex }
+				nAlive = nAlive + 1
+				h.picture = setmetatable({ texture = tex }, { __type = "CNoesisTextureSource" })
+				h.width, h.height, h.state = job.w, job.h, "ready"
+			else
+				h.pixels, h.width, h.height, h.state = job.tex.pixels, job.tex.width, job.tex.height, "ready"
+			end
+		end
+	end
+	local function freePictures()
+		for h in pairs(jobs) do h.state, h.why = "failed", "reset" end
+		jobs = {}
+		for h in pairs(alive) do h.picture = nil end
+		alive, nAlive = {}, 0
+	end
+
+
 	local errors = 0
 	local f = { module = mod, ctx = ctx, log = log, game = game }
+	function f.engine() local e = { getAsyncFileSystem = function() end } engines[e] = true return e end
+	function f.texture(w, h, pixels)
+		assert(type(pixels) == "string" and #pixels == w * h * 4, "f.texture(w, h, pixels): pixels are w x h x 4 bytes")
+		local t = setmetatable({ textureId = 1 }, { __type = "CTexture" })
+		textures[t] = { width = w, height = h, pixels = pixels }
+		return t
+	end
+	function f.pictures() local working = 0 for _ in pairs(jobs) do working = working + 1 end return { alive = nAlive, working = working } end
+	function f.files() local out = {} for k, v in pairs(owned) do out[k] = v end return out end
 	function f.sounds() local out = {} for i, v in ipairs(sounds) do out[i] = v end return out end
 	function f.viewModel(class)
 		local d = props[class]
@@ -147,27 +348,29 @@ local function load_feature(opts)
 	function f.stored() local out = {} for k, v in pairs(data) do out[k] = v end return out end
 	-- Calls as the hooks make them; an error counts like it would in the game.
 	local function call(name, ...)
+		stepPictures()
 		local fn = mod[name]
 		if type(fn) ~= "function" then return end
 		local good, e = pcall(fn, ...)
-		if not good then errors = errors + 1; log[#log + 1] = name .. ": " .. tostring(e) end
+		if not good then errors = errors + 1; log[#log + 1] = name .. ": " .. where(e) end
 	end
 	function f.update(dt, ...) now = now + (tonumber(dt) or 0) call("update", dt, ...) end
 	function f.event(name, ...) call("onEvent", name, ...) end
-	function f.reset() errors = 0; call("reset") end
+	function f.reset() errors = 0; restore(); freePictures(); call("reset") end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
 	function f.gameEvent(name, ...) call("onGameEvent", name, ...) end
 	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
 	-- and the values after it, or nil for "the game's own way". An error or a
 	-- verb it does not accept counts as an error and gives nil.
 	local function filter(fname, verbs, ...)
+		stepPictures()
 		local fn = mod[fname]
 		if type(fn) ~= "function" then return nil end
 		local function pack(...) return { n = select("#", ...), ... } end
 		local packed = pack(pcall(fn, ...))   -- called exactly once
 		local count = packed.n
 		local ok, verb = packed[1], packed[2]
-		if not ok then errors = errors + 1; log[#log + 1] = fname .. ": " .. tostring(verb) return nil end
+		if not ok then errors = errors + 1; log[#log + 1] = fname .. ": " .. where(verb) return nil end
 		if verb == nil or verb == false then return nil end
 		if not verbs[verb] then errors = errors + 1; log[#log + 1] = fname .. ": answered " .. tostring(verb) return nil end
 		return unpack(packed, 2, count)
@@ -239,7 +442,7 @@ local passed, failed = 0, 0
 for _, t in ipairs(tests) do
 	local ok, err = pcall(t.fn)
 	if ok then passed = passed + 1; print("  ok   " .. t.name)
-	else failed = failed + 1; print("  FAIL " .. t.name .. ": " .. tostring(err)) end
+	else failed = failed + 1; print("  FAIL " .. t.name .. ": " .. where(err)) end
 end
 print(string.format("%d passed, %d failed", passed, failed))
 os.exit(failed > 0 and 1 or 0)

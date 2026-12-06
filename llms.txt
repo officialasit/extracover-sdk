@@ -21,6 +21,7 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [steady-hands](examples/steady-hands/): prefix and postfix hooks, a slider
 - [over-pace](examples/over-pace/): one feature over two game files
 - [corner-tally](examples/corner-tally/): drawing on screen from game events
+- [pitch-tips](examples/pitch-tips/): modules, data files, a folder of its own
 - [template](template/): what `ec-feature init` creates
 
 ## Optional

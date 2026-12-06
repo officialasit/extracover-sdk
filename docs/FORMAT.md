@@ -106,6 +106,26 @@ Extra Cover only ever passes a value inside the control (a number in range,
 `true`/`false`, one of the choices), so make sure every value in range is
 safe: the signing review checks it.
 
+### Files of its own
+
+`"files": true` gives `ctx.files`: a folder of the feature's own on the
+player's PC, for records, caches, or files the player writes for it (a
+player can open the folder from the feature's panel). Only that folder:
+names are a-z, 0-9, `_` and `-` with an optional `.extension`, never a path.
+Writes are whole (never half a file). Limits are in
+[REFERENCE.md](REFERENCE.md#ctxfiles). Anything read back may have been
+edited by hand: check it.
+
+### Pictures
+
+`"pictures": true` gives `ctx.pictures`. `fromPixels(engine, w, h, rgba)`
+turns 4-byte pixels into a picture an `image` prop can show;
+`readPixels(engine, texture)` gives a texture's pixels back (for example a
+render you made with the game's renderer, to cut its background out).
+Both take a few frames: the call returns a handle whose `state` turns
+`"ready"` or `"failed"`. Extra Cover does the work through the game's own
+file system and frees every picture at the feature's reset.
+
 ## hooks.json
 
 | Field | Required | Rule |
@@ -196,6 +216,27 @@ runner does the same.
 
 If a game update moves or changes the class, Extra Cover says your feature
 needs an update instead of installing it.
+
+### Setting game fields
+
+`writes` lists the game fields the feature may set, with
+`ctx.game.set(object, field, value)`: for example a flag on a renderer, or
+a value on an event the game has queued. Each one is read in the review.
+Extra Cover remembers the game's own value and puts it back at the
+feature's reset, when it switches off, and when an offline-only feature
+finds itself in an online match, unless the game changed the field since.
+Never set a game field any other way.
+
+### Modules and data files
+
+Code can be split over several files: `src/feature.lua` and modules
+`src/<name>.lua`, which it loads with `use("name")` (once, the first time;
+`use` returns what the module returned). Every file must compile on its
+own. Extra Cover joins them in a fixed order; messages from tests name the
+file and line they came from.
+
+Files in `data/` (tables, text, small binaries) travel in the pack and come
+back with `ctx.data.read(name)`, byte for byte.
 
 ## ui.json: UI edits
 

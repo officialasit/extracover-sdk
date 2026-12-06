@@ -11,7 +11,9 @@ bug.
 feature.json        what the feature is, its settings
 hooks.json          where it runs: game files, hooks, game events
 ui.json             optional: edits to the game's XAML (at most 1 MB)
-src/feature.lua     the feature: one Lua module (plain text, at most 1 MB)
+src/feature.lua     the feature: one Lua module (plain text)
+src/<name>.lua      optional modules, loaded with use("name") (up to 32; 1 MB of Lua in all)
+data/<name>         optional data files the pack brings, read with ctx.data (up to 32, 1048576 bytes in all)
 test/*_test.lua     tests, run by `ec-feature test`
 cover.png           optional cover picture (at most 768 KB)
 ```
@@ -36,6 +38,8 @@ checking UI edits, through `EC_GAME_UI`.
 | `store` | boolean | `true` gives `ctx.store`. |
 | `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
 | `sound` | boolean | `true` gives `ctx.sound`. |
+| `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
+| `pictures` | boolean | `true` gives `ctx.pictures`. |
 
 ### Controls
 
@@ -57,9 +61,19 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 | `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
 | `more` | array | Optional, at most 3 further `{ "file", "anchors", "hooks" }`, same rules. Each file once. 16 hooks in all files together. |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
+| `writes` | array | Optional, 1-16 game field names `^[A-Za-z_][A-Za-z0-9_]{0,47}$` that `ctx.game.set` may change. Never a name starting `__`, a Lua keyword, a blocked name or `setmetatable`. Gives `ctx.game`. |
 | `props` | array | Optional, 1-4 `{ "file", "class", "add" }`: `file` a game Lua path, `class` `^[A-Za-z_][A-Za-z0-9_]{0,63}$` made there with `ns.Class` (each once), `add` 1-128 names `^Ec[A-Z][A-Za-z0-9_]{0,29}$` → `"string"`, `"bool"`, `"number"`, `"int"` or `"image"`, new to the class. Up to 8 classes. Gives `ctx.ui`. |
 
-Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI edits: no Lua, so no settings, controls, store, overlay or sound.
+Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI edits: no Lua, so no settings, controls, store, overlay, sound, files, pictures, writes or data.
+
+### Modules and data
+
+| | Rule |
+|---|---|
+| `src/<name>.lua` | Names `^[a-z][a-z0-9_]{0,31}$`, at most 32 besides `feature.lua`, 1 MB of Lua in all. Each must compile on its own. `use("name")` runs it once, the first time, and returns what it returned (`true` for nothing). Nothing else may be in `src/`. |
+| `data/<name>` | Names `^[a-z0-9][a-z0-9_-]{0,47}(\.[a-z0-9]{1,8})?$`, never a Windows device name (`con`, `nul`, `com1`...). At most 32 files, 1048576 bytes in all. Plain files only. |
+
+`build` writes what the feature uses into the pack (`needs`), so an Extra Cover too old for it says "needs a newer Extra Cover".
 
 ### A hook
 
@@ -132,6 +146,11 @@ always gives the game's own behaviour.
 | `ctx.log(text)` | One line to `%TEMP%\extracover-feature-<id>.log` (400 characters a line, 2000 lines, 256 KB). |
 | `ctx.store` | Only with `"store": true`, below. |
 | `ctx.sound.play(name)` | Only with `"sound": true`. Asks the game's sound player to play one of its sound names (`^%a[%w_]*$`, up to 48); an unknown name plays nothing. At most 8 a second. Returns `true`, or `false` and a reason. |
+| `ctx.now()` | Seconds (a real-time clock), for timing where a hook gives no `dt`. |
+| `ctx.game.set(obj, field, value)` | Only with `writes`. Sets one of the listed fields on a game object. Values: nil, true/false, finite numbers, text up to 4096, or a plain table of those up to 2 levels and 64 entries (copied). Put back at the feature's reset, when it switches off, and when an offline-only feature leaves an ordinary offline match, unless the game changed it since. Returns `true`, or `false` and a reason. |
+| `ctx.files` | Only with `"files": true`. Below. |
+| `ctx.data.read(name)`, `ctx.data.list()` | Only with a `data/` folder. A data file's bytes (or nil and a reason); the sorted names. |
+| `ctx.pictures` | Only with `"pictures": true`. Below. |
 | `ctx.ui.set(vm, name, value)` | Only with `props`. Sets one of your `props` on a view model of that class; the value becomes its type (text: 256 characters, control characters as spaces; int: whole, 32-bit; number: finite; image: a picture the game made, or nil). Returns `true`, or `false` and a reason. |
 
 ### ctx.store
@@ -148,6 +167,33 @@ characters; 8192 bytes in all. Keys `^%a[%w_]*$`, up to 32.
 | `save()` | Writes, at most every 2 s (a later save goes out at the next call). Also saved at each reset and new match. |
 
 The file is on the player's PC and editable: check what you read back.
+
+### ctx.files
+
+A folder of the feature's own on the player's PC. Names as `data/` names. At most 64 files, 4194304 bytes a file, 16777216 bytes in all, 16 writes a second. Nothing is touched until the first call.
+
+| Call | |
+|---|---|
+| `read(name)` | The file's bytes, or `nil` and a reason. A file the player put there can be read too. |
+| `write(name, text)` | `true`, or `false` and a reason. Written whole, never half. |
+| `remove(name)` | `true`. |
+| `list()` | Sorted names of the files the feature wrote. |
+| `size()` | Their bytes in all. |
+
+Players can open the folder and edit or add files: check everything read back.
+
+### ctx.pictures
+
+Pictures for `image` props, and pixels from textures. Each call returns a handle at once, or `nil` and a reason; its `state` goes `"working"` → `"ready"` or `"failed"` (`why`) over a few frames, as hooks run. At most 8 working and 64 alive; every picture is freed at the feature's reset or switch-off.
+
+| Call | |
+|---|---|
+| `fromPixels(engine, w, h, pixels)` | `pixels`: `w * h * 4` bytes, RGBA. Sides 1-2048, at most 1048576 pixels. Ready: `.picture` (for an `image` prop), `.width`, `.height`. |
+| `readPixels(engine, texture)` | A texture the game made, or one of the feature's own handles. Ready: `.pixels` (4 bytes a pixel, as the texture stores them), `.width`, `.height`. |
+| `release(handle)` | Frees its picture now. |
+| `step()` | Advances working pictures (hooks do this too). |
+
+`engine` is the game's engine object, from a hook's arguments.
 
 ### canvas (in draw)
 
@@ -191,18 +237,21 @@ shown. Outside `draw` the canvas does nothing.
 |---|---|
 | `test(name, fn)` | A test. |
 | `expect(cond, msg)`, `expect_eq(a, b, msg)`, `expect_near(a, b, eps, msg)` | Checks. |
-| `load_feature{ settings, game, store }` | Loads the feature as Extra Cover does. `game`: pretend game globals; `store`: starting values (needs `"store": true`). |
+| `load_feature{ settings, game, store, files }` | Loads the feature as Extra Cover does. `game`: pretend game globals; `store`: starting values (needs `"store": true`); `files`: files a player put in its folder (needs `"files": true`). |
 
 `load_feature` returns `f`:
 
 | | |
 |---|---|
 | `f.module`, `f.ctx`, `f.log` | The module, its ctx, the lines it logged. |
-| `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. |
+| `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. `f.reset()` also puts back what `ctx.game.set` wrote and frees pictures, as Extra Cover does. |
 | `f.prefix(name, ...)`, `f.postfix(name, results, ...)` | The answer Extra Cover would act on, or nothing. |
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...} }` as drawn (needs `"overlay": true`). |
 | `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |
+| `f.engine()`, `f.texture(w, h, pixels)` | A pretend game engine and game texture, for `ctx.pictures` (needs `"pictures": true`). |
+| `f.pictures()` | `{ alive, working }`. Pictures turn ready at the next hook call. |
+| `f.files()` | A copy of the files the feature wrote (needs `"files": true`; start with `load_feature{ files = {...} }` for files a player put there). |
 | `f.viewModel(class)` | A pretend view model of a `props` class, its properties at their defaults (needs `props`). |
 | `f.errors()` | Errors so far. |
 

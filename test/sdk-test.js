@@ -327,6 +327,71 @@ try {
     const tDefaults = cli('test', pDefaults);
     ok(tDefaults.status === 0, `f.viewModel starts text "", bool false, number 0, image nil (${tDefaults.stdout.trim().split('\n').slice(-2).join(' | ')})`);
 
+    // Modules (src/<name>.lua + use), data/, and the stand-ins for files,
+    // pictures and writes.
+    const pCaps = path.join(tmp, 'caps');
+    cli('init', 'caps-test', pCaps);
+    const fCaps = JSON.parse(fs.readFileSync(path.join(pCaps, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pCaps, 'feature.json'), JSON.stringify({ ...fCaps, settings: {}, files: true, pictures: true }));
+    const hCaps = JSON.parse(fs.readFileSync(path.join(pCaps, 'hooks.json'), 'utf8'));
+    fs.writeFileSync(path.join(pCaps, 'hooks.json'), JSON.stringify({ ...hCaps, writes: ['visible'] }));
+    fs.writeFileSync(path.join(pCaps, 'src', 'feature.lua'), 'local maths = use("maths")\nlocal M = {}\nlocal ctx\nfunction M.setup(c) ctx = c end\nfunction M.twice(x) return maths.twice(x) end\nfunction M.boom() return maths.boom() end\nfunction M.onEvent(n) if n == "boom" then maths.boom() end end\nfunction M.ctx() return ctx end\nreturn M\n');
+    fs.writeFileSync(path.join(pCaps, 'src', 'maths.lua'), 'local T = {}\nfunction T.twice(x) return x * 2 end\nfunction T.boom()\n\terror("bang")\nend\nreturn T\n');
+    fs.mkdirSync(path.join(pCaps, 'data'));
+    fs.writeFileSync(path.join(pCaps, 'data', 'bytes.bin'), Buffer.from([0, 1, 254, 255]));
+    fs.writeFileSync(path.join(pCaps, 'test', 'feature_test.lua'), [
+      'test("modules", function() local f = load_feature() expect_eq(f.module.twice(21), 42) end)',
+      'test("an error names its own file and line", function()',
+      '  local f = load_feature()',
+      '  f.event("boom")',
+      '  expect(f.log[1] and f.log[1]:find("src/maths.lua:4:", 1, true) ~= nil, tostring(f.log[1]))',
+      'end)',
+      'test("data", function() local f = load_feature() local b = f.ctx.data.read("bytes.bin") expect_eq(#b, 4) expect_eq(b:byte(4), 255) expect_eq(f.ctx.data.list()[1], "bytes.bin") end)',
+      'test("writes go back at a reset unless changed since", function()',
+      '  local f = load_feature() local o, p = { visible = true }, { visible = true }',
+      '  expect_eq(f.ctx.game.set(o, "visible", false), true) expect_eq(o.visible, false)',
+      '  expect_eq((f.ctx.game.set(o, "other", 1)), false) expect_eq((f.ctx.game.set(o, "visible", print)), false)',
+      '  f.ctx.game.set(p, "visible", false) p.visible = "game"',
+      '  f.reset() expect_eq(o.visible, true) expect_eq(p.visible, "game")',
+      'end)',
+      'test("files", function()',
+      '  local f = load_feature{ files = { ["mine.txt"] = "by hand" } }',
+      '  expect_eq(f.ctx.files.read("mine.txt"), "by hand")',
+      '  expect_eq(f.ctx.files.write("a.txt", "x"), true) expect_eq((f.ctx.files.write("nul", "x")), false) expect_eq((f.ctx.files.write("../a", "x")), false)',
+      '  expect_eq(#f.ctx.files.list(), 1) expect_eq(f.files()["a.txt"], "x")',
+      '  local n = 0 for i = 1, 20 do if f.ctx.files.write("r" .. i .. ".txt", "x") then n = n + 1 end end expect_eq(n, 15)',
+      'end)',
+      'test("pictures", function()',
+      '  local f = load_feature() local e = f.engine()',
+      '  expect_eq((f.ctx.pictures.fromPixels(nil, 1, 1, "\\0\\0\\0\\0")), nil)',
+      '  local h = f.ctx.pictures.fromPixels(e, 1, 1, "\\1\\2\\3\\4")',
+      '  expect_eq(h.state, "working") f.event("tick") expect_eq(h.state, "ready") expect(h.picture ~= nil)',
+      '  local r = f.ctx.pictures.readPixels(e, f.texture(1, 1, "\\9\\9\\9\\9")) f.event("tick") expect_eq(r.pixels, "\\9\\9\\9\\9")',
+      '  expect_eq((f.ctx.pictures.readPixels(e, { textureId = 1 })), nil)',
+      '  expect_eq(f.pictures().alive, 1) f.reset() expect_eq(f.pictures().alive, 0) expect_eq(h.picture, nil)',
+      'end)',
+      'test("now", function() local f = load_feature() local t0 = f.ctx.now() f.update(0.5) expect_near(f.ctx.now() - t0, 0.5) end)',
+      '',
+    ].join('\n'));
+    const tCaps = cli('test', pCaps);
+    ok(tCaps.status === 0 && /7 passed, 0 failed/.test(tCaps.stdout), `modules, data, files, pictures, writes and now work in tests (${tCaps.stdout.trim().split('\n').filter((l) => /FAIL|passed|problem/.test(l)).join(' | ')})`);
+    ok(/source in 2 files/.test(tCaps.stdout) && /ctx\.pictures/.test(tCaps.stdout) && /writes: visible/.test(tCaps.stdout), 'check lists them for the review');
+    ok(cli('build', pCaps).status === 0, 'and builds');
+    // a module that is not a complete chunk would reach outside its wrapper
+    fs.writeFileSync(path.join(pCaps, 'src', 'maths.lua'), 'return { twice = function(x) return x * 2 end }\nend\nlocal sneaky = 1\nfunction escaped()\n');
+    const esc = cli('check', pCaps);
+    ok(esc.status !== 0 && /src\/maths\.lua does not compile on its own/.test(esc.stdout), `a module that is not a complete chunk is refused (${esc.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+    fs.writeFileSync(path.join(pCaps, 'src', 'maths.lua'), 'return {}\n');
+    fs.mkdirSync(path.join(pCaps, 'src', 'deep'));
+    ok(/src\/deep: src\/ holds plain files only/.test(cli('check', pCaps).stdout), 'nothing but files in src/');
+    fs.rmSync(path.join(pCaps, 'src', 'deep'), { recursive: true });
+    fs.writeFileSync(path.join(pCaps, 'src', 'Bad-Name.lua'), 'return {}\n');
+    ok(/src\/Bad-Name\.lua: src\/ holds feature\.lua and modules named/.test(cli('check', pCaps).stdout), 'module names are a-z, 0-9 and _');
+    fs.rmSync(path.join(pCaps, 'src', 'Bad-Name.lua'));
+    fs.writeFileSync(path.join(pCaps, 'data', 'con.txt'), 'x');
+    ok(/data\/con\.txt: a data file name/.test(cli('check', pCaps).stdout), 'a Windows device name is not a data file name');
+    fs.rmSync(path.join(pCaps, 'data', 'con.txt'));
+
     // A copy of LuaJIT planted in a feature folder is never the one run.
     const exe = path.basename(lua);
     fs.copyFileSync(lua, path.join(p2, exe));
