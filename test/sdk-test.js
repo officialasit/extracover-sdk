@@ -180,9 +180,10 @@ try {
     const g = (...a) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
     g('init', '-q'); fs.writeFileSync(path.join(feat, 'feature.json'), '{}');
     const git = (args) => { const x = spawnSync('git', args, { encoding: 'utf8' }); return { ok: x.status === 0, stdout: x.stdout || '', stderr: x.stderr || '' }; };
-    const rel = (root, d) => path.relative(fs.realpathSync(root), fs.realpathSync(d)).split(path.sep).join('/');
+    const rel = (root, d) => path.relative(fs.realpathSync.native(root), fs.realpathSync.native(d)).split(path.sep).join('/');
     const refusal = (fn) => { try { fn(); return ''; } catch (e) { return e instanceof S.SubmitError ? e.message : `other: ${e.message}`; } };
-    ok(/no commit yet|Commit your changes/.test(refusal(() => S.locate(feat, git, rel))), 'nothing committed: not submitted');
+    const first = refusal(() => S.locate(feat, git, rel));
+    ok(/no commit yet|Commit your changes/.test(first), `nothing committed: not submitted (${first})`);
     g('add', '.'); g('commit', '-qm', 'one');
     ok(/origin is not on GitHub/.test(refusal(() => S.locate(feat, git, rel))), 'no GitHub origin: not submitted');
     g('remote', 'add', 'origin', 'https://github.com/me/my-thing.git');

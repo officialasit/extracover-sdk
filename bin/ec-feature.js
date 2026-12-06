@@ -273,7 +273,7 @@ const commands = {
       return { ok: !x.error && x.status === 0, missing: Boolean(x.error && x.error.code === 'ENOENT'), stdout: x.stdout || '', stderr: x.stderr || '' };
     };
     const relative = (root, d) => {
-      const rel = path.relative(fs.realpathSync(root), fs.realpathSync(d));
+      const rel = path.relative(fs.realpathSync.native(root), fs.realpathSync.native(d));
       if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Submit.SubmitError('The feature folder is outside its git repository.');
       return rel.split(path.sep).join('/');
     };
