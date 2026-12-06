@@ -145,6 +145,16 @@ local function load_feature(opts)
 	end
 	-- ctx.now(): seconds. Here: the time the dt you pass f.update adds up to.
 	ctx.now = function() return now end
+	-- ctx.offline(matchInData): Extra Cover's test for an ordinary offline match
+	-- (not online, co-op, ranked, nets, a tutorial or training). Here: true unless
+	-- the table you pass sets one of those flags, or offline = false.
+	ctx.offline = function(mid)
+		if type(mid) ~= "table" or mid.offline == false then return false end
+		for _, k in ipairs({ "onlineMultiplayer", "onlineCoopMultiplayer", "localCoopMultiplayer", "rankedMatch", "onlineRankedMode", "isNets", "tutorialMode", "trainingMode" }) do
+			if mid[k] then return false end
+		end
+		return true
+	end
 
 	-- ctx.game.set, with Extra Cover's checks: only the fields hooks.json
 	-- "writes" lists, plain values (nil, true/false, finite numbers, text up
@@ -166,6 +176,8 @@ local function load_feature(opts)
 			if t == "nil" or t == "boolean" then return true, v end
 			if t == "number" then return v == v and v ~= math.huge and v ~= -math.huge, v end
 			if t == "string" then return #v <= 4096, v end
+			-- a value the game made (an enum value, a vector): passed as it is
+			if t == "userdata" then return true, v end
 			if t == "table" and depth < 2 and getmetatable(v) == nil then
 				local out, n = {}, 0
 				for k, x in pairs(v) do
@@ -184,7 +196,7 @@ local function load_feature(opts)
 			if type(obj) ~= "table" and type(obj) ~= "userdata" then return false, "ctx.game.set(object, field, value)" end
 			if type(field) ~= "string" or not allowed[field] then return false, tostring(field) .. " is not a field this feature lists in writes" end
 			local good, v = plain(value, 0)
-			if not good then return false, field .. " takes nil, true/false, a number, text or a small plain table" end
+			if not good then return false, field .. " takes nil, true/false, a number, text, a game value or a small plain table" end
 			local rec = wrote[obj]
 			if not rec then rec = {} wrote[obj] = rec end
 			if not rec[field] then rec[field] = { orig = rawget(obj, field) } end
@@ -428,7 +440,18 @@ local function expect_near(a, b, eps, msg)
 	end
 end
 
-local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature }
+-- game_value(fields, name): a stand-in for a value the game makes (an enum
+-- value, a vector): userdata, as in the game, reading its fields and methods
+-- from `fields`. name is what tostring gives.
+local function game_value(fields, name)
+	local v = newproxy(true)
+	local mt = getmetatable(v)
+	mt.__index = fields or {}
+	mt.__tostring = function() return tostring(name or "game value") end
+	return v
+end
+
+local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value }
 for _, file in ipairs(cfg.tests) do
 	local chunk, err = loadfile(file)
 	if not chunk then print("FAIL " .. file .. ": " .. tostring(err)) os.exit(1) end

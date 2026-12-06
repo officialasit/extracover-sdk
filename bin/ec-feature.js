@@ -233,8 +233,34 @@ function checkHooks(r) {
     problems.push(...Stock.checkPart(part, text));
     checked.push(part.file);
   }
+  // tune: each value's path against the game's data file (tunecheck.lua runs
+  // the file in a stand-in game, as the signing review does)
+  const tuned = [];
+  for (const x of r.recipe.tune || []) {
+    let file;
+    try { file = path.join(root, ...x.file.split('/')); readInside(root, x.file, 8 * 1024 * 1024); }
+    catch { problems.push(`${x.file} is not in game/lua: pull it (ec-feature game pull --only ${x.file}), or check the path`); continue; }
+    const lua = findLua({ untrusted: [r.dir] });
+    if (!lua) { say(`Note: tune values in ${x.file} not checked (LuaJIT not found).`); continue; }
+    const entries = Object.entries(x.values);
+    const list = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-tune-')), 'paths.txt');
+    try {
+      fs.writeFileSync(list, entries.map(([k, v]) => `${k}\t${typeof v}`).join('\n') + '\n');
+      const res = runLua(lua, [path.join(__dirname, '..', 'lib', 'tunecheck.lua'), file, list]);
+      if (res.status !== 0) { problems.push(`${x.file}: the tune check could not run it (${(res.stderr || '').trim().slice(0, 160)})`); continue; }
+      const out = (res.stdout || '').split(/\r?\n/).filter(Boolean);
+      entries.forEach(([k], i) => {
+        const s = out[i] || 'missing';
+        if (s === 'missing') problems.push(`${x.file}: tune ${k} is not in the game's file`);
+        else if (s.startsWith('type ')) problems.push(`${x.file}: tune ${k} is a ${s.slice(5)} in the game's file`);
+        else if (s === 'unknown') say(`Note: ${x.file}: ${k} comes from the game's own code; check it in game.`);
+      });
+      tuned.push(x.file);
+    } finally { fs.rmSync(path.dirname(list), { recursive: true, force: true }); }
+  }
   if (problems.length) { problems.forEach((p) => say(`  - ${p}`)); die(`${problems.length} hook problem(s) against your game's files.`); }
   if (checked.length) say(`Hooks fit your game's files (${checked.join(', ')}).`);
+  if (tuned.length) say(`Tuned values are in your game's files (${tuned.join(', ')}).`);
 }
 
 // game/ from an older game build: hooks and anchors may have moved.

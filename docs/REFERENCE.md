@@ -63,6 +63,7 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 | `more` | array | Optional, at most 3 further `{ "file", "anchors", "hooks" }`, same rules. Each file once. 16 hooks in all files together. |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
 | `writes` | array | Optional, 1-16 game field names `^[A-Za-z_][A-Za-z0-9_]{0,47}$` that `ctx.game.set` may change. Never a name starting `__`, a Lua keyword, a blocked name or `setmetatable`. Gives `ctx.game`. |
+| `tune` | array | Optional, 1-16 `{ "file": "<game data file>.lua", "values": { "Name.field[2].x": value } }`, at most 256 values in all. Each value is set every time the game loads that file, only where the game's own value has the same type (a number stays a number). Values: finite numbers, true/false, or up to 64 letters, digits, spaces, `.`, `_` and `-`. It applies in every mode, menus included, so it must not change play. `check` reads each path in `game/lua` and reports any the file does not have. |
 | `imports` | array | Optional, 1-16 game modules (never `core.foundation.*`, the game's loader), as the game's `import()` names them (`^[a-z0-9_-]+(\.[a-z0-9_-]+){1,6}$`, e.g. `rendering.scene.thumbnail_factory`). Extra Cover loads each with the game's own `load()` the first time the feature uses it, and the feature reads it by its last part (`thumbnail_factory`), read-only. The last parts must differ, be plain names and not blocked names. For modules the hooked files do not already import. |
 | `props` | array | Optional, 1-4 `{ "file", "class", "add" }`: `file` a game Lua path, `class` `^[A-Za-z_][A-Za-z0-9_]{0,63}$` made there with `ns.Class` (each once), `add` 1-128 names `^Ec[A-Z][A-Za-z0-9_]{0,29}$` → `"string"`, `"bool"`, `"number"`, `"int"` or `"image"`, new to the class. Up to 8 classes. Gives `ctx.ui`. |
 
@@ -81,12 +82,13 @@ Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI e
 
 | Field | Rule |
 |---|---|
-| `target` | `Name.fn`, up to four parts (`[A-Za-z_][A-Za-z0-9_]{0,47}` each, no Lua keywords). Defined exactly once in its file. |
+| `target` | `Name.fn`, up to four parts (`[A-Za-z_][A-Za-z0-9_]{0,47}` each, no Lua keywords), or one name for a function of the file itself (`function setupWeather(` at the top level, never a `local function`). Defined exactly once in its file. |
 | `when` | `"before"` or `"after"` the game's function. |
 | `call` | `"update"`, `"event"`, `"prefix"` (needs `before`) or `"postfix"` (needs `after`). |
 | `event` | Required for `event`, `prefix`, `postfix`; absent for `update`. `^[A-Za-z][A-Za-z0-9]{0,31}$`. |
 | `reset` | Optional `true`: call `reset()` before this hook. |
 | `optional` | Optional `true`: if the game no longer has the function, the hook is left out and the feature still installs. |
+| `runsIn` | Optional `"anywhere"`: this hook also runs outside an ordinary offline match, in menus and while a match is set up (before Extra Cover knows what kind of match it is). If the hook changes play, ask `ctx.offline(matchInData)` first. Players see "run in menus and while a match is set up". |
 
 The same target may be hooked once `before` and once `after`, in each file.
 
@@ -149,6 +151,7 @@ always gives the game's own behaviour.
 | `ctx.store` | Only with `"store": true`, below. |
 | `ctx.sound.play(name)` | Only with `"sound": true`. Asks the game's sound player to play one of its sound names (`^%a[%w_]*$`, up to 48); an unknown name plays nothing. At most 8 a second. Returns `true`, or `false` and a reason. |
 | `ctx.now()` | Seconds (a real-time clock), for timing where a hook gives no `dt`. |
+| `ctx.offline(matchInData)` | true for an ordinary offline match (not online, co-op, ranked, nets, a tutorial or training), by the same test Extra Cover uses for every offline feature. For a hook with `runsIn: "anywhere"` handed the match data. In tests: true unless the table sets one of those flags. |
 | `ctx.game.set(obj, field, value)` | Only with `writes`. Sets one of the listed fields on a game object. Values: nil, true/false, finite numbers, text up to 4096, or a plain table of those up to 2 levels and 64 entries (copied). Put back at the feature's reset, when it switches off, and when an offline-only feature leaves an ordinary offline match, unless the game changed it since. Returns `true`, or `false` and a reason. |
 | `ctx.files` | Only with `"files": true`. Below. |
 | `ctx.data.read(name)`, `ctx.data.list()` | Only with a `data/` folder. A data file's bytes (or nil and a reason); the sorted names. |
@@ -239,6 +242,7 @@ shown. Outside `draw` the canvas does nothing.
 |---|---|
 | `test(name, fn)` | A test. |
 | `expect(cond, msg)`, `expect_eq(a, b, msg)`, `expect_near(a, b, eps, msg)` | Checks. |
+| `game_value(fields, name)` | A stand-in for a value the game makes (an enum value, a vector): userdata reading `fields`. |
 | `load_feature{ settings, game, store, files }` | Loads the feature as Extra Cover does. `game`: pretend game globals; `store`: starting values (needs `"store": true`); `files`: files a player put in its folder (needs `"files": true`). |
 
 `load_feature` returns `f`:

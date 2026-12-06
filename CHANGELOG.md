@@ -8,6 +8,10 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- Hooks on a function of the file itself (`"target": "setupWeather"`).
+- `runsIn: "anywhere"` on one hook, and `ctx.offline(matchInData)`.
+- `tune` in hooks.json: values in the game's data files, checked against `game/lua` by `check`.
+- `ctx.game.set` takes values the game made (enum values, vectors); tests make them with `game_value(fields, name)`.
 - **Modules**: `src/<name>.lua` beside `src/feature.lua`, loaded with
   `use("name")`. Each must compile on its own; Extra Cover's signing joins
   them exactly as `ec-feature` does. Errors name the file and line.
