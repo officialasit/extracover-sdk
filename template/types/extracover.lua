@@ -9,6 +9,21 @@
 ---@field settings table<string, number|boolean|string>  feature.json's settings.
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
+---@field sound? ExtraCoverSound  Only with "sound": true in feature.json.
+---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
+
+---The game's own sounds. play(name) asks the game's sound player to play one
+---of its sound names (e.g. "Select"); a name the game does not know plays
+---nothing. At most 8 a second.
+---@class ExtraCoverSound
+---@field play fun(name: string): boolean, string?  false and a reason if it did not ask (bad name, too many, the player not running yet).
+
+---Sets a property hooks.json "props" added to one of the game's view models,
+---on a view model the game passed your code. The value is converted to the
+---declared type (text: up to 256 characters, no control characters; an image
+---is a picture the game made, native.CNoesisTextureSource(texture), or nil).
+---@class ExtraCoverUi
+---@field set fun(viewModel: table, name: string, value: any): boolean, string?  false and a reason if it is not one of yours, or not a number for a number.
 
 ---A few values kept between sessions on the player's PC (64 at most:
 ---numbers, true/false or text up to 256 characters, 8192 bytes in all).

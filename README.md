@@ -49,8 +49,11 @@ safely beside every other mod.
 | Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
+| Play the game's own sounds | `"sound": true`, `ctx.sound.play(name)` | [pitch-wind-note](examples/pitch-wind-note/) |
+| Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json` | [pitch-wind-note](examples/pitch-wind-note/) |
+| Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff`; with no Lua at all if that is all it does | [pitch-report-accent](examples/pitch-report-accent/) |
 
-Not possible: adding your own pictures or sounds,
+Not possible: adding your own pictures or sound files,
 changing the game's native engine code, or hooking local functions. To find
 the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md);
 every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
@@ -83,7 +86,7 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 | | |
 |---|---|
 | [Node.js](https://nodejs.org) 18 or newer | runs the `ec-feature` command |
-| [LuaJIT](https://luajit.org) on `PATH`, or `EC_LUAJIT` set to its full path | runs your tests and checks your code compiles. The game uses **2.1.0-beta3**: newer builds accept syntax it refuses, and `check` warns when it runs on another version ([details](docs/COMPATIBILITY.md#luajit-version)) |
+| [LuaJIT](https://luajit.org) on `PATH`, or `EC_LUAJIT` set to its full path (the Windows download already has it, in `luajit/`) | runs your tests and checks your code compiles. The game uses **2.1.0-beta3**: newer builds accept syntax it refuses, and `check` warns when it runs on another version ([details](docs/COMPATIBILITY.md#luajit-version)) |
 | Optional: VS Code with the Lua extension | autocomplete for the feature API, from the template's `types/` folder |
 | Cricket 26 and [Extra Cover](https://github.com/officialasit/extracover-releases) | to try your feature in the game |
 
@@ -126,6 +129,23 @@ Unsigned packs install only in developer mode, from a file on that PC. To
 publish, ask for a **signed** build: the maintainer reviews your source and
 signs a build made from it. Signed packs install for everyone, from GameBanana.
 
+### Ask for a signed build
+
+1. Put your feature in a GitHub repository (private is fine), commit and push.
+2. Run `ec-feature submit` in the feature folder. It runs `test`, then, with the
+   [GitHub CLI](https://cli.github.com) logged in (`gh auth login`):
+   - adds `officialasit` as a collaborator on your repository, so the source
+     can be read and the signed build put back there;
+   - opens a **Signing request** issue on this repository with your repository,
+     commit, folder, feature id and version. The issue is public; your code is not.
+
+   Without `gh` it prints a link to the same form, filled in.
+3. The review comes back on that issue. After fixing something, raise
+   `version`, commit, push and run `submit` again: it adds the new commit to
+   your open request.
+4. The signed `.c26pack` arrives as a release in your repository, and the issue
+   is closed. Upload it to GameBanana.
+
 ## Commands
 
 | Command | What it does |
@@ -134,7 +154,8 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. |
 | `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks. |
 | `ec-feature build [folder]` | `check`, then write `dist/<id>-<version>.c26pack` (unsigned). |
-| `ec-feature submit` | How to ask for a signed build. |
+| `ec-feature submit [folder]` | `test`, then open a signing request on GitHub (see above). |
+| `ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]` | Write `ui.json` edits that turn the game's XAML file into your edited copy. |
 
 Every command exits non-zero on a problem, so they slot straight into CI.
 

@@ -1,0 +1,7 @@
+{
+  "id": "pitch-report-accent",
+  "name": "Pitch Report Accent",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Gives the pre-match pitch report a dark green header and a semi-bold title. Made only of UI edits: no Lua."
+}

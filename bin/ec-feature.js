@@ -6,7 +6,9 @@
 //   ec-feature check [folder]       check feature.json, hooks.json and src/feature.lua
 //   ec-feature test  [folder]       run test/*_test.lua against the mocks (needs LuaJIT)
 //   ec-feature build [folder]       make dist/<id>-<version>.c26pack (unsigned, developer mode)
-//   ec-feature submit [folder]      how to ask for a signed build
+//   ec-feature submit [folder]      test, then open a signing request (GitHub issue)
+//   ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]
+//                                   write ui.json edits from your edited copy of a game XAML file
 // No dependencies beyond Node 18+; `test` needs LuaJIT on PATH or in EC_LUAJIT.
 //
 // A feature folder may come from someone else, so everything read from it is
@@ -21,10 +23,13 @@ const { compose } = require('../lib/format.js');
 const { lint, notes: lintNotes, BLOCKED } = require('../lib/lint.js');
 const { zip } = require('../lib/zip.js');
 const { findLua, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
+const Submit = require('../lib/submit.js');
+const Ui = require('../lib/ui.js');
+const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
-const LIMITS = { json: 64 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024 };
+const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
 
@@ -53,9 +58,11 @@ function utf8(buf, rel) {
   catch { throw new InputError(`${rel} is not valid UTF-8 text`); }
 }
 
-function readJson(dir, rel) {
+function readJson(dir, rel, { max = LIMITS.json, optional = false } = {}) {
   try {
-    const value = JSON.parse(utf8(readInside(dir, rel, LIMITS.json), rel).replace(/^﻿/, ''));
+    const buf = readInside(dir, rel, max, { optional });
+    if (!buf) return {};
+    const value = JSON.parse(utf8(buf, rel).replace(/^﻿/, ''));
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return { error: `${rel} must be a JSON object` };
     return { value };
   } catch (err) {
@@ -76,21 +83,31 @@ function plainLua(text, rel) {
 function inspect(dir) {
   const problems = [];
   const feature = readJson(dir, 'feature.json');
-  const hooks = readJson(dir, 'hooks.json');
-  for (const j of [feature, hooks]) if (j.error) problems.push(j.error);
-  const { recipe, manifest, problems: formatProblems } = compose(feature.value || {}, hooks.value || {});
-  if (feature.value && hooks.value) problems.push(...formatProblems);
+  const ui = readJson(dir, 'ui.json', { max: LIMITS.ui, optional: true });
+  // ui.json and no hooks.json: a feature made only of UI edits, with no Lua.
+  const uiOnly = ui.value !== undefined && readInside(dir, 'hooks.json', LIMITS.json, { optional: true }) === null;
+  const hooks = uiOnly ? { value: null } : readJson(dir, 'hooks.json');
+  for (const j of [feature, hooks, ui]) if (j.error) problems.push(j.error);
+  const { recipe, manifest, problems: formatProblems } = compose(feature.value || {}, uiOnly ? null : hooks.value || {}, ui.value);
+  if (feature.value && (uiOnly || hooks.value)) problems.push(...formatProblems);
   let source = null;
-  try { source = utf8(readInside(dir, 'src/feature.lua', LIMITS.source), 'src/feature.lua'); }
-  catch (err) { problems.push(err.message); }
+  if (uiOnly) {
+    if (readInside(dir, 'src/feature.lua', LIMITS.source, { optional: true }) !== null) problems.push('src/feature.lua is there but hooks.json is not: add hooks.json, or delete src/ for a feature made only of UI edits');
+  } else {
+    try { source = utf8(readInside(dir, 'src/feature.lua', LIMITS.source), 'src/feature.lua'); }
+    catch (err) { problems.push(err.message); }
+  }
   if (source !== null) for (const p of lint(source)) problems.push(`src/feature.lua:${p.line}: ${p.text}`);
   const reviewNotes = source !== null ? lintNotes(source).map((p) => `src/feature.lua:${p.line}: ${p.text}`) : [];
+  if (recipe.sound) reviewNotes.unshift('ctx.sound: plays the game\'s own sounds (at most 8 a second): the review checks when, never over commentary or every frame');
+  if (recipe.props) reviewNotes.unshift(`props: adds ${recipe.props.map((p) => `${Object.keys(p.add).join(', ')} to ${p.class}`).join('; ')}: the review checks what the feature puts in them`);
+  if (recipe.ui) reviewNotes.unshift(`ui.json: ${recipe.ui.length} UI edit(s) in ${Ui.files(recipe.ui).join(', ')}: every edit's text is read in the review`);
   let cover = null;
   try {
     cover = readInside(dir, 'cover.png', LIMITS.cover, { optional: true });
     if (cover && !cover.subarray(0, 8).equals(PNG)) throw new InputError('cover.png is not a PNG picture');
   } catch (err) { problems.push(err.message); cover = null; }
-  const lua = findLua({ untrusted: [dir] });
+  const lua = uiOnly ? null : findLua({ untrusted: [dir] });
   // Compiled only when everything else is clean: a file with byte 27 never
   // reaches LuaJIT's loader.
   if (source !== null && lua && !problems.length) {
@@ -98,7 +115,7 @@ function inspect(dir) {
       { env: { EC_FEATURE_SRC: path.join(dir, 'src', 'feature.lua') } });
     if (r.status !== 0) problems.push(`src/feature.lua does not compile: ${(r.stderr || 'timed out').trim().replace(/^.*feature\.lua:/, 'line ')}`);
   }
-  return { problems, notes: reviewNotes, recipe, manifest, source, cover, lua };
+  return { problems, notes: reviewNotes, recipe, manifest, source, cover, lua, uiOnly };
 }
 
 function luaValue(v) {
@@ -108,6 +125,22 @@ function luaValue(v) {
 }
 // A Lua string literal for any text: quotes, backslashes and control characters escaped.
 const luaString = (s) => `"${String(s).replace(/[\\"\u0000-\u001f\u007f]/g, (c) => `\\${String(c.charCodeAt(0)).padStart(3, '0')}`)}"`;
+
+// UI edits against the game's own XAML, when EC_GAME_UI names a folder of it
+// (noesis/workspace/ copied out of the game, e.g. by a HUD tool). Without it,
+// the edits are checked for form only: Extra Cover checks them on install.
+function checkUi(edits) {
+  const root = process.env.EC_GAME_UI;
+  if (!root) { say('Note: UI edits checked for form only. Set EC_GAME_UI to a folder of the game\'s XAML (noesis/workspace) to check them against it.'); return; }
+  const problems = [];
+  for (const file of Ui.files(edits)) {
+    let stock;
+    try { stock = utf8(readInside(root, file, LIMITS.xaml), file); } catch (err) { problems.push(`${file}: ${err.message}`); continue; }
+    try { Ui.wellFormed(Ui.apply(stock, edits, file)); } catch (err) { problems.push(err.message.startsWith(file) ? err.message : `${file} with your edits is not valid XAML: ${err.message}`); }
+  }
+  if (problems.length) { problems.forEach((p) => say(`  - ${p}`)); die(`${problems.length} UI problem(s) against ${root}.`); }
+  say(`UI edits fit the game's XAML in ${root}.`);
+}
 
 const commands = {
   init(id, folder) {
@@ -136,8 +169,15 @@ const commands = {
   check(folder) {
     const r = inspect(path.resolve(folder || '.'));
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
+    if (r.uiOnly) {
+      say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
+      checkUi(r.recipe.ui);
+      if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
+      return r;
+    }
     const parts = [r.recipe, ...(r.recipe.more || [])];
-    say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
+    say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
+    if (r.recipe.ui) checkUi(r.recipe.ui);
     if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
     if (r.lua) {
       const v = luaVersion(r.lua);
@@ -149,6 +189,7 @@ const commands = {
   test(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.check(dir);
+    if (r.uiOnly) { say('No Lua, so no tests to run: check has done everything.'); return r; }
     if (!r.lua) die('LuaJIT is needed to run tests: install it and put it on PATH, or set EC_LUAJIT to its full path.');
     const testDir = path.join(dir, 'test');
     let names = [];
@@ -168,6 +209,8 @@ const commands = {
         `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
         `  store = ${r.recipe.store ? 'true' : 'false'},`,
         `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
+        `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
+        `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
         `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
         '}',
       ].join('\n'));
@@ -177,13 +220,14 @@ const commands = {
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
     }
+    return r;
   },
 
   build(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.check(dir);
     const manifest = { ...r.manifest, builtWith: { tool: 'ec-feature', version: VERSION } };
-    const entries = [{ name: 'feature.dat', data: Buffer.from(JSON.stringify({ format: 1, recipe: r.recipe, source: r.source }), 'utf8') }];
+    const entries = [{ name: 'feature.dat', data: Buffer.from(JSON.stringify({ format: 1, recipe: r.recipe, ...(r.uiOnly ? {} : { source: r.source }) }), 'utf8') }];
     if (r.cover) {
       manifest.thumbnail = 'cover.png';
       entries.push({ name: 'cover.png', data: r.cover });
@@ -206,12 +250,76 @@ const commands = {
     say('Unsigned: it installs only in Extra Cover\'s developer mode (Settings → Troubleshooting), from this file.');
   },
 
-  submit() {
-    say('A signed build is made by the maintainer from your source, never from your files.');
-    say('1. Run ec-feature check and ec-feature test until both pass.');
-    say('2. Put this folder in a private GitHub repository and add officialasit as a collaborator.');
-    say('3. Ask on the Extra Cover Discord for a signing review, with the repository link.');
-    say('The signed .c26pack comes back as a release in your repository; you publish it on GameBanana.');
+  'ui-diff'(file, stockPath, editedPath, folder) {
+    if (!file || !stockPath || !editedPath) die('Usage: ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]\n  file: the game path under noesis/workspace/, e.g. hud/prematchhud.xaml');
+    if (!Ui.FILE_RE.test(file)) die('The file is a game XAML path under noesis/workspace/ (a-z, 0-9, _ and /, ending .xaml), e.g. hud/prematchhud.xaml');
+    const dir = path.resolve(folder || '.');
+    const text = (p) => {
+      const abs = path.resolve(p);
+      return utf8(readInside(path.dirname(abs), path.basename(abs), LIMITS.xaml), p);
+    };
+    const edited = text(editedPath);
+    try { Ui.wellFormed(edited); } catch (err) { die(`${editedPath} is not valid XAML: ${err.message}`); }
+    let edits;
+    try { edits = Ui.diff(text(stockPath), edited, file); } catch (err) { die(`Could not make the edits: ${err.message}`); }
+    if (!edits.length) die('The two files are the same: nothing to write.');
+    const current = readJson(dir, 'ui.json', { max: LIMITS.ui, optional: true });
+    if (current.error) die(current.error);
+    const kept = current.value && Array.isArray(current.value.edits) ? current.value.edits.filter((e) => !e || e.file !== file) : [];
+    const next = { edits: [...kept, ...edits] };
+    const r = Ui.read(next);
+    if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die('Not written: the edits break a rule.'); }
+    const out = path.join(dir, 'ui.json');
+    try { if (fs.lstatSync(out).isSymbolicLink()) die('ui.json must be a plain file, not a link.'); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    fs.writeFileSync(out, `${JSON.stringify(next, null, 2)}\n`);
+    say(`Wrote ${edits.length} edit(s) for ${file} to ${out}${kept.length ? ` (kept ${kept.length} for other files)` : ''}.`);
+    say('Next: ec-feature check. Edits go in by literal text, so keep them small: a game update that changes that text means a new version of your feature.');
+  },
+
+  submit(folder) {
+    const dir = path.resolve(folder || '.');
+    const r = commands.test(dir);
+    if (process.exitCode) die('Tests fail: fix them, then submit again.');
+    say('');
+    // git and gh run from the SDK folder, never from the feature folder.
+    const tool = (cmd) => (args) => {
+      const x = spawnSync(cmd, cmd === 'git' ? ['-c', 'core.fsmonitor=false', ...args] : args, {
+        cwd: SDK, encoding: 'utf8', windowsHide: true, timeout: 60 * 1000, maxBuffer: 8 << 20,
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', NO_COLOR: '1' },
+      });
+      return { ok: !x.error && x.status === 0, missing: Boolean(x.error && x.error.code === 'ENOENT'), stdout: x.stdout || '', stderr: x.stderr || '' };
+    };
+    const relative = (root, d) => {
+      const rel = path.relative(fs.realpathSync.native(root), fs.realpathSync.native(d));
+      if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Submit.SubmitError('The feature folder is outside its git repository.');
+      return rel.split(path.sep).join('/');
+    };
+    try {
+      const where = Submit.locate(dir, tool('git'), relative);
+      const f = { ...where, feature: r.recipe.id, version: r.recipe.version };
+      const parts = r.uiOnly ? [] : [r.recipe, ...(r.recipe.more || [])];
+      const checks = {
+        summary: r.uiOnly ? `passed (made only of UI edits: ${r.recipe.ui.length}, no Lua), ec-feature ${VERSION}`
+          : `passed (${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}), ec-feature ${VERSION}`,
+        lua: r.uiOnly ? 'no Lua' : luaVersion(r.lua).line,
+        notes: r.notes,
+      };
+      say(`Asking for a signed build of ${r.manifest.name || r.recipe.id} ${r.recipe.version}`);
+      say(`  ${f.repository} @ ${f.commit.slice(0, 7)}${f.folder ? ` (${f.folder})` : ''}`);
+      const sent = Submit.send(f, r.manifest.name || r.recipe.id, { gh: tool('gh'), checks, say });
+      if (sent.manual) {
+        say(`Not sent: ${sent.why}. Send it from your browser instead:`);
+        say(`  1. Add ${Submit.MAINTAINER} as a collaborator on ${f.repository} (Settings → Collaborators).`);
+        say('  2. Open this address; the form is filled in. Press Create.');
+        say(`     ${sent.manual}`);
+        return;
+      }
+      say(sent.updated ? `Added commit ${f.commit.slice(0, 7)} to your open request: ${sent.url}` : `Signing request opened: ${sent.url}`);
+      say('You will get the review there. The signed .c26pack comes back as a release in your repository; you publish it on GameBanana.');
+    } catch (err) {
+      if (err instanceof Submit.SubmitError) die(`Not submitted: ${err.message}`);
+      throw err;
+    }
   },
 };
 
@@ -221,7 +329,9 @@ function help() {
   say('  check [folder]       check feature.json, hooks.json and src/feature.lua');
   say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
-  say('  submit               how to ask for a signed build');
+  say('  submit [folder]      test, then open a signing request on GitHub');
+  say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
+  say('                       write ui.json edits from your edited copy of a game XAML file');
   say('Docs: README.md, docs/TUTORIAL.md, docs/FORMAT.md');
 }
 

@@ -2,7 +2,7 @@
 
 Outside material worth your time, with what each is good for here. Extra
 Cover features are Lua; the game's interface is XAML (NoesisGUI), which
-matters if you also make UI mods.
+matters when your feature edits it (`ui.json`).
 
 ## Lua
 
@@ -19,7 +19,8 @@ matters if you also make UI mods.
 ## XAML (NoesisGUI): for UI mods
 
 Cricket 26 draws its interface with NoesisGUI, a XAML engine based on WPF.
-Extra Cover features are Lua only; these matter when you make interface mods.
+A feature can edit the game's XAML through `ui.json` (docs/FORMAT.md); these
+help you write those edits.
 
 | Resource | Use it for |
 |---|---|

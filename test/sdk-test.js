@@ -11,7 +11,7 @@ const { spawnSync } = require('child_process');
 const { compose } = require('../lib/format.js');
 const { lint } = require('../lib/lint.js');
 const { zip, crc32 } = require('../lib/zip.js');
-const { findLua } = require('../lib/lua.js');
+const { findLua, bundled } = require('../lib/lua.js');
 
 const CLI = path.join(__dirname, '..', 'bin', 'ec-feature.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-sdk-test-'));
@@ -26,6 +26,22 @@ try {
   const good = compose(F, H);
   ok(!good.problems.length && good.recipe.format === 1 && good.manifest.feature.unsigned === true && good.manifest.kind === 'feature', 'a good feature composes');
   ok(good.recipe.runsIn === 'offline', 'with no runsIn a feature is offline-only');
+  // sound and props (the game's own sounds; properties on its view models)
+  const PR = [{ file: 'a/vm.lua', class: 'NVMThing', add: { EcLine: 'string', EcOn: 'bool' } }];
+  const sp = compose({ ...F, sound: true }, { ...H, props: PR });
+  ok(!sp.problems.length && sp.recipe.sound === true && sp.recipe.props[0].add.EcOn === 'bool', 'sound and props compose into the recipe');
+  ok(compose({ ...F, sound: 'yes' }, H).problems.some((p) => /sound: true or false/.test(p)), 'sound is true or false');
+  ok(compose(F, { ...H, props: [{ ...PR[0], add: { Line: 'string' } }] }).problems.some((p) => /must start with Ec/.test(p)), 'a property name starts with Ec and a capital');
+  ok(compose(F, { ...H, props: [{ ...PR[0], add: { EcLine: 'table' } }] }).problems.some((p) => /"string", "bool", "number", "int" or "image"/.test(p)), 'a property type is string, bool, number, int or image');
+  ok(!compose(F, { ...H, props: [{ ...PR[0], add: { EcMCXI_Portrait: 'image', EcMCXI_Runs: 'int' } }] }).problems.length, 'names may hold _ and a picture is a type');
+  ok(!compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(128).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.length, '128 properties on one class');
+  ok(compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(129).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.some((p) => /1-128 properties/.test(p)), 'not 129');
+  ok(compose(F, { ...H, props: [PR[0], PR[0]] }).problems.some((p) => /listed twice/.test(p)), 'a class once');
+  ok(compose(F, { ...H, props: Array(9).fill(0).map((_, i) => ({ ...PR[0], class: `C${i}` })) }).problems.some((p) => /1-8 view model classes/.test(p)), 'at most 8 classes');
+  ok(!compose(F, { file: 'a/vm.lua', anchors: [], hooks: [], props: PR }).problems.length, 'the props file may have no hooks');
+  ok(!compose({ ...F, sound: true }, { file: 'app/sound/sound_mixin.lua', anchors: [], hooks: [] }).problems.length, 'the sound file may have no hooks');
+  ok(compose(F, { file: 'a/vm.lua', anchors: [], hooks: [] }).problems.length > 0, 'any other file needs a hook');
+  ok(compose({ id: 'x', name: 'X', version: '1.0.0', author: 'Me', sound: true }, null, { edits: [] }).problems.some((p) => /no Lua, so no sound/.test(p)), 'a feature made only of UI edits has no sound');
   ok(compose({ ...F, runsIn: 'anywhere' }, H).recipe.runsIn === 'anywhere' && !compose({ ...F, runsIn: 'anywhere' }, H).problems.length, 'runsIn "anywhere" is accepted');
   ok(compose({ ...F, runsIn: 'online' }, H).problems.some((p) => /runsIn/.test(p)), 'any other runsIn is refused');
   const PF = { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'prefix', event: 'b' }, { target: 'A.b', when: 'after', call: 'postfix', event: 'b' }] };
@@ -150,6 +166,74 @@ try {
   ok(cli('init', 'trail-', path.join(tmp, 'p4')).status === 0, 'init accepts an id ending in "-"');
   ok(cli().status !== 0, 'no command at all exits non-zero, with the help');
 
+  // ---------------------------------------------------------------- submit (signing request)
+  const S = require('../lib/submit.js');
+  ok(S.parseRemote('https://github.com/me/my-thing.git') === 'me/my-thing' && S.parseRemote('git@github.com:me/my.thing') === 'me/my.thing'
+    && S.parseRemote('https://token@github.com/me/x/') === 'me/x' && S.parseRemote('ssh://git@github.com/me/x.git') === 'me/x', 'a GitHub remote gives owner/name');
+  ok(S.parseRemote('https://gitlab.com/me/x') === null && S.parseRemote('https://github.com/me/x/y') === null && S.parseRemote('https://github.com.evil/me/x') === null, 'anything else is not GitHub');
+  const SF = { repository: 'me/my-thing', commit: 'a'.repeat(40), folder: '', feature: 'my-thing', version: '1.2.0' };
+  const CK = { summary: 'passed (1 hook(s) in a/b.lua)', lua: 'LuaJIT 2.1.0-beta3', notes: ['src/feature.lua:3: a | b'] };
+  const B = S.body(SF, { checks: CK });
+  ok(B.includes('| 📦 **Repository** | [me/my-thing](https://github.com/me/my-thing) |') && B.includes(`| 🔖 **Commit** | \`${SF.commit}\` · [view](https://github.com/me/my-thing/commit/${SF.commit}) |`)
+    && B.includes('| 🆔 **Feature id** | `my-thing` |') && B.includes('| 🏷️ **Version** | `1.2.0` |') && !B.includes('Feature folder'), 'the request is a table, the commit a link, no folder row without a folder');
+  ok(B.includes('| ✅ | Tests | passed with LuaJIT 2.1.0-beta3 |') && B.includes('| 👀 | For a closer look | src/feature.lua:3: a \\| b |'), 'the checks are a table too, a pipe kept inside its cell');
+  const RF = S.readFields(S.body({ ...SF, folder: 'feat' }, { checks: CK }));
+  ok(RF.repository === 'me/my-thing' && RF.commit === SF.commit && RF.folder === 'feat' && RF.feature === 'my-thing' && RF.version === '1.2.0', 'the table reads back');
+  const FORM = `### Repository\n\nme/my-thing\n\n### Commit\n\n${SF.commit}\n\n### Feature folder\n\n_No response_\n\n### Feature id\n\nmy-thing\n\n### Version\n\n1.2.0`;
+  ok(S.readFields(FORM).folder === '' && S.readFields(FORM).commit === SF.commit, 'and so does the issue form\'s');
+  ok(S.sameRequest(B, SF) && S.sameRequest(FORM, SF) && !S.sameRequest(B, { ...SF, feature: 'other' }) && S.sameRequest(S.body({ ...SF, commit: 'b'.repeat(40) }, { update: true }), SF), 'a new commit of the same feature is the same request');
+  const form = new URL(S.formUrl({ ...SF, folder: 'feat' }, 'My thing'));
+  ok(form.origin === 'https://github.com' && form.pathname === '/officialasit/extracover-sdk/issues/new' && form.searchParams.get('template') === 'signing-request.yml'
+    && form.searchParams.get('commit') === SF.commit && form.searchParams.get('folder') === 'feat' && form.searchParams.get('title') === 'Signing request: My thing 1.2.0', 'without gh: the issue form, filled in');
+  // The issue form is in the repository, not in the SDK zip (whose tests run without it).
+  const tplPath = path.join(__dirname, '..', '.github', 'ISSUE_TEMPLATE', 'signing-request.yml');
+  const tpl = fs.existsSync(tplPath) ? fs.readFileSync(tplPath, 'utf8').replace(/\r\n/g, '\n') : null;
+  if (tpl) ok(S.FIELDS.every(([id, label]) => tpl.includes(`id: ${id}\n    attributes:\n      label: ${label}\n`)) && tpl.includes('labels: [signing-request]'), 'the issue form has the same fields and labels its issues');
+
+  // locate(): a real git repository in a temp folder.
+  const hasGit = spawnSync('git', ['--version']).status === 0;
+  if (hasGit) {
+    const repo = path.join(tmp, 'sub-repo'), feat = path.join(repo, 'features', 'my-thing');
+    fs.mkdirSync(feat, { recursive: true });
+    const g = (...a) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' });
+    g('init', '-q'); fs.writeFileSync(path.join(feat, 'feature.json'), '{}');
+    const git = (args) => { const x = spawnSync('git', args, { encoding: 'utf8' }); return { ok: x.status === 0, stdout: x.stdout || '', stderr: x.stderr || '' }; };
+    const rel = (root, d) => path.relative(fs.realpathSync.native(root), fs.realpathSync.native(d)).split(path.sep).join('/');
+    const refusal = (fn) => { try { fn(); return ''; } catch (e) { return e instanceof S.SubmitError ? e.message : `other: ${e.message}`; } };
+    const first = refusal(() => S.locate(feat, git, rel));
+    ok(/no commit yet|Commit your changes/.test(first), `nothing committed: not submitted (${first})`);
+    g('add', '.'); g('commit', '-qm', 'one');
+    ok(/origin is not on GitHub/.test(refusal(() => S.locate(feat, git, rel))), 'no GitHub origin: not submitted');
+    g('remote', 'add', 'origin', 'https://github.com/me/my-thing.git');
+    ok(/not pushed yet/.test(refusal(() => S.locate(feat, git, rel))), 'a commit not pushed: not submitted');
+    const head = g('rev-parse', 'HEAD').stdout.trim();
+    g('update-ref', 'refs/remotes/origin/main', head);
+    const at = S.locate(feat, git, rel);
+    ok(at.repository === 'me/my-thing' && at.commit === head && at.folder === 'features/my-thing', 'committed and pushed: repository, commit and folder');
+    fs.writeFileSync(path.join(feat, 'feature.json'), '{"x":1}');
+    ok(/Commit your changes/.test(refusal(() => S.locate(feat, git, rel))), 'a change not committed: not submitted');
+  }
+
+  // send(): gh stand-in.
+  const ghCalls = [];
+  const fakeGh = (answers) => (args) => { ghCalls.push(args); const k = Object.keys(answers).find((p) => args.join(' ').startsWith(p)); const v = k ? answers[k] : { ok: false, stderr: 'HTTP 404' }; return { ok: true, stdout: '', stderr: '', ...v }; };
+  const sayNothing = () => {};
+  ok(S.send(SF, 'My thing', { gh: () => ({ ok: false, missing: true, stdout: '', stderr: '' }), checks: null, say: sayNothing }).manual.startsWith('https://github.com/officialasit/extracover-sdk/issues/new?'), 'no gh: the form link instead');
+  ghCalls.length = 0;
+  const made = S.send(SF, 'My thing', { checks: CK, say: sayNothing, gh: fakeGh({
+    'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
+    'api repos/me/my-thing/collaborators/officialasit --silent': { ok: false }, 'api -X PUT repos/me/my-thing/collaborators/officialasit': {},
+    'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '12\n' } }) });
+  const create = ghCalls.find((a) => a[1] === 'repos/officialasit/extracover-sdk/issues');
+  ok(made.url === 'https://github.com/officialasit/extracover-sdk/issues/12' && made.invited && !made.updated, 'with gh: invites the maintainer and opens the issue');
+  ok(create.includes('title=Signing request: My thing 1.2.0') && create.includes('labels[]=signing-request') && create.includes(`body=${S.body(SF, { checks: CK })}`) && !create.some((x) => /^-F$/.test(x)), 'title, label and body as plain fields (never gh\'s -F file reading)');
+  const again = S.send({ ...SF, commit: 'b'.repeat(40) }, 'My thing', { checks: null, say: sayNothing, gh: fakeGh({
+    'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${'b'.repeat(40)}`]: { stdout: `${'b'.repeat(40)}\n` }, 'api repos/me/my-thing/collaborators/officialasit': {},
+    'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: JSON.stringify([{ number: 12, title: 'Signing request: My thing 1.2.0', body: B }]) },
+    'api repos/officialasit/extracover-sdk/issues/12/comments': { stdout: 'x' } }) });
+  ok(again.updated && again.url.endsWith('/issues/12') && !again.invited, 'a new commit goes on the open request as a comment');
+  ok(/GitHub has no commit/.test((() => { try { S.send(SF, 'x', { checks: null, say: sayNothing, gh: fakeGh({ 'api user': { stdout: 'me\n' } }) }); return ''; } catch (e) { return e.message; } })()), 'a commit GitHub does not have is not submitted');
+
   // ---------------------------------------------------------------- Lua (tests run)
   const lua = findLua();
   if (!lua) console.log('  (LuaJIT not found: test runner checks skipped)');
@@ -236,16 +320,22 @@ try {
     const exe = path.basename(lua);
     fs.copyFileSync(lua, path.join(p2, exe));
     for (const dll of fs.readdirSync(path.dirname(lua)).filter((f) => /\.dll$/i.test(f))) fs.copyFileSync(path.join(path.dirname(lua), dll), path.join(p2, dll));
-    ok(findLua({ untrusted: [p2], env: { PATH: p2 } }) === null, 'an interpreter inside the feature folder is never used, even on PATH');
-    ok(findLua({ env: { PATH: 'relative/bin', EC_LUAJIT: undefined } }) === null && findLua({ env: { EC_LUAJIT: exe } }) === null, 'relative PATH entries and a relative EC_LUAJIT are ignored');
-    ok(findLua({ env: { PATH: path.dirname(lua) } }) === path.join(path.dirname(lua), exe) && path.isAbsolute(lua), 'the interpreter is found by absolute path');
+    // (With the Windows download's bundled LuaJIT present, that one is found
+    // first, so the PATH cases below only hold without it.)
+    if (!fs.existsSync(bundled())) {
+      ok(findLua({ untrusted: [p2], env: { PATH: p2 } }) === null, 'an interpreter inside the feature folder is never used, even on PATH');
+      ok(findLua({ env: { PATH: 'relative/bin', EC_LUAJIT: undefined } }) === null, 'relative PATH entries are ignored');
+      ok(findLua({ env: { PATH: path.dirname(lua) } }) === path.join(path.dirname(lua), exe) && path.isAbsolute(lua), 'the interpreter is found by absolute path');
+    }
+    ok(findLua({ env: { EC_LUAJIT: exe } }) === null, 'a relative EC_LUAJIT is ignored');
 
     // Every example passes check and test, so the docs' working code stays working.
     const EX = path.join(__dirname, '..', 'examples');
     for (const name of fs.readdirSync(EX).filter((d) => fs.statSync(path.join(EX, d)).isDirectory())) {
       const c = cli('check', path.join(EX, name));
       const t = cli('test', path.join(EX, name));
-      ok(c.status === 0 && t.status === 0 && /, 0 failed/.test(t.stdout), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+      const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json'));
+      ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
     }
   }
 
@@ -279,6 +369,80 @@ try {
   for (const word of ['prefix', 'postfix', 'events', 'onGameEvent', 'more', 'controls', 'store', 'runsIn', 'overlay', 'draw(canvas, dt)']) {
     ok([agents, ref, fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')].every((t) => t.includes(word)), `"${word}" is documented for people and agents`);
   }
+  // The Windows download's LuaJIT is looked for beside bin/, by absolute path.
+  ok(path.isAbsolute(bundled()) && path.dirname(path.dirname(bundled())) === path.resolve(__dirname, '..') && path.basename(path.dirname(bundled())) === 'luajit', 'the bundled LuaJIT is <sdk>/luajit, by absolute path');
+
+  // ---------------------------------------------------------------- UI edits
+  const Ui = require('../lib/ui.js');
+  const UE = (file, find, action, text) => ({ file, find, action, text });
+  ok(!compose(F, H, { edits: [UE('hud/prematchhud.xaml', '<A/>', 'after', '<B/>')] }).problems.length && compose(F, H, { edits: [UE('hud/prematchhud.xaml', '<A/>', 'after', '<B/>')] }).recipe.ui.length === 1, 'ui.json edits go into the recipe');
+  ok(!('ui' in compose(F, H).recipe), 'no ui.json, no ui in the recipe');
+  for (const [ui, re, why] of [
+    [{ edits: [] }, /1-128/, 'no edits'],
+    [{ edits: [UE('a.xaml', 'x', 'after', 'y')], more: 1 }, /unknown field/, 'an unknown field'],
+    [{ edits: [UE('../a.xaml', 'x', 'after', 'y')] }, /XAML path/, 'a path out of the UI folder'],
+    [{ edits: [UE('a.xaml', 'x', 'move', 'y')] }, /action/, 'an unknown action'],
+    [{ edits: [UE('a.xaml', 'x', 'after', '')] }, /needs text/, 'nothing to add'],
+    [{ edits: [UE('a.xaml', 'x', 'after', '<!DOCTYPE a>')] }, /DTD/, 'a DTD'],
+    [{ edits: [UE('a.xaml', 'x', 'after', '<x:Code/>')] }, /x:Code/, 'inline code'],
+    [{ edits: Array.from({ length: 17 }, (_, i) => UE(`f${i}.xaml`, 'x', 'after', 'y')) }, /16 files/, 'more than 16 files'],
+  ]) ok(compose(F, H, ui).problems.some((p) => re.test(p)), `ui.json refused: ${why}`);
+  const stockX = '\uFEFF<Grid>\r\n  <A/>\r\n  <B/>\r\n  <A/>\r\n</Grid>\r\n';
+  const editX = '<Grid>\n  <A/>\n  <B Size="2"/>\n  <A/>\n  <C/>\n</Grid>\n';
+  const d = Ui.diff(stockX, editX, 'hud/x.xaml');
+  ok(d.length === 2 && Ui.apply(stockX, d, 'hud/x.xaml') === editX.replace(/\n/g, '\r\n'), 'ui-diff edits rebuild the edited file; the stock file keeps its CRLF');
+  ok(d.every((e) => !compose(F, H, { edits: [e] }).problems.length), 'ui-diff edits pass the format rules');
+  let threw = null; try { Ui.apply(stockX, [UE('hud/x.xaml', '<A/>', 'after', '<D/>')], 'hud/x.xaml'); } catch (e) { threw = e; }
+  ok(threw && /there 2 times/.test(threw.message), 'a find that is there twice is refused');
+  threw = null; try { Ui.wellFormed('<Grid><A></Grid>'); } catch (e) { threw = e; }
+  ok(threw && /closes <A>/.test(threw.message), 'XAML that is not well-formed is refused');
+
+  const uiProj = path.join(tmp, 'ui-proj');
+  ok(cli('init', 'ui-thing', uiProj).status === 0, 'init for the UI checks');
+  fs.writeFileSync(path.join(tmp, 'stock.xaml'), stockX);
+  fs.writeFileSync(path.join(tmp, 'edited.xaml'), editX);
+  let r = cli('ui-diff', 'hud/x.xaml', path.join(tmp, 'stock.xaml'), path.join(tmp, 'edited.xaml'), uiProj);
+  ok(r.status === 0 && JSON.parse(fs.readFileSync(path.join(uiProj, 'ui.json'), 'utf8')).edits.length === 2, `ui-diff writes ui.json (${r.stderr.trim()})`);
+  r = cli('ui-diff', 'hud/x.xaml', path.join(tmp, 'stock.xaml'), path.join(tmp, 'edited.xaml'), uiProj);
+  ok(r.status === 0 && JSON.parse(fs.readFileSync(path.join(uiProj, 'ui.json'), 'utf8')).edits.length === 2, 'running ui-diff again replaces that file\'s edits');
+  r = cli('check', uiProj);
+  ok(r.status === 0 && /2 UI edit\(s\)/.test(r.stdout) && /form only/.test(r.stdout), `check counts the UI edits (${r.stdout.trim().split('\n')[0]})`);
+  const gameUi = path.join(tmp, 'game-ui');
+  fs.mkdirSync(path.join(gameUi, 'hud'), { recursive: true });
+  fs.writeFileSync(path.join(gameUi, 'hud', 'x.xaml'), stockX);
+  r = spawnSync(process.execPath, [CLI, 'check', uiProj], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gameUi } });
+  ok(r.status === 0 && /fit the game's XAML/.test(r.stdout), 'with EC_GAME_UI, check applies the edits to the game\'s XAML');
+  fs.writeFileSync(path.join(gameUi, 'hud', 'x.xaml'), '<Grid>\n  <Z/>\n</Grid>\n');
+  r = spawnSync(process.execPath, [CLI, 'check', uiProj], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gameUi } });
+  ok(r.status !== 0 && /not there/.test(r.stdout), 'edits the game\'s XAML no longer fits: check fails');
+  // The pitch-report-accent example's edits apply to text shaped like the game's own.
+  const exUi = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'examples', 'pitch-report-accent', 'ui.json'), 'utf8'));
+  const exStock = '<UserControl xmlns:x="x">\r\n  <Grid x:Name="HeaderGrid">\r\n    <Grid.Background><LinearGradientBrush>\r\n      <GradientStop Offset="0" Color="#000000" />\r\n      <GradientStop Offset="1" Color="#262626" />\r\n    </LinearGradientBrush></Grid.Background>\r\n    <TextBlock x:Name="HeaderText" Text="{Binding Title}" />\r\n  </Grid>\r\n</UserControl>\r\n';
+  const exOut = Ui.apply(exStock, Ui.read(exUi).edits, 'views/hud/papitchcondition.xaml');
+  Ui.wellFormed(exOut);
+  ok(exOut.includes('Color="#0B3D2E"') && exOut.includes('x:Name="HeaderText" FontWeight="SemiBold"') && !Ui.read(exUi).problems.length, 'the pitch-report-accent example applies and stays well-formed');
+  // A feature made only of UI edits: no hooks.json, no src, no Lua.
+  const onlyUi = path.join(tmp, 'only-ui');
+  fs.mkdirSync(onlyUi);
+  fs.writeFileSync(path.join(onlyUi, 'feature.json'), JSON.stringify({ id: 'only-ui', name: 'Only UI', version: '1.0.0', author: 'Me' }));
+  fs.writeFileSync(path.join(onlyUi, 'ui.json'), JSON.stringify({ edits: d }));
+  r = cli('check', onlyUi);
+  ok(r.status === 0 && /made only of UI edits/.test(r.stdout), 'ui.json with no hooks.json: a feature made only of UI edits');
+  r = cli('test', onlyUi);
+  ok(r.status === 0 && /no tests to run/.test(r.stdout), 'test needs no LuaJIT for it');
+  r = cli('build', onlyUi);
+  ok(r.status === 0 && fs.existsSync(path.join(onlyUi, 'dist', 'only-ui-1.0.0.c26pack')), 'build packs it');
+  fs.mkdirSync(path.join(onlyUi, 'src'));
+  fs.writeFileSync(path.join(onlyUi, 'src', 'feature.lua'), 'return {}');
+  r = cli('check', onlyUi);
+  ok(r.status !== 0 && /hooks\.json is not/.test(r.stdout), 'src/feature.lua without hooks.json is a problem');
+  fs.rmSync(path.join(onlyUi, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(onlyUi, 'feature.json'), JSON.stringify({ id: 'only-ui', name: 'Only UI', version: '1.0.0', author: 'Me', store: true }));
+  ok(cli('check', onlyUi).status !== 0, 'a feature made only of UI edits cannot ask for store');
+  ok(!compose(F, null, { edits: d }).problems.some((p) => !/unknown field|no Lua/.test(p)) && compose({ id: 'x1', name: 'X', version: '1.0', author: 'Me' }, null, { edits: d }).recipe.file === undefined, 'compose with hooks null and ui: no Lua in the recipe');
+  r = cli('build', uiProj);
+  const datZip = fs.readFileSync(path.join(uiProj, 'dist', 'ui-thing-0.1.0.c26pack'));
+  ok(r.status === 0 && datZip.includes(Buffer.from('"ui":[')), 'build carries the UI edits in the recipe');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

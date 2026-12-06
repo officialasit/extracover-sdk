@@ -10,13 +10,16 @@ bug.
 ```
 feature.json        what the feature is, its settings
 hooks.json          where it runs: game files, hooks, game events
+ui.json             optional: edits to the game's XAML (at most 1 MB)
 src/feature.lua     the feature: one Lua module (plain text, at most 1 MB)
 test/*_test.lua     tests, run by `ec-feature test`
 cover.png           optional cover picture (at most 768 KB)
 ```
 
-Commands: `ec-feature init <id> [folder]`, `check`, `test`, `build`, `submit`.
-LuaJIT is found on `PATH` or through `EC_LUAJIT`.
+Commands: `ec-feature init <id> [folder]`, `check`, `test`, `build`, `submit`,
+`ui-diff <file> <stock.xaml> <edited.xaml> [folder]`.
+LuaJIT is found on `PATH` or through `EC_LUAJIT`; the game's XAML, for
+checking UI edits, through `EC_GAME_UI`.
 
 ## feature.json
 
@@ -32,6 +35,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`.
 | `controls` | object | Optional, 1-16. Key = a setting's name. See Controls. |
 | `store` | boolean | `true` gives `ctx.store`. |
 | `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
+| `sound` | boolean | `true` gives `ctx.sound`. |
 
 ### Controls
 
@@ -50,9 +54,12 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 |---|---|---|
 | `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
 | `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
-| `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`. |
+| `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
 | `more` | array | Optional, at most 3 further `{ "file", "anchors", "hooks" }`, same rules. Each file once. 16 hooks in all files together. |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
+| `props` | array | Optional, 1-4 `{ "file", "class", "add" }`: `file` a game Lua path, `class` `^[A-Za-z_][A-Za-z0-9_]{0,63}$` made there with `ns.Class` (each once), `add` 1-128 names `^Ec[A-Z][A-Za-z0-9_]{0,29}$` → `"string"`, `"bool"`, `"number"`, `"int"` or `"image"`, new to the class. Up to 8 classes. Gives `ctx.ui`. |
+
+Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI edits: no Lua, so no settings, controls, store, overlay or sound.
 
 ### A hook
 
@@ -66,6 +73,23 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 | `optional` | Optional `true`: if the game no longer has the function, the hook is left out and the feature still installs. |
 
 The same target may be hooked once `before` and once `after`, in each file.
+
+## ui.json
+
+`{ "edits": [ { file, find, action, text } ] }`, applied in order to the
+player's own XAML at install time.
+
+| Field | Rule |
+|---|---|
+| `file` | Path under `noesis/workspace/`: `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.xaml$` |
+| `find` | Literal text, 1-4096 characters, found exactly once (as earlier edits left the file) |
+| `action` | `replace`, `before` or `after` |
+| `text` | Up to 131072 characters (128 KB); never a web or file address, network share or drive path (namespace `xmlns` values are fine); empty only for `replace` |
+
+Limits: 128 edits, 16 files, 512 KB in all. No DTD, `<!ENTITY`, `<?`, `x:Code`
+or control characters. The result must be well-formed XML. One owner per
+game file: a file a HUD pack or another feature changes is refused. Details:
+[FORMAT.md → ui.json](FORMAT.md#uijson-ui-edits).
 
 ## The module
 
@@ -107,6 +131,8 @@ always gives the game's own behaviour.
 | `ctx.settings` | feature.json's settings, with the player's choices for any `controls`. |
 | `ctx.log(text)` | One line to `%TEMP%\extracover-feature-<id>.log` (400 characters a line, 2000 lines, 256 KB). |
 | `ctx.store` | Only with `"store": true`, below. |
+| `ctx.sound.play(name)` | Only with `"sound": true`. Asks the game's sound player to play one of its sound names (`^%a[%w_]*$`, up to 48); an unknown name plays nothing. At most 8 a second. Returns `true`, or `false` and a reason. |
+| `ctx.ui.set(vm, name, value)` | Only with `props`. Sets one of your `props` on a view model of that class; the value becomes its type (text: 256 characters, control characters as spaces; int: whole, 32-bit; number: finite; image: a picture the game made, or nil). Returns `true`, or `false` and a reason. |
 
 ### ctx.store
 
@@ -176,6 +202,8 @@ shown. Outside `draw` the canvas does nothing.
 | `f.prefix(name, ...)`, `f.postfix(name, results, ...)` | The answer Extra Cover would act on, or nothing. |
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...} }` as drawn (needs `"overlay": true`). |
+| `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |
+| `f.viewModel(class)` | A pretend view model of a `props` class, its properties at their defaults (needs `props`). |
 | `f.errors()` | Errors so far. |
 
 ## Game updates

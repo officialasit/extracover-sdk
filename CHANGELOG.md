@@ -15,6 +15,32 @@ All notable changes to the Extra Cover SDK. The format follows
   environment, is what keeps players safe.
 
 ### Added
+- **Features made only of UI edits**: `feature.json` and `ui.json`, no
+  `hooks.json` or `src/`. No Lua, so nothing to test; `check` does
+  everything. Example: `examples/pitch-report-accent`.
+- **The game's own sounds** (`"sound": true`): `ctx.sound.play(name)` asks
+  the game's sound player to play one of its sound names (at most 8 a
+  second). Tests: `f.sounds()`.
+- **Your values in the game's screens** (`props` in `hooks.json`): adds
+  `Ec…` properties to a game view model class; `ctx.ui.set(vm, name, value)`
+  sets them, typed and checked, and `ui.json` binds them like the game's own.
+  Tests: `f.viewModel(class)`. Example: `examples/pitch-wind-note`.
+  These need an Extra Cover that knows them.
+- **UI edits** (`ui.json`): a feature can change the game's own XAML with
+  literal edits (`replace`, `before`, `after`) that Extra Cover applies to the
+  player's own files at install time. `check` validates them (and applies
+  them to the game's XAML when `EC_GAME_UI` is set), `build` packs them, and
+  `ec-feature ui-diff <file> <stock.xaml> <edited.xaml>` writes them from your
+  edited copy of a game file. Needs an Extra Cover that knows UI edits.
+  The edited file must be well-formed, with no inline code (a `Code`
+  element under any prefix), no `&` other than XML's own entities, and no
+  attribute given twice.
+- `ec-feature submit` sends the request: after `test` passes it checks the
+  commit is pushed, adds `officialasit` as a collaborator and opens (or adds to)
+  a **Signing request** issue on the SDK repository with the GitHub CLI.
+  Without it, it prints a link to the filled-in issue form.
+- The Windows download carries LuaJIT 2.1.0-beta3 (the game's version) in
+  `luajit/`, and `ec-feature` uses it by itself: only Node is needed.
 - `"optional": true` on a hook: left out if a game update removes its
   function, while the rest of the feature keeps working. Anchors ignore the
   decompiler's numbered names. `docs/GAME_UPDATES.md`.
@@ -47,6 +73,15 @@ All notable changes to the Extra Cover SDK. The format follows
 - A step-by-step tutorial, a compatibility policy, a resources list, a code of
   conduct, a security policy, issue and pull-request templates, and automated
   tests on every push.
+
+### Changed
+- `props`: up to 128 properties per class (8 classes).
+- `ui.json` allows 128 edits, 16 files, 128 KB an edit and 512 KB in all
+  (was 64, 8, 32 KB and 256 KB). Added text may not point outside the
+  game's UI (web or file addresses, network shares, drive paths).
+- The test runner's `type()` now behaves like the game's: a game object
+  (anything whose metatable gives it a `__type`) reads as its class name;
+  `rawtype()` gives the plain answer.
 
 ### Fixed
 - A `feature.json` with a byte-order mark is read; one that is `null` is a
