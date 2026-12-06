@@ -10,6 +10,7 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [Agent instructions](AGENTS.md): workflow, which capability to use, hard rules
 - [Format](docs/FORMAT.md): the same rules, explained
 - [Finding hook points](docs/FINDING_HOOKS.md): choosing game files, functions, events and anchors
+- [Porting a mod](docs/PORTING.md): turning a hand-installed mod into a feature; patterns for holding a game step and changing one request
 - [Game updates](docs/GAME_UPDATES.md): what survives an update and how to write for it
 - [Tutorial](docs/TUTORIAL.md): a first feature, end to end
 - [Compatibility](docs/COMPATIBILITY.md): versions and what counts as breaking

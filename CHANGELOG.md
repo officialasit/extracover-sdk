@@ -7,6 +7,17 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- The mock's `f.viewModel` started `bool` properties at `0`; they start
+  `false`, as in Extra Cover.
+
+### Added (docs)
+- [docs/PORTING.md](docs/PORTING.md): porting an existing mod, from the first
+  port (Match Center & Playing XI): each habit of a hand-installed mod and
+  what replaces it, holding a game step open with `"skip"`, changing one
+  request through a stand-in that forwards every other call as the real
+  object, timing without `dt`, and what a feature cannot do.
+
 ### Security
 - `check` now also refuses blocked names used as fields or `[" "]` keys
   (`x.io`), refuses `_ENV`, `getmetatable`, `jit` and the game loader's
