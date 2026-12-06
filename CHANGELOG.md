@@ -21,6 +21,9 @@ All notable changes to the Extra Cover SDK. The format follows
   them to the game's XAML when `EC_GAME_UI` is set), `build` packs them, and
   `ec-feature ui-diff <file> <stock.xaml> <edited.xaml>` writes them from your
   edited copy of a game file. Needs an Extra Cover that knows UI edits.
+  The edited file must be well-formed, with no inline code (a `Code`
+  element under any prefix), no `&` other than XML's own entities, and no
+  attribute given twice.
 - `ec-feature submit` sends the request: after `test` passes it checks the
   commit is pushed, adds `officialasit` as a collaborator and opens (or adds to)
   a **Signing request** issue on the SDK repository with the GitHub CLI.
