@@ -231,10 +231,11 @@ const commands = {
       const where = Submit.locate(dir, tool('git'), relative);
       const f = { ...where, feature: r.recipe.id, version: r.recipe.version };
       const parts = [r.recipe, ...(r.recipe.more || [])];
-      const checks = [
-        `ec-feature ${VERSION}: check passed (${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}), tests passed with ${luaVersion(r.lua).line}.`,
-        ...(r.notes.length ? ['', 'For a closer look:', ...r.notes.slice(0, 20).map((n) => `- ${n}`)] : []),
-      ].join('\n');
+      const checks = {
+        summary: `passed (${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}), ec-feature ${VERSION}`,
+        lua: luaVersion(r.lua).line,
+        notes: r.notes,
+      };
       say(`Asking for a signed build of ${r.manifest.name || r.recipe.id} ${r.recipe.version}`);
       say(`  ${f.repository} @ ${f.commit.slice(0, 7)}${f.folder ? ` (${f.folder})` : ''}`);
       const sent = Submit.send(f, r.manifest.name || r.recipe.id, { gh: tool('gh'), checks, say });
