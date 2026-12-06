@@ -57,7 +57,7 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 | `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
 | `more` | array | Optional, at most 3 further `{ "file", "anchors", "hooks" }`, same rules. Each file once. 16 hooks in all files together. |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
-| `props` | array | Optional, 1-4 `{ "file", "class", "add" }`: `file` a game Lua path, `class` `^[A-Za-z_][A-Za-z0-9_]{0,63}$` made there with `ns.Class` (each once), `add` 1-32 names `^Ec[A-Z][A-Za-z0-9_]{0,29}$` → `"string"`, `"bool"`, `"number"`, `"int"` or `"image"`, new to the class. Up to 8 classes. Gives `ctx.ui`. |
+| `props` | array | Optional, 1-4 `{ "file", "class", "add" }`: `file` a game Lua path, `class` `^[A-Za-z_][A-Za-z0-9_]{0,63}$` made there with `ns.Class` (each once), `add` 1-128 names `^Ec[A-Z][A-Za-z0-9_]{0,29}$` → `"string"`, `"bool"`, `"number"`, `"int"` or `"image"`, new to the class. Up to 8 classes. Gives `ctx.ui`. |
 
 Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI edits: no Lua, so no settings, controls, store, overlay or sound.
 

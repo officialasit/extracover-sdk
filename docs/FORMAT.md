@@ -173,7 +173,7 @@ screen:
 ```
 
 - `file` is the game Lua file that makes the class, `class` its name.
-- `add` is 1–32 properties, name → type. Names start with `Ec` and a capital
+- `add` is 1–128 properties, name → type. Names start with `Ec` and a capital
   letter (`EcWindNote`, `EcMCXI_Runs`), up to 32 letters, digits and `_`, and
   must be new to the class. Types: `"string"`, `"bool"`, `"number"`, `"int"`
   (start empty, `false` or `0`) and `"image"`: a picture the game made,
