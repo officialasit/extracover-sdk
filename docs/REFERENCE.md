@@ -156,6 +156,7 @@ always gives the game's own behaviour.
 | `ctx.game.set(obj, field, value)` | Only with `writes`. Sets one of the listed fields on a game object. Values: nil, true/false, finite numbers, text up to 4096, or a plain table of those up to 2 levels and 64 entries (copied). Put back at the feature's reset, when it switches off, and when an offline-only feature leaves an ordinary offline match, unless the game changed it since. Returns `true`, or `false` and a reason. |
 | `ctx.files` | Only with `"files": true`. Below. |
 | `ctx.data.read(name)`, `ctx.data.list()` | Only with a `data/` folder. A data file's bytes (or nil and a reason); the sorted names. |
+| `ctx.data.image(name)` | A `.png` in `data/` as pixels: `width, height, rgba` (4 bytes a pixel, top row first), ready for `ctx.pictures.fromPixels`; or nil and why. Extra Cover decodes it at install: 8-bit (grey, grey + alpha, RGB, RGBA or palette), not interlaced, up to 512x512 each and 524288 pixels in all. `check` refuses one it cannot read. |
 | `ctx.pictures` | Only with `"pictures": true`. Below. |
 | `ctx.ui.set(vm, name, value)` | Only with `props`. Sets one of your `props` on a view model of that class; the value becomes its type (text: 256 characters, control characters as spaces; int: whole, 32-bit; number: finite; image: a picture the game made, or nil). Returns `true`, or `false` and a reason. |
 

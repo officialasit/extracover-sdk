@@ -294,6 +294,14 @@ local function load_feature(opts)
 		ctx.data = {
 			read = function(name) if type(name) ~= "string" then return nil, "read(name)" end local v = bytes[name] if v == nil then return nil, "no data file called " .. name end return v end,
 			list = function() local out = {} for n in pairs(bytes) do out[#out + 1] = n end table.sort(out) return out end,
+			-- a .png in data/ as pixels: width, height, RGBA (decoded as Extra Cover decodes it)
+			image = function(name)
+				if type(name) ~= "string" then return nil, "image(name)" end
+				local img = (cfg.images or {})[name]
+				if not img then return nil, "no picture called " .. name .. " in data/ (a .png)" end
+				local f = assert(io.open(img[3], "rb")) local px = f:read("*a") f:close()
+				return img[1], img[2], px
+			end,
 		}
 	end
 

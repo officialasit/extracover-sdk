@@ -32,6 +32,7 @@ const Ui = require('../lib/ui.js');
 const Bundle = require('../lib/bundle.js');
 const Game = require('../lib/game.js');
 const Stock = require('../lib/stock.js');
+const Png = require('../lib/png.js');
 const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
@@ -131,6 +132,9 @@ function inspect(dir) {
   for (const j of [feature, hooks, ui]) if (j.error) problems.push(j.error);
   let data = {};
   try { data = readData(dir); } catch (err) { problems.push(err.message); }
+  // PNGs in data/ are pictures (ctx.data.image): decoded as Extra Cover decodes them at install
+  let images = {};
+  try { images = Png.decodeAll(data); } catch (err) { problems.push(err.message); }
   const sizes = Object.fromEntries(Object.entries(data).map(([n, b]) => [n, b.length]));
   const { recipe, manifest, problems: formatProblems } = compose(feature.value || {}, uiOnly ? null : hooks.value || {}, ui.value, sizes);
   if (feature.value && (uiOnly || hooks.value)) problems.push(...formatProblems);
@@ -190,7 +194,7 @@ function inspect(dir) {
       }
     } finally { fs.rmSync(work, { recursive: true, force: true }); }
   }
-  return { dir, problems, notes: reviewNotes, recipe, manifest, source, map, modules, data, cover, lua, uiOnly };
+  return { dir, problems, notes: reviewNotes, recipe, manifest, source, map, modules, data, images, cover, lua, uiOnly };
 }
 
 function luaValue(v) {
@@ -402,6 +406,8 @@ const commands = {
         `  feature = ${luaString(featureFile)},`,
         `  map = { ${(r.map || []).map((m) => `{ file = ${luaString(m.file)}, from = ${m.from}, to = ${m.to} }`).join(', ')} },`,
         `  data = { ${Object.keys(r.data || {}).sort().map((n) => `[${luaString(n)}] = ${luaString(path.join(dir, 'data', n))}`).join(', ')} },`,
+        // decoded pictures, as raw RGBA files in the work folder
+        `  images = { ${Object.keys(r.images || {}).sort().map((n, i) => { const raw = path.join(work, `image-${i}.rgba`); fs.writeFileSync(raw, r.images[n].rgba); return `[${luaString(n)}] = { ${r.images[n].width}, ${r.images[n].height}, ${luaString(raw)} }`; }).join(', ')} },`,
         `  files = ${r.recipe.files ? 'true' : 'false'},`,
         `  pictures = ${r.recipe.pictures ? 'true' : 'false'},`,
         `  fast = ${r.recipe.fast ? 'true' : 'false'},`,

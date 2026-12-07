@@ -273,6 +273,26 @@ try {
     const badT = cli('check', pT);
     ok(/fast: true or false/.test(badT.stdout + badT.stderr), 'fast is true or false');
 
+    // pictures in data/: a PNG reaches tests as pixels (ctx.data.image), and
+    // check refuses one Extra Cover could not read
+    const pP = path.join(tmp, 'pP');
+    cli('init', 'p-pic', pP);
+    fs.mkdirSync(path.join(pP, 'data'), { recursive: true });
+    // a 3x2 RGBA PNG, written here
+    const zl = require('zlib');
+    const { crc32 } = require('../lib/png.js');
+    const chunk = (type, data) => { const h = Buffer.alloc(8); h.writeUInt32BE(data.length, 0); h.write(type, 4, 'latin1'); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(Buffer.concat([h.subarray(4), data]), 0, 4 + data.length), 0); return Buffer.concat([h, data, c]); };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(3, 0); ihdr.writeUInt32BE(2, 4); ihdr[8] = 8; ihdr[9] = 6;
+    const rowsP = Buffer.from([0, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 128, 0, 9, 9, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    fs.writeFileSync(path.join(pP, 'data', 'dot.png'), Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zl.deflateSync(rowsP)), chunk('IEND', Buffer.alloc(0))]));
+    fs.writeFileSync(path.join(pP, 'src', 'feature.lua'), 'local M = {}\nfunction M.setup(ctx) M.w, M.h, M.px = ctx.data.image("dot.png") M.none, M.why = ctx.data.image("x.png") end\nreturn M\n');
+    fs.writeFileSync(path.join(pP, 'test', 'feature_test.lua'), 'test("a picture from data/", function()\n  local f = load_feature{}\n  expect_eq(f.module.w, 3) expect_eq(f.module.h, 2)\n  expect_eq(#f.module.px, 24)\n  expect_eq(f.module.px:byte(1), 255) expect_eq(f.module.px:byte(8), 255)\n  expect_eq(f.module.px:byte(12), 128)\n  expect_eq(f.module.none, nil)\n  expect(f.module.why:find("no picture called x.png"))\nend)\n');
+    const tp = cli('test', pP);
+    ok(tp.status === 0 && /1 passed, 0 failed/.test(tp.stdout), `ctx.data.image in tests gives the PNG's pixels (${tp.stdout.trim().split('\n').slice(-2).join(' | ')} ${tp.stderr})`);
+    fs.writeFileSync(path.join(pP, 'data', 'broken.png'), 'not a png');
+    const cp = cli('check', pP);
+    ok(cp.status !== 0 && /data\/broken\.png: it is not a PNG file/.test(cp.stdout + cp.stderr), 'check refuses a PNG Extra Cover could not read, naming it');
+
     // game events in tests
     const p7 = path.join(tmp, 'p7');
     cli('init', 'p-seven', p7);

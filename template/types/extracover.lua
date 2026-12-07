@@ -11,7 +11,8 @@
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field sound? ExtraCoverSound  Only with "sound": true in feature.json.
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
----@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt.
+---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
+---@field offline fun(matchInData: any): boolean  True for an ordinary offline match (not online, ranked, co-op, nets or training): ask it in a hook marked runsIn "anywhere" before changing play.
 ---@field game? ExtraCoverGame  Only with "writes" in hooks.json.
 ---@field files? ExtraCoverFiles  Only with "files": true in feature.json.
 ---@field data? ExtraCoverData  Only with a data/ folder.
@@ -38,6 +39,10 @@
 ---@class ExtraCoverData
 ---@field read fun(name: string): string|nil, string?
 ---@field list fun(): string[]
+---A .png in data/ as pixels: width, height, then RGBA (4 bytes a pixel, top
+---row first), ready for ctx.pictures.fromPixels; or nil and why. Up to
+---512x512 each, 524288 pixels in all; 8-bit, not interlaced.
+---@field image fun(name: string): integer|nil, integer|string|nil, string?
 
 ---A picture or pixels, made over a few frames: state "working", then
 ---"ready" or "failed" (why).
