@@ -321,6 +321,32 @@ try {
     const cb = cli('check', pO);
     ok(cb.status !== 0 && /data\/whoosh\.wav: cannot be used as a sound: it is not a WAV file/.test(cb.stdout + cb.stderr), 'check refuses a WAV Extra Cover could not use');
 
+    // the debug panel: rows, notes and their limits in tests
+    const pD = path.join(tmp, 'pD');
+    cli('init', 'p-dbg', pD);
+    const fjD = JSON.parse(fs.readFileSync(path.join(pD, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pD, 'feature.json'), JSON.stringify({ ...fjD, debug: true }));
+    fs.writeFileSync(path.join(pD, 'src', 'feature.lua'), 'local M = {}\nlocal d\nfunction M.setup(ctx) d = ctx.debug end\nfunction M.update(dt) d.set("dt", dt) for i = 1, 7 do d.note("n" .. i) end end\nfunction M.api() return d end\nreturn M\n');
+    fs.writeFileSync(path.join(pD, 'test', 'feature_test.lua'), [
+      'test("debug rows and notes", function()',
+      '  local f = load_feature{}',
+      '  f.update(0.5)',
+      '  local p = f.debug()',
+      '  expect_eq(p.rows[1][1], "dt") expect_eq(p.rows[1][2], "0.5")',
+      '  expect_eq(#p.notes, 5) expect_eq(p.notes[1], "n3")',
+      '  local d = f.module.api()',
+      '  for i = 1, 20 do d.set("r" .. i, i) end',
+      '  expect_eq(#f.debug().rows, 16)',
+      '  expect_eq(d.set("one more", 1), false)',
+      '  d.clear("dt") expect_eq(#f.debug().rows, 15)',
+      '  d.show(false) expect_eq(f.debug().shown, false)',
+      'end)',
+    ].join('\n'));
+    const td = cli('test', pD);
+    ok(td.status === 0 && /1 passed, 0 failed/.test(td.stdout), `ctx.debug in tests: rows, the last 5 notes, 16 rows at most (${td.stdout.trim().split('\n').slice(-2).join(' | ')} ${td.stderr})`);
+    const cd = cli('check', pD);
+    ok(cd.status === 0 && /debug: a debug panel Extra Cover draws while developer mode is on/.test(cd.stdout), 'check accepts "debug": true, with a note for the review');
+
     // pictures in data/: a PNG reaches tests as pixels (ctx.data.image), and
     // check refuses one Extra Cover could not read
     const pP = path.join(tmp, 'pP');

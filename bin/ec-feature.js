@@ -160,6 +160,7 @@ function inspect(dir) {
     catch (err) { problems.push(`data/${file}: cannot be used as a sound: ${err.message}`); }
   }
   if (recipe.sounds) reviewNotes.unshift(`sounds: ${Object.keys(recipe.sounds).join(', ')}: own sounds, played in matches in place of the local multiplayer side-swap sounds: the review listens to every one`);
+  if (recipe.debug) reviewNotes.unshift('debug: a debug panel Extra Cover draws while developer mode is on: the review checks its rows show nothing a player should not see');
   if (recipe.fast) reviewNotes.unshift('fast: its code keeps the JIT, so Extra Cover cannot stop a runaway loop in it: the review checks every loop is bounded');
   if (recipe.pictures) reviewNotes.unshift('ctx.pictures: makes pictures or reads a texture\'s pixels: the review checks what, and that it releases what it no longer shows');
   if (recipe.files) reviewNotes.unshift('ctx.files: keeps files in a folder of its own on the player\'s PC: the review checks it keeps nothing personal and copes with any file read back');
@@ -425,6 +426,7 @@ const commands = {
         `  store = ${r.recipe.store ? 'true' : 'false'},`,
         `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
         `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
+        `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
         `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
         `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
         `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,

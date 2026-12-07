@@ -41,6 +41,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `sound` | boolean | `true` gives `ctx.sound`. |
 | `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
 | `pictures` | boolean | `true` gives `ctx.pictures`. |
+| `debug` | boolean | `true` gives `ctx.debug`, a panel Extra Cover draws while developer mode is on. |
 | `sounds` | object | 1-3 of your own sounds, name → a `.wav` in `data/` (name `^[a-z][a-z0-9_]{0,23}$`, not `sfx…`). Played with `ctx.sound.play(name)` in matches. WAV: 8-32 bit or float, mono/stereo, 8-96 kHz, up to 10 s. |
 | `fast` | boolean | `true` keeps your code compiled by LuaJIT's JIT. Only for heavy loops (pixels, big tables): Extra Cover cannot stop a runaway loop in compiled code, so the review checks every loop is bounded. See Time. |
 
@@ -154,6 +155,7 @@ always gives the game's own behaviour.
 | `ctx.sound.play(name)` | Only with `"sound": true`. Asks the game's sound player to play one of its sound names (`^%a[%w_]*$`, up to 48); an unknown name plays nothing. At most 8 a second. Returns `true`, or `false` and a reason. |
 | `ctx.sound.stop(name, fade)` | Stops the copies of `name` your feature started (nil: all of yours), fading over `fade` seconds (0-5, default 0.3). Never the game's own copy. Extra Cover also stops them at a reset, a switch-off and when the feature leaves a match it may run in. |
 | `ctx.sound.isPlaying(name)` | Whether any copy of that sound is playing, the game's included. |
+| `ctx.debug.set(key, value)`, `.clear(key)`, `.note(text)`, `.show(on)`, `.on()` | Only with `"debug": true`. Rows (16, key 24 and value 80 characters) and the last 5 notes in Extra Cover's debug panel, top left, under its own rows (state, errors, time). Drawn only while developer mode is on; otherwise the calls do nothing. |
 | Own sounds | With `sounds` in feature.json, `play`, `stop` and `isPlaying` take your own names too. They play in matches, in place of the local multiplayer side-swap sounds; at most 3 in the game across all features. Without `"sound": true`, the game's own names are refused. |
 | `ctx.now()` | Seconds (a real-time clock), for timing where a hook gives no `dt`. |
 | `ctx.offline(matchInData)` | true for an ordinary offline match (not online, co-op, ranked, nets, a tutorial or training), by the same test Extra Cover uses for every offline feature. For a hook with `runsIn: "anywhere"` handed the match data. In tests: true unless the table sets one of those flags. |
@@ -226,7 +228,7 @@ shown. Outside `draw` the canvas does nothing.
   `require`, `package`, `load`, `loadstring`, `loadfile`, `dofile`,
   `getfenv`, `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`,
   `collectgarbage`, `newproxy`, `module`, the game loader's `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`, `import`, `register`, `importGameSpecific`, `loadTemp`, `reloadPackages`, `reloadPackage`, `unloadPackage`, `addPackage`, `loadDataFile`, `registerOnReload`, `createTempLoadedTable`, `destroyTempLoadedTable`, `hasTempLoadedTable`, `popTempClassesTable`, and
-  Extra Cover's own `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites`.
+  Extra Cover's own `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites`, `__ecFeatureDebug`.
 - As fields or `[" "]` keys, `check` also refuses `io`, `os`, `ffi`, `package`,
   `_G`, `_ENV`, `loadstring`, `loadfile`, `dofile`, `getfenv`, `setfenv`,
   `rawset`, `collectgarbage`, `newproxy`, `require`, `getmetatable`,
@@ -271,6 +273,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...} }` as drawn (needs `"overlay": true`). |
 | `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |
+| `f.debug()` | What the debug panel would show: `{ shown, rows = { {key, value}, ... }, notes }` (needs `"debug": true`). |
 | `f.playing()`, `f.stops()` | Your sounds still playing (until stopped, `f.finishSound(name)` or a reset); the names `stop` was called with (`*` for all). |
 | `f.finishSound(name)`, `f.gameSound(name, on)` | End one of your sounds as the game would; pretend the game is (or is not) playing one of its own, for `isPlaying`. |
 | `f.engine()`, `f.texture(w, h, pixels)` | A pretend game engine and game texture, for `ctx.pictures` (needs `"pictures": true`). |

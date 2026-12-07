@@ -9,6 +9,7 @@
 ---@field settings table<string, number|boolean|string>  feature.json's settings.
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
+---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
 ---@field sound? ExtraCoverSound  With "sound": true (the game's sounds) or "sounds" (your own) in feature.json.
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
 ---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
@@ -67,6 +68,14 @@ use = use
 ---The game's own sounds. play(name) asks the game's sound player to play one
 ---of its sound names (e.g. "Select"); a name the game does not know plays
 ---nothing. At most 8 a second.
+---Extra Cover's debug panel (developer mode only; the calls do nothing for players).
+---@class ExtraCoverDebug
+---@field set fun(key: string, value: any): boolean, string?  A row (16 at most).
+---@field clear fun(key?: string): boolean  One row, or all.
+---@field note fun(text: any): boolean  A line in the last 5.
+---@field show fun(on: boolean): boolean
+---@field on fun(): boolean  Whether the panel is built in (developer mode).
+
 ---@class ExtraCoverSound
 ---@field play fun(name: string): boolean, string?  false and a reason if it did not ask (bad name, too many, the player not running yet).
 ---@field stop fun(name?: string, fade?: number): boolean, string?  Stops the copies your feature started (nil: all of yours), fading over fade seconds (0-5, default 0.3). Never the game's own.

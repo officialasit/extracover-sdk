@@ -99,6 +99,29 @@ In tests, `f.playing()` lists your sounds still playing, `f.finishSound(name)`
 ends one as the game would, and `f.gameSound(name, true)` pretends the game is
 playing a sound of its own.
 
+### A debug panel
+
+With `"debug": true`, `ctx.debug` shows what your feature is doing in a panel
+Extra Cover draws in the top-left corner, with Extra Cover's name and your
+feature's name and version on it:
+
+```lua
+function M.update(dt, self)
+  ctx.debug.set("ball", ball)              -- a row: name and value (16 rows at most)
+end
+function M.onGameEvent(name)
+  ctx.debug.note(name)                     -- a line in the last 5, with the time
+end
+```
+
+Extra Cover adds rows of its own: the feature's state (running, waiting for
+an allowed match, switched off and why), its errors and the time it takes.
+`ctx.debug.clear(key)` removes a row (no key: all of them), `ctx.debug.show(false)`
+hides the panel, `ctx.debug.on()` says whether the panel is built in. The panel
+is built only while developer mode is on in Extra Cover: players never see
+it, and `ctx.debug` does nothing for them, so you can leave the calls in. Several
+features' panels stack. In tests, `f.debug()` returns its rows and notes.
+
 ### Your own sounds
 
 A feature can bring up to 3 sounds of its own: WAV files in `data/`, named in

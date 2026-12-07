@@ -170,6 +170,41 @@ local function load_feature(opts)
 			end,
 		}
 	end
+	-- ctx.debug, with Extra Cover's limits (16 rows, keys 24 and values 80
+	-- characters, the last 5 notes). In the game the panel shows only in
+	-- developer mode; here f.debug() returns what it would show.
+	local dbg = { rows = {}, order = {}, notes = {}, shown = true }
+	if cfg.debug then
+		local function txt(v, n) return (tostring(v == nil and "" or v):gsub("%c", " "):sub(1, n)) end
+		ctx.debug = {
+			set = function(key, value)
+				if type(key) ~= "string" or key == "" then return false, "debug.set(key, value): key is text" end
+				key = txt(key, 24)
+				if dbg.rows[key] == nil then
+					if #dbg.order >= 16 then return false, "at most 16 debug rows" end
+					dbg.order[#dbg.order + 1] = key
+				end
+				dbg.rows[key] = txt(value, 80)
+				return true
+			end,
+			clear = function(key)
+				if key == nil then dbg.rows, dbg.order = {}, {} return true end
+				key = txt(key, 24)
+				if dbg.rows[key] == nil then return false end
+				dbg.rows[key] = nil
+				for i = #dbg.order, 1, -1 do if dbg.order[i] == key then table.remove(dbg.order, i) end end
+				return true
+			end,
+			note = function(text)
+				dbg.notes[#dbg.notes + 1] = txt(text, 100)
+				while #dbg.notes > 5 do table.remove(dbg.notes, 1) end
+				return true
+			end,
+			show = function(on) dbg.shown = on ~= false return true end,
+			on = function() return true end,
+		}
+	end
+
 	-- ctx.ui, with Extra Cover's checks: only the properties hooks.json "props"
 	-- adds, on a view model of that class, the value converted to its type. Make
 	-- a pretend view model with f.viewModel("ClassName").
@@ -408,6 +443,14 @@ local function load_feature(opts)
 	function f.pictures() local working = 0 for _ in pairs(jobs) do working = working + 1 end return { alive = nAlive, working = working } end
 	function f.files() local out = {} for k, v in pairs(owned) do out[k] = v end return out end
 	function f.sounds() local out = {} for i, v in ipairs(sounds) do out[i] = v end return out end
+	-- what the debug panel would show: { shown, rows = { {key, value}, ... }, notes = { ... } }
+	function f.debug()
+		local rows = {}
+		for _, k in ipairs(dbg.order) do rows[#rows + 1] = { k, dbg.rows[k] } end
+		local notes = {}
+		for i, n in ipairs(dbg.notes) do notes[i] = n end
+		return { shown = dbg.shown, rows = rows, notes = notes }
+	end
 	function f.playing() local out = {} for i, v in ipairs(own) do out[i] = v end return out end
 	function f.stops() local out = {} for i, v in ipairs(stops) do out[i] = v end return out end
 	function f.finishSound(name) local keep = {} for _, n in ipairs(own) do if n ~= name then keep[#keep + 1] = n end end own = keep end
