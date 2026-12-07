@@ -726,6 +726,46 @@ try {
       ok(dump.status === 0 && t1.stdout.trim() === 'ok' && t2.status === 2 && /not plain Lua text/.test(t2.stderr), 'the tune check runs a game file as Lua text only: bytecode is refused');
     }
   }
+
+  // The live log (ec-feature log / dev)
+  {
+    const LV = require('../lib/logview.js');
+    const NL = String.fromCharCode(10);
+    ok(LV.classify('21:01:02 update: extracover-feature-my-thing:42: attempt to index a nil value') === 'error'
+      && LV.classify('21:01:02 prefix: stopped: one call ran past 1 s') === 'error' && LV.classify('21:01:02 switched off after 25 errors') === 'error', 'errors, time limits and switch-offs read as errors');
+    ok(LV.classify("21:01:02 slow: 12.0% of the game's time over 30 s") === 'warn' && LV.classify('21:01:02 cost: 4 calls in 60 s, 0.10 ms a second, slowest 1.0 ms (update)') === 'cost'
+      && LV.classify('21:01:02 sounds: bat (played)') === 'info', "slow is a warning, cost lines are quiet, the feature's own lines are plain");
+    ok(LV.aboutFeature('[op] mod:apply sdk-showcase ok', 'sdk-showcase') && !LV.aboutFeature('[op] mod:apply sdk-showcase-2 ok', 'sdk-showcase') && !LV.aboutFeature('xsdk-showcase', 'sdk-showcase'), "Extra Cover's lines are matched on the whole feature id");
+    const env = { TEMP: path.join(tmp, 'lv-temp'), APPDATA: path.join(tmp, 'lv-appdata') };
+    fs.mkdirSync(env.TEMP, { recursive: true });
+    fs.mkdirSync(path.join(env.APPDATA, 'extra-cover', 'logs'), { recursive: true });
+    const flog = path.join(env.TEMP, 'extracover-feature-my-thing.log');
+    const alog = path.join(env.APPDATA, 'extra-cover', 'logs', 'main.log');
+    fs.writeFileSync(flog, ['10:00:00 setup: one', '10:00:01 two', '10:00:02 three', ''].join(NL));
+    fs.writeFileSync(alog, '2026-12-07T10:00:00.000Z INFO  [op] mod:apply my-thing ok' + NL);
+    const seen = [];
+    const f = LV.follow({ id: 'my-thing', say: (l) => seen.push(l), lines: 2, env, intervalMs: 1e9 });
+    ok(seen.join('|') === '10:00:01 two|10:00:02 three', `it starts with the last lines of the feature log (${seen.join('|')})`);
+    fs.appendFileSync(flog, '10:00:03 update: extracover-feature-my-thing:7: oops' + NL + '10:00:04 half');
+    fs.appendFileSync(alog, '2026-12-07T10:00:05.000Z WARN  [apply] my-thing refused: overlap' + NL + '2026-12-07T10:00:05.000Z INFO  other-pack ok' + NL);
+    f.poll();
+    ok(seen.includes('10:00:03 update: extracover-feature-my-thing:7: oops') && !seen.some((l) => l.includes('half')), 'new lines follow; a line still being written waits for its end');
+    ok(seen.some((l) => l.startsWith('[Extra Cover] 10:00:05Z WARN') && l.includes('my-thing refused')) && !seen.some((l) => l.includes('other-pack')), "Extra Cover's lines about the feature are merged in, marked; others are left out");
+    fs.appendFileSync(flog, 'way' + NL);
+    f.poll();
+    ok(seen.includes('10:00:04 halfway'), 'the finished line then shows whole');
+    fs.writeFileSync(flog, '11:30:00 setup: again' + NL);
+    f.poll();
+    ok(seen.includes('── 11:30 ──') && seen.includes('11:30:00 setup: again'), 'a rotated log is read from the top; a long gap is marked as a new session');
+    const sum = f.stop();
+    ok(/1 error\(s\), 1 warning\(s\)/.test(sum), `the summary counts what was seen (${sum})`);
+    const g = [];
+    const v = LV.viewer({ id: 'my-thing', say: (l) => g.push(l), grep: 'BAT' });
+    v.feature('10:00:00 sounds: bat (played)'); v.feature('10:00:01 sounds: wicket (played)');
+    ok(g.length === 1 && g[0].includes('bat'), '--grep keeps matching lines, any case');
+    const ESC = String.fromCharCode(27);
+    ok(LV.render('error', 'x', true) === `${ESC}[31mx${ESC}[0m` && LV.render('error', 'x', false) === 'x' && !LV.useColor({ isTTY: true }, { NO_COLOR: '' }), 'colour only on a terminal, never with NO_COLOR');
+  }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

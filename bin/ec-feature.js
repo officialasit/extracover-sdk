@@ -11,6 +11,8 @@
 //                                   your game's Lua (decompiled) and XAML into game/, through Extra Cover
 //   ec-feature dev [folder] [--no-open] [--no-watch]
 //                                   build, hand the pack to Extra Cover, show the feature's log
+//   ec-feature log [folder | --id <id>] [--lines N] [--grep text] [--no-app]
+//                                   follow the feature's log live, with Extra Cover's lines about it
 //   ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]
 //                                   write ui.json edits from your edited copy of a game XAML file
 // No dependencies beyond Node 18+; `test` needs LuaJIT on PATH or in EC_LUAJIT.
@@ -293,6 +295,18 @@ function staleGame(dir) {
 }
 
 const flag = (rest, name) => { const i = rest.indexOf(name); if (i < 0) return false; rest.splice(i, 1); return true; };
+
+// Follow a feature's log until Ctrl+C, then say what was seen.
+function liveLog(id, { lines = 20, grep = null, app = true } = {}) {
+  const LogView = require('../lib/logview.js');
+  const file = Game.logPath(id);
+  if (!file) die('No TEMP folder: the game writes no feature log.');
+  const apps = app ? LogView.appLogs() : [];
+  say(`Watching ${file}${apps.length ? ' and Extra Cover\'s log' : ''}${grep ? ` (lines with "${grep}")` : ''}. Ctrl+C to stop.`);
+  if (!fs.existsSync(file)) say('(No log yet: it appears once the feature runs in a match.)');
+  const f = LogView.follow({ id, say, lines, grep, app, color: LogView.useColor() });
+  process.once('SIGINT', () => { say(''); say(`Stopped: ${f.stop()}.`); process.exit(0); });
+}
 const option = (rest, name) => { const i = rest.indexOf(name); if (i < 0) return null; const v = rest[i + 1]; rest.splice(i, 2); return v || null; };
 
 const commands = {
@@ -332,10 +346,28 @@ const commands = {
       else say(`${o.why}: ${pack}`);
     }
     if (r.uiOnly || noWatch) return;
-    const log = Game.logPath(r.recipe.id);
-    if (!log) return;
-    say(`Watching ${log} (Ctrl+C to stop)...`);
-    Game.watchLog(log, { say });
+    liveLog(r.recipe.id, { lines: 5 });
+  },
+
+  // The live log: the feature's log as the game writes it, Extra Cover's lines
+  // about the feature merged in, errors and warnings coloured.
+  log(...rest) {
+    const noApp = flag(rest, '--no-app');
+    const lines = option(rest, '--lines');
+    const grep = option(rest, '--grep');
+    const idOpt = option(rest, '--id');
+    let id = idOpt;
+    if (!id) {
+      const dir = path.resolve(rest[0] || '.');
+      if (!fs.existsSync(path.join(dir, 'feature.json'))) die('Run this in your feature\'s folder, or give --id <feature id>.');
+      const f = readJson(dir, 'feature.json');
+      if (f.error) die(f.error);
+      id = f.value.id;
+    }
+    if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('--id takes a feature id (2-40 of a-z, 0-9 and -)');
+    const n = lines === null ? 20 : Number(lines);
+    if (!Number.isInteger(n) || n < 0 || n > 1000) die('--lines takes a number from 0 to 1000');
+    liveLog(id, { lines: n, grep, app: !noApp });
   },
 
   init(...args) {
@@ -559,6 +591,7 @@ function help() {
   say('  game pull [folder]   your game\'s Lua (decompiled) and XAML into game/, through Extra Cover');
   say('                       --only <path,...>, --lua-only, --xaml-only');
   say('  dev [folder]         build, hand the pack to Extra Cover, show the feature\'s log');
+  say('  log [folder]         follow the feature\'s log live (--lines N, --grep text, --id <id>, --no-app)');
   say('                       --no-open, --no-watch');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
