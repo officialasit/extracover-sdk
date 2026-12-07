@@ -30,7 +30,13 @@ local env = setmetatable({ native = native }, { __index = function(_, k)
 	return stand()
 end })
 
-local chunk, err = loadfile(file)
+-- Text only: LuaJIT runs a bytecode chunk (it starts with byte 27) unchecked,
+-- and the file may come from a folder someone else made.
+local fh = io.open(file, "rb")
+if not fh then io.stderr:write("cannot read: " .. tostring(file) .. "\n") os.exit(2) end
+local text = fh:read("*a") fh:close()
+if text:find("\27", 1, true) or text:find("\0", 1, true) then io.stderr:write("cannot read: not plain Lua text\n") os.exit(2) end
+local chunk, err = load(text, "=data", "t")
 if not chunk then io.stderr:write("cannot read: " .. tostring(err) .. "\n") os.exit(2) end
 setfenv(chunk, env)
 local ok, runErr = pcall(chunk)

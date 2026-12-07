@@ -251,8 +251,15 @@ function checkHooks(r) {
   const tuned = [];
   for (const x of r.recipe.tune || []) {
     let file;
-    try { file = path.join(root, ...x.file.split('/')); readInside(root, x.file, 8 * 1024 * 1024); }
-    catch { problems.push(`${x.file} is not in game/lua: pull it (ec-feature game pull --only ${x.file}), or check the path`); continue; }
+    // game/ may come with a feature folder that is not yours: the file is run
+    // (in a stand-in game) only as plain Lua text, never as bytecode, which
+    // LuaJIT runs unchecked (tunecheck.lua refuses it too)
+    try { file = path.join(root, ...x.file.split('/')); plainLua(utf8(readInside(root, x.file, 8 * 1024 * 1024), x.file), x.file); }
+    catch (err) {
+      problems.push(err instanceof InputError && /plain Lua text|UTF-8/.test(err.message) ? `game/lua/${err.message}: pull your game's files again (ec-feature game pull)`
+        : `${x.file} is not in game/lua: pull it (ec-feature game pull --only ${x.file}), or check the path`);
+      continue;
+    }
     const lua = findLua({ untrusted: [r.dir] });
     if (!lua) { say(`Note: tune values in ${x.file} not checked (LuaJIT not found).`); continue; }
     const entries = Object.entries(x.values);

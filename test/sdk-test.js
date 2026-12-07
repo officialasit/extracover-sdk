@@ -702,6 +702,30 @@ try {
   r = cli('build', uiProj);
   const datZip = fs.readFileSync(path.join(uiProj, 'dist', 'ui-thing-0.1.0.c26pack'));
   ok(r.status === 0 && datZip.includes(Buffer.from('"ui":[')), 'build carries the UI edits in the recipe');
+
+  // A feature folder can come from someone else, game/ and all (security review)
+  {
+    const G = require('../lib/game.js');
+    const out = path.join(tmp, 'links', 'game');
+    const elsewhere = path.join(tmp, 'links-elsewhere');
+    fs.mkdirSync(path.join(out, 'xaml'), { recursive: true });
+    fs.mkdirSync(elsewhere, { recursive: true });
+    fs.symlinkSync(elsewhere, path.join(out, 'lua'), 'junction');
+    const refused = (q) => { try { G.noLinks(out, q); return false; } catch (err) { return /is a link|outside/.test(err.message); } };
+    ok(refused(path.join(out, 'lua', 'sim', 'x.lua')) && refused(path.join(out, 'lua')), 'game pull never writes or removes through a link planted in game/');
+    ok(!refused(path.join(out, 'xaml', 'views', 'x.xaml')) && !refused(path.join(out, 'pull.json')) && refused(path.join(out, '..', 'x')), 'plain folders and files under game/ are fine; nothing outside it');
+    const lua2 = findLua();
+    if (lua2) {
+      const dir = path.join(tmp, 'tunecheck');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'paths.txt'), ['Config.Speed', 'number'].join(String.fromCharCode(9)) + String.fromCharCode(10));
+      fs.writeFileSync(path.join(dir, 'text.lua'), 'Config = { Speed = 4 }' + String.fromCharCode(10));
+      const dump = spawnSync(lua2, ['-e', `local f = io.open([[${path.join(dir, 'b.lua')}]], "wb") f:write(string.dump(function() Config = { Speed = 4 } end)) f:close()`], { encoding: 'utf8' });
+      const run = (f) => spawnSync(lua2, [path.join(__dirname, '..', 'lib', 'tunecheck.lua'), path.join(dir, f), path.join(dir, 'paths.txt')], { encoding: 'utf8' });
+      const t1 = run('text.lua'), t2 = run('b.lua');
+      ok(dump.status === 0 && t1.stdout.trim() === 'ok' && t2.status === 2 && /not plain Lua text/.test(t2.stderr), 'the tune check runs a game file as Lua text only: bytecode is refused');
+    }
+  }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
