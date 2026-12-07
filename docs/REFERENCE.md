@@ -220,7 +220,7 @@ shown. Outside `draw` the canvas does nothing.
   `require`, `package`, `load`, `loadstring`, `loadfile`, `dofile`,
   `getfenv`, `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`,
   `collectgarbage`, `newproxy`, `module`, the game loader's `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`, `import`, `register`, `importGameSpecific`, `loadTemp`, `reloadPackages`, `reloadPackage`, `unloadPackage`, `addPackage`, `loadDataFile`, `registerOnReload`, `createTempLoadedTable`, `destroyTempLoadedTable`, `hasTempLoadedTable`, `popTempClassesTable`, and
-  Extra Cover's own `__ecFeatures`, `__ecFeatureRuntime`.
+  Extra Cover's own `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites`.
 - As fields or `[" "]` keys, `check` also refuses `io`, `os`, `ffi`, `package`,
   `_G`, `_ENV`, `loadstring`, `loadfile`, `dofile`, `getfenv`, `setfenv`,
   `rawset`, `collectgarbage`, `newproxy`, `require`, `getmetatable`,
