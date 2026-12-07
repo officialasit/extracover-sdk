@@ -41,6 +41,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `sound` | boolean | `true` gives `ctx.sound`. |
 | `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
 | `pictures` | boolean | `true` gives `ctx.pictures`. |
+| `fast` | boolean | `true` keeps your code compiled by LuaJIT's JIT. Only for heavy loops (pixels, big tables): Extra Cover cannot stop a runaway loop in compiled code, so the review checks every loop is bounded. See Time. |
 
 ### Controls
 
@@ -232,6 +233,16 @@ shown. Outside `draw` the canvas does nothing.
 - Lua 5.1 plus LuaJIT's `bit` library. No newer LuaJIT syntax.
 - One plain text file: no `#!` line, no byte 27 (write `"\27"`).
 - 25 errors switch the feature off until the next reset.
+- **Time.** Every call into your feature is timed. One call running past
+  1 second is stopped, and the feature is off for the rest of the session
+  (a reset does not bring it back). Using more than half of the game's time
+  over 5 seconds does the same. Over 5%, the log says `slow:`; every minute
+  it writes a `cost:` line (calls, milliseconds a second, the slowest call).
+  Your code runs without the JIT so a runaway loop can be stopped, unless
+  `feature.json` says `"fast": true`. `ec-feature test` applies the same
+  1-second limit (`f.stopped()`).
+- Two features may change the same game field: each one's value is put back
+  in order, ending at the game's own.
 - Keep match state in the module's own tables and clear it in `reset()`.
   Never keep a game object (an event, a player, `self`) after the call it
   came with.
@@ -260,6 +271,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.files()` | A copy of the files the feature wrote (needs `"files": true`; start with `load_feature{ files = {...} }` for files a player put there). |
 | `f.viewModel(class)` | A pretend view model of a `props` class, its properties at their defaults (needs `props`). |
 | `f.errors()` | Errors so far. |
+| `f.stopped()` | Why the feature was switched off for taking too long (a call past 1 s), or nil. After that no call reaches it, as in the game. |
 
 ## Game updates
 

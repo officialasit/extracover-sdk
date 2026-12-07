@@ -256,6 +256,23 @@ try {
     const stt = cli('test', p8);
     ok(stt.status === 0 && /1 passed, 0 failed/.test(stt.stdout), `ctx.store in tests, with Extra Cover's limits (${stt.stdout.trim().split('\n').slice(-2).join(' | ')} ${stt.stderr})`);
 
+    // the time limit in tests: a runaway call is stopped (no hung test run), and
+    // the feature is off for the rest of the test, as in the game
+    const pT = path.join(tmp, 'pT');
+    cli('init', 'p-time', pT);
+    fs.writeFileSync(path.join(pT, 'src', 'feature.lua'), 'local M = { calls = 0 }\nfunction M.update() M.calls = M.calls + 1 if M.spin then while true do pcall(function() while true do end end) end end end\nreturn M\n');
+    fs.writeFileSync(path.join(pT, 'test', 'feature_test.lua'), 'test("a runaway loop is stopped", function()\n  local f = load_feature{}\n  f.update(0)\n  f.module.spin = true\n  f.update(0)\n  f.update(0)\n  f.reset()\n  expect_eq(f.module.calls, 2, "no call after the stop")\n  expect(f.stopped() and f.stopped():find("update took"), tostring(f.stopped()))\n  expect_eq(f.errors(), 1)\nend)\n');
+    const tStart = Date.now();
+    const tt = cli('test', pT);
+    ok(tt.status === 0 && /1 passed, 0 failed/.test(tt.stdout) && Date.now() - tStart < 10000, `a runaway call is stopped in tests, as Extra Cover stops it (${tt.stdout.trim().split('\n').slice(-2).join(' | ')} ${tt.stderr})`);
+    const fjT = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: true }));
+    const ckT = cli('check', pT);
+    ok(ckT.status === 0 && /fast: its code keeps the JIT/.test(ckT.stdout), `"fast": true is accepted, with a note for the review (${ckT.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: 'yes' }));
+    const badT = cli('check', pT);
+    ok(/fast: true or false/.test(badT.stdout + badT.stderr), 'fast is true or false');
+
     // game events in tests
     const p7 = path.join(tmp, 'p7');
     cli('init', 'p-seven', p7);

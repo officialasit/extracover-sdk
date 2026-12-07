@@ -13,6 +13,32 @@ for _, name in ipairs(cfg.blocked) do BLOCKED[name] = true end
 
 local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end return o end
 
+-- Extra Cover's time limit, as in the game: one call past CALL_LIMIT seconds is
+-- stopped and the feature is off for the session (f.stopped() says why). The
+-- feature's code runs without the JIT, as in the game, unless feature.json says
+-- "fast" (then nothing can stop a runaway loop, here or in the game).
+local CALL_LIMIT = 1
+local sethook, gethook, getinfo = debug and debug.sethook, debug and debug.gethook, debug and debug.getinfo
+local function timed(name, fn, ...)
+	local t0 = os.clock()
+	local over = false
+	local hook
+	hook = function()
+		if not over then if os.clock() - t0 <= CALL_LIMIT then return end over = true sethook(hook, "", 1) end
+		local info = getinfo(2, "S")
+		if info and info.source == "=feature.lua" then error("stopped: one call ran past " .. CALL_LIMIT .. " s", 2) end
+	end
+	local oh, om, oc
+	if sethook then oh, om, oc = gethook() sethook(hook, "", 10000) end
+	local res = { n = 0 }
+	local function keep(...) res = { n = select("#", ...), ... } end
+	keep(pcall(fn, ...))
+	if sethook then if type(oh) == "function" then sethook(oh, om, oc) else sethook() end end
+	local took = os.clock() - t0
+	if took > CALL_LIMIT then res.stop = string.format("%s took %.2f s: Extra Cover stops a call past %d s and switches the feature off", name, took, CALL_LIMIT) end
+	return res
+end
+
 -- An error message from the joined source (src/feature.lua and its modules)
 -- names the file and line it came from.
 local function where(msg)
@@ -59,6 +85,7 @@ local function load_feature(opts)
 		return base[key]
 	end })
 	setfenv(chunk, env)
+	if not cfg.fast and type(jit) == "table" and type(jit.off) == "function" then jit.off(chunk, true) end
 	local ok, mod = pcall(chunk)
 	if not ok then error("the feature failed to start: " .. where(mod), 2) end
 	if type(mod) ~= "table" then error("the feature must return its module table", 2) end
@@ -359,27 +386,33 @@ local function load_feature(opts)
 	end
 	function f.stored() local out = {} for k, v in pairs(data) do out[k] = v end return out end
 	-- Calls as the hooks make them; an error counts like it would in the game.
+	local stopped
+	local function stop(why) if not stopped then stopped = why errors = errors + 1 log[#log + 1] = "switched off: " .. why restore() freePictures() end end
+	function f.stopped() return stopped end
 	local function call(name, ...)
+		if stopped then return end
 		stepPictures()
 		local fn = mod[name]
 		if type(fn) ~= "function" then return end
-		local good, e = pcall(fn, ...)
-		if not good then errors = errors + 1; log[#log + 1] = name .. ": " .. where(e) end
+		local r = timed(name, fn, ...)
+		if r.stop then stop(r.stop) return end
+		if not r[1] then errors = errors + 1; log[#log + 1] = name .. ": " .. where(r[2]) end
 	end
 	function f.update(dt, ...) now = now + (tonumber(dt) or 0) call("update", dt, ...) end
 	function f.event(name, ...) call("onEvent", name, ...) end
-	function f.reset() errors = 0; restore(); freePictures(); call("reset") end
+	function f.reset() if stopped then return end errors = 0; restore(); freePictures(); call("reset") end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
 	function f.gameEvent(name, ...) call("onGameEvent", name, ...) end
 	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
 	-- and the values after it, or nil for "the game's own way". An error or a
 	-- verb it does not accept counts as an error and gives nil.
 	local function filter(fname, verbs, ...)
+		if stopped then return nil end
 		stepPictures()
 		local fn = mod[fname]
 		if type(fn) ~= "function" then return nil end
-		local function pack(...) return { n = select("#", ...), ... } end
-		local packed = pack(pcall(fn, ...))   -- called exactly once
+		local packed = timed(fname, fn, ...)   -- called exactly once
+		if packed.stop then stop(packed.stop) return nil end
 		local count = packed.n
 		local ok, verb = packed[1], packed[2]
 		if not ok then errors = errors + 1; log[#log + 1] = fname .. ": " .. where(verb) return nil end

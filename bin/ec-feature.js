@@ -149,6 +149,7 @@ function inspect(dir) {
   if (recipe.data) reviewNotes.unshift(`data/: ${Object.keys(recipe.data).join(', ')}: every data file is read in the review (no game content, nothing personal)`);
   if (recipe.imports) reviewNotes.unshift(`imports: ${recipe.imports.join(', ')}: the review checks what the feature calls in each`);
   if (recipe.writes) reviewNotes.unshift(`writes: ${recipe.writes.join(', ')}: the review checks each one, and that the feature changes the game only through ctx.game.set`);
+  if (recipe.fast) reviewNotes.unshift('fast: its code keeps the JIT, so Extra Cover cannot stop a runaway loop in it: the review checks every loop is bounded');
   if (recipe.pictures) reviewNotes.unshift('ctx.pictures: makes pictures or reads a texture\'s pixels: the review checks what, and that it releases what it no longer shows');
   if (recipe.files) reviewNotes.unshift('ctx.files: keeps files in a folder of its own on the player\'s PC: the review checks it keeps nothing personal and copes with any file read back');
   if (recipe.sound) reviewNotes.unshift('ctx.sound: plays the game\'s own sounds (at most 8 a second): the review checks when, never over commentary or every frame');
@@ -403,6 +404,7 @@ const commands = {
         `  data = { ${Object.keys(r.data || {}).sort().map((n) => `[${luaString(n)}] = ${luaString(path.join(dir, 'data', n))}`).join(', ')} },`,
         `  files = ${r.recipe.files ? 'true' : 'false'},`,
         `  pictures = ${r.recipe.pictures ? 'true' : 'false'},`,
+        `  fast = ${r.recipe.fast ? 'true' : 'false'},`,
         `  writes = { ${(r.recipe.writes || []).map((w) => luaString(w)).join(', ')} },`,
         `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
         `  settings = { ${Object.entries(r.recipe.settings).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
