@@ -137,11 +137,14 @@ local function load_feature(opts)
 	-- game a name it does not know plays nothing.)
 	local now, sounds, own, gameSounds, stops = 0, {}, {}, {}, {}
 	local function soundName(name) return type(name) == "string" and #name <= 48 and name:match("^%a[%w_]*$") ~= nil end
-	if cfg.sound then
+	local ownSounds = cfg.ownSounds or {}
+	if cfg.sound or next(ownSounds) then
 		local window, count = -1, 0
 		ctx.sound = {
+			-- the game's own names ("sound": true) or the feature's own ("sounds"); own sounds play in matches
 			play = function(name)
-				if not soundName(name) then return false, "a sound is one of the game's sound names" end
+				if not soundName(name) then return false, "a sound is one of the game's sound names, or one of the feature's own" end
+				if not cfg.sound and not ownSounds[name] then return false, name .. " is not one of this feature's sounds" end
 				if now - window >= 1 then window, count = now, 0 end
 				if count >= 8 then return false, "at most 8 sounds a second" end
 				count = count + 1

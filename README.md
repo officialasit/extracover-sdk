@@ -49,6 +49,7 @@ safely beside every other mod.
 | Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
+| Play your own sounds (WAV, in matches) | `"sounds"` in feature.json, `ctx.sound.play(name)` | [reference](docs/REFERENCE.md#ctx) |
 | Play, stop and check the game's own sounds | `"sound": true`, `ctx.sound.play(name)`, `stop`, `isPlaying` | [pitch-wind-note](examples/pitch-wind-note/) |
 | Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json` | [pitch-wind-note](examples/pitch-wind-note/) |
 | Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff`; with no Lua at all if that is all it does | [pitch-report-accent](examples/pitch-report-accent/) |
@@ -57,7 +58,7 @@ safely beside every other mod.
 | Make pictures from pixels, read a texture's pixels | `"pictures": true`, `ctx.pictures` | [reference](docs/REFERENCE.md#ctxpictures) |
 | Set a field on a game object, put back automatically | `writes` in `hooks.json`, `ctx.game.set` | [reference](docs/REFERENCE.md#ctx) |
 
-Not possible: adding your own sound files, changing the game's native engine
+Not possible: more than 3 sounds of your own in the game at once, changing the game's native engine
 code, hooking local functions, or reaching files outside the feature's own
 folder. To find
 the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md);

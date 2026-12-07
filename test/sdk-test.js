@@ -301,6 +301,26 @@ try {
     const ts = cli('test', pS);
     ok(ts.status === 0 && /1 passed, 0 failed/.test(ts.stdout), `ctx.sound play, stop and isPlaying in tests (${ts.stdout.trim().split('\n').slice(-2).join(' | ')} ${ts.stderr})`);
 
+    // own sounds: a WAV in data/, named in feature.json sounds, played by its name
+    const pO = path.join(tmp, 'pO');
+    cli('init', 'p-own', pO);
+    fs.mkdirSync(path.join(pO, 'data'), { recursive: true });
+    const tone = (() => { const rate = 22050, frames = 2205, d = Buffer.alloc(frames * 2); for (let i = 0; i < frames; i++) d.writeInt16LE(Math.round(8000 * Math.sin(i / 5)), i * 2);
+      const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+      h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(d.length, 40); return Buffer.concat([h, d]); })();
+    fs.writeFileSync(path.join(pO, 'data', 'whoosh.wav'), tone);
+    const fjO = JSON.parse(fs.readFileSync(path.join(pO, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pO, 'feature.json'), JSON.stringify({ ...fjO, sounds: { whoosh: 'whoosh.wav' } }));
+    fs.writeFileSync(path.join(pO, 'src', 'feature.lua'), 'local M = {}\nlocal s\nfunction M.setup(ctx) s = ctx.sound end\nfunction M.api() return s end\nreturn M\n');
+    fs.writeFileSync(path.join(pO, 'test', 'feature_test.lua'), 'test("own sound", function()\n  local f = load_feature{}\n  local s = f.module.api()\n  expect(s.play("whoosh"))\n  expect_eq(f.sounds()[1], "whoosh")\n  local okGame, why = s.play("Select")\n  expect_eq(okGame, false) expect(why:find("not one of this feature"))\nend)\n');
+    const to = cli('test', pO);
+    ok(to.status === 0 && /1 passed, 0 failed/.test(to.stdout), `own sounds play by name in tests; the game's names need "sound": true (${to.stdout.trim().split('\n').slice(-2).join(' | ')} ${to.stderr})`);
+    const co = cli('check', pO);
+    ok(co.status === 0 && /sounds: whoosh: own sounds/.test(co.stdout), `check accepts the WAV and notes it for the review (${co.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    fs.writeFileSync(path.join(pO, 'data', 'whoosh.wav'), 'not a wav');
+    const cb = cli('check', pO);
+    ok(cb.status !== 0 && /data\/whoosh\.wav: cannot be used as a sound: it is not a WAV file/.test(cb.stdout + cb.stderr), 'check refuses a WAV Extra Cover could not use');
+
     // pictures in data/: a PNG reaches tests as pixels (ctx.data.image), and
     // check refuses one Extra Cover could not read
     const pP = path.join(tmp, 'pP');

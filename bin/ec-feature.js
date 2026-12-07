@@ -33,6 +33,7 @@ const Bundle = require('../lib/bundle.js');
 const Game = require('../lib/game.js');
 const Stock = require('../lib/stock.js');
 const Png = require('../lib/png.js');
+const Wav = require('../lib/wav.js');
 const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
@@ -153,6 +154,12 @@ function inspect(dir) {
   if (recipe.data) reviewNotes.unshift(`data/: ${Object.keys(recipe.data).join(', ')}: every data file is read in the review (no game content, nothing personal)`);
   if (recipe.imports) reviewNotes.unshift(`imports: ${recipe.imports.join(', ')}: the review checks what the feature calls in each`);
   if (recipe.writes) reviewNotes.unshift(`writes: ${recipe.writes.join(', ')}: the review checks each one, and that the feature changes the game only through ctx.game.set`);
+  // own sounds: each WAV turned into the game's format as Extra Cover will at install
+  for (const [name, file] of Object.entries(recipe.sounds || {})) {
+    try { const w = Wav.toWwisePcm(data[file], { rate: 44100, channels: 2 }); if (w.peak > 0.99) reviewNotes.push(`sounds: ${name} touches full scale: it may be loud beside the game's own sounds`); }
+    catch (err) { problems.push(`data/${file}: cannot be used as a sound: ${err.message}`); }
+  }
+  if (recipe.sounds) reviewNotes.unshift(`sounds: ${Object.keys(recipe.sounds).join(', ')}: own sounds, played in matches in place of the local multiplayer side-swap sounds: the review listens to every one`);
   if (recipe.fast) reviewNotes.unshift('fast: its code keeps the JIT, so Extra Cover cannot stop a runaway loop in it: the review checks every loop is bounded');
   if (recipe.pictures) reviewNotes.unshift('ctx.pictures: makes pictures or reads a texture\'s pixels: the review checks what, and that it releases what it no longer shows');
   if (recipe.files) reviewNotes.unshift('ctx.files: keeps files in a folder of its own on the player\'s PC: the review checks it keeps nothing personal and copes with any file read back');
@@ -418,6 +425,7 @@ const commands = {
         `  store = ${r.recipe.store ? 'true' : 'false'},`,
         `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
         `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
+        `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
         `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
         `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
         '}',

@@ -9,7 +9,7 @@
 ---@field settings table<string, number|boolean|string>  feature.json's settings.
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
----@field sound? ExtraCoverSound  Only with "sound": true in feature.json.
+---@field sound? ExtraCoverSound  With "sound": true (the game's sounds) or "sounds" (your own) in feature.json.
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
 ---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
 ---@field offline fun(matchInData: any): boolean  True for an ordinary offline match (not online, ranked, co-op, nets or training): ask it in a hook marked runsIn "anywhere" before changing play.

@@ -99,6 +99,33 @@ In tests, `f.playing()` lists your sounds still playing, `f.finishSound(name)`
 ends one as the game would, and `f.gameSound(name, true)` pretends the game is
 playing a sound of its own.
 
+### Your own sounds
+
+A feature can bring up to 3 sounds of its own: WAV files in `data/`, named in
+`feature.json`:
+
+```json
+"sounds": { "whoosh": "whoosh.wav", "sting": "sting.wav" }
+```
+
+Play one with `ctx.sound.play("whoosh")`; `stop` and `isPlaying` work on it too.
+Names are lowercase letters, digits and `_` (up to 24, not starting `sfx`), so
+they never clash with the game's. The game cannot play an audio file, only its
+own sound events, so Extra Cover puts each sound into one of three game sounds
+that are almost never heard (the side-swap sounds of local multiplayer) and
+plays that. So:
+
+- own sounds play **in matches** (the match's sound system plays them);
+- at most 3 own sounds are in the game at once, across every installed
+  feature: a fourth is refused, naming the features that have them;
+- in local multiplayer, swapping sides plays your sound instead.
+
+A sound is a plain WAV: 8 to 32-bit (or 32-bit float), mono or stereo,
+8 to 96 kHz, up to 10 seconds. Extra Cover turns it into the game's own format
+(stereo, 44.1 kHz) at install; `ec-feature check` makes the same conversion
+and refuses a file it could not use. Keep it short and not too loud: the
+review listens to every one.
+
 ### Settings players can change
 
 Each entry in `controls` names a setting and how Extra Cover shows it. The
