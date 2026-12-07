@@ -7,6 +7,50 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+- Hooks on a function of the file itself (`"target": "setupWeather"`).
+- `runsIn: "anywhere"` on one hook, and `ctx.offline(matchInData)`.
+- `tune` in hooks.json: values in the game's data files, checked against `game/lua` by `check`.
+- `ctx.game.set` takes values the game made (enum values, vectors); tests make them with `game_value(fields, name)`.
+- **Modules**: `src/<name>.lua` beside `src/feature.lua`, loaded with
+  `use("name")`. Each must compile on its own; Extra Cover's signing joins
+  them exactly as `ec-feature` does. Errors name the file and line.
+- **Data files**: `data/` travels in the pack; `ctx.data.read(name)`.
+- **`"files": true`**: `ctx.files`, a folder of the feature's own.
+- **`"pictures": true`**: `ctx.pictures.fromPixels` / `readPixels` /
+  `release`, handles that turn ready over a few frames.
+- **`writes`** in hooks.json: `ctx.game.set` for listed game fields, put
+  back at reset, switch-off, or when an offline feature leaves an offline
+  match.
+- `ctx.now()` for every feature.
+- **`imports`** in hooks.json: game modules Extra Cover loads for the feature
+  (the game's own `load()`, read-only), reached by their last part.
+- `needs`: `build` writes the capabilities a feature uses into the pack,
+  so an Extra Cover too old for it says "needs a newer Extra Cover".
+- Test stand-ins for all of it (`f.engine`, `f.texture`, `f.pictures`,
+  `f.files`, `load_feature{ files }`); example `pitch-tips`.
+- Needs an Extra Cover with these capabilities (the one after 0.6.0).
+- **`ec-feature game pull`**: your game's Lua (decompiled) and XAML into
+  `game/`, through the Extra Cover you have installed (its engine and
+  decompiler, run as programs; stock files through its backups). `check`
+  then tests `hooks.json` against `game/lua` as Extra Cover does at install,
+  `ui.json` against `game/xaml`, and says when `game/` is from an older build.
+- **`ec-feature dev`**: build, hand the pack to Extra Cover, show the log.
+- `ec-feature init <id> --ui`: a feature made only of UI edits, with no Lua files to delete.
+- The game index `game pull` makes is shared by every feature folder
+  (`%LOCALAPPDATA%\Extra Cover SDK\cache`): a second feature pulls in about a second.
+
+### Fixed
+- The mock's `f.viewModel` started `bool` properties at `0`; they start
+  `false`, as in Extra Cover.
+
+### Added (docs)
+- [docs/PORTING.md](docs/PORTING.md): porting an existing mod, from the first
+  port (Match Center & Playing XI): each habit of a hand-installed mod and
+  what replaces it, holding a game step open with `"skip"`, changing one
+  request through a stand-in that forwards every other call as the real
+  object, timing without `dt`, and what a feature cannot do.
+
 ### Security
 - `check` now also refuses blocked names used as fields or `[" "]` keys
   (`x.io`), refuses `_ENV`, `getmetatable`, `jit` and the game loader's

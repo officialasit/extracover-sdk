@@ -1,0 +1,3 @@
+Still=Flat air: line and length
+Breezy=Some swing early: pitch it up
+Windy=Big swing: keep the slips in

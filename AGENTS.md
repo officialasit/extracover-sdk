@@ -4,6 +4,7 @@ You are helping someone build an Extra Cover feature with this SDK. Read
 [docs/REFERENCE.md](docs/REFERENCE.md) first: it is every field, call and
 limit on one page. [docs/FORMAT.md](docs/FORMAT.md) explains the same rules,
 [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md) how to choose game functions,
+[docs/PORTING.md](docs/PORTING.md) how to turn an existing mod into a feature,
 and [examples/](examples/) has small complete features to copy from.
 
 ## Workflow
@@ -12,16 +13,19 @@ and [examples/](examples/) has small complete features to copy from.
 2. Work out with the person what the feature should do, then pick the
    capabilities it needs (table below). Ask before using `prefix`/`postfix`,
    `runsIn: "anywhere"` or `store`: each gets a closer signing review.
-3. Find the game functions to hook in **their** decompiled game files
-   (docs/FINDING_HOOKS.md). Copy anchor lines exactly and count them. If you
-   cannot see the game files, ask for the relevant ones; never guess names.
+3. Get **their** game files with `ec-feature game pull` (Extra Cover and the
+   game on their PC; it fills `game/lua` and `game/xaml`, never committed).
+   Find the functions to hook there (docs/FINDING_HOOKS.md). Copy anchor lines
+   exactly; `check` then verifies every anchor and target against `game/lua`.
+   If you cannot see the game files, ask for the relevant ones; never guess
+   names.
 4. Write `src/feature.lua` against the module interface, and tests in
    `test/*_test.lua` that stand in for the game with plain tables and cover
    the behaviour, including the "do nothing" paths.
 5. Loop until clean: `ec-feature check`, then `ec-feature test`.
-6. `ec-feature build`, and tell the person to try the pack in Extra Cover's
-   developer mode and report what they saw (and the feature's log,
-   `%TEMP%\extracover-feature-<id>.log`).
+6. `ec-feature dev` (or `build`), and tell the person to confirm it in Extra
+   Cover (developer mode on), play, and report what they saw; `dev` shows the
+   feature's log (`%TEMP%\extracover-feature-<id>.log`) as it grows.
 
 ## Which capability
 
@@ -40,23 +44,32 @@ and [examples/](examples/) has small complete features to copy from.
 | Show a value in one of the game's screens | `props` in hooks.json + `ctx.ui.set(vm, name, value)` + a `{Binding EcName}` in ui.json | pitch-wind-note |
 | Act online, ranked or co-op | `"runsIn": "anywhere"`, only if it cannot change play | boundary-tally |
 | Change the game's interface (XAML) | `ui.json` edits from `ec-feature ui-diff` (never a whole game file); no hooks.json or src/ if that is all | pitch-report-accent |
+| Split the code into modules | `src/<name>.lua`, loaded with `use("name")`; each compiles on its own | pitch-tips |
+| Ship data with the feature (tables, text) | files in `data/`, read with `ctx.data.read(name)` | pitch-tips |
+| Keep files on the player's PC (records, caches, files the player edits) | `"files": true`, `ctx.files` (its own folder only) | pitch-tips |
+| Make a picture from pixels, or read a texture's pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | REFERENCE.md |
+| Set a field on a game object | `writes` in hooks.json + `ctx.game.set(obj, field, value)`; put back at reset | REFERENCE.md |
+| Use a game module the hooked files do not import | `imports` in hooks.json (never call `import` yourself) | REFERENCE.md |
 
-It **cannot** add its own pictures or sound files, change
-native engine code, or hook local functions. Say so rather than attempting
-a workaround.
+It **cannot** add its own sound files, change native engine code, hook
+local functions, or reach files outside its own folder. Say so rather than
+attempting a workaround. Pictures it makes from pixels (`ctx.pictures`) are
+the way to show its own art.
 
 ## Hard rules
 
 - Never use `io`, `os`, `ffi`, `debug`, `require`, `package`, `load*`,
   `dofile`, `getfenv`, `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`,
   `collectgarbage`, `newproxy`, `module`, the game loader's `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`, `import`, `register`, `importGameSpecific`, `loadTemp`, `reloadPackages`, `reloadPackage`, `unloadPackage`, `addPackage`, `loadDataFile`, `registerOnReload`, `createTempLoadedTable`, `destroyTempLoadedTable`, `hasTempLoadedTable`, `popTempClassesTable`,
-  `__ecFeatures` or `__ecFeatureRuntime`, and never try to reach them
+  `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites` or `__ecFeatureDebug`, and never try to reach them
   another way: not as fields (`x.io`, `x["os"]`), not through game modules,
   metatables or names built from strings. Log with `ctx.log`.
 - The restricted environment catches mistakes; the signing review is the
   security boundary. Write code a reviewer can read at a glance: no tricks.
-- Change the game's behaviour only through `prefix`/`postfix` answers. Never
-  assign to game tables, replace game functions or write game files.
+- Change the game's behaviour only through `prefix`/`postfix` answers, and
+  game fields only through `ctx.game.set` for fields listed in `writes`.
+  Never assign to game tables any other way, replace game functions or
+  write game files. Never call the game's own file system: use `ctx.files`.
 - Every `prefix`/`postfix` returns nothing unless it is sure: check the types
   of the arguments and results it reads. Nothing is the game's own behaviour.
 - Keep match state in the module's own tables and clear it in `reset()`.
@@ -68,8 +81,10 @@ a workaround.
 - In `onGameEvent`, read only fields you have seen the game's own code read
   from that event. Never invent event names: they must appear in the game's
   Lua as `"...Event"` strings.
-- `ctx.store` values come back from a file the player can edit: check type
-  and range on every read. Store nothing personal.
+- `ctx.store` values and `ctx.files` files come back from files the player
+  can edit: check type and range on every read. Keep nothing personal.
+- `ctx.pictures`: release what you no longer show; never keep the engine or
+  a texture after the call it came with (keep the handle).
 - Code must be safe at every value a `controls` range allows.
 - In `draw`, describe only the current frame (what is not drawn disappears),
   never keep `canvas`, keep it small and clear of the score bar and the

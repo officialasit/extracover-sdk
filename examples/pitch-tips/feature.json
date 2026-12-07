@@ -1,0 +1,9 @@
+{
+  "id": "pitch-tips",
+  "name": "Pitch Tips",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Adds a one-line tip for the wind to the pre-match pitch report. The tips come with the feature (data/tips.txt); a player can write their own in the feature's folder (tips.txt there wins).",
+  "runsIn": "anywhere",
+  "files": true
+}

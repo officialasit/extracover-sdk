@@ -11,10 +11,11 @@ Small, complete features. Each passes `ec-feature check` and
 | [corner-tally](corner-tally/) | Drawing on screen (`overlay`, `draw`) from game events |
 | [pitch-report-accent](pitch-report-accent/) | A feature made only of UI edits (`ui.json`, no Lua) |
 | [pitch-wind-note](pitch-wind-note/) | Your own value in a game screen (`props`, `ctx.ui.set`, `ui.json`) and the game's own sounds (`sound`) |
+| [pitch-tips](pitch-tips/) | Modules (`src/<name>.lua`, `use`), data files (`data/`, `ctx.data`) and a folder of its own (`files`) |
 
 Game file and function names in the examples are placeholders, except the
 game event names, which the game really uses, and the two pitch examples:
-their game file, class, function, XAML file and the text their edits find
+and pitch-tips: their game file, class, function, XAML file and the text their edits find
 are the game's own. Find real targets in your own
 game files: [docs/FINDING_HOOKS.md](../docs/FINDING_HOOKS.md).
 

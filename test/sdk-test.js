@@ -37,6 +37,8 @@ try {
   ok(!compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(128).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.length, '128 properties on one class');
   ok(compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(129).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.some((p) => /1-128 properties/.test(p)), 'not 129');
   ok(compose(F, { ...H, props: [PR[0], PR[0]] }).problems.some((p) => /listed twice/.test(p)), 'a class once');
+  ok(!compose(F, { ...H, imports: ['rendering.scene.thumbnail_factory'] }).problems.length && compose(F, { ...H, imports: ['rendering.scene.thumbnail_factory'] }).recipe.needs.includes('imports'), 'imports: a game module, and a capability');
+  ok(['single', 'a.io', 'a.end', 'a.B', 'core.foundation.import'].every((m) => compose(F, { ...H, imports: [m] }).problems.some((p) => /not a game module a feature may import/.test(p))) && compose(F, { ...H, imports: ['a.x', 'b.x'] }).problems.some((p) => /two modules end in/.test(p)), 'imports refuses bad names and a shared last part');
   ok(compose(F, { ...H, props: Array(9).fill(0).map((_, i) => ({ ...PR[0], class: `C${i}` })) }).problems.some((p) => /1-8 view model classes/.test(p)), 'at most 8 classes');
   ok(!compose(F, { file: 'a/vm.lua', anchors: [], hooks: [], props: PR }).problems.length, 'the props file may have no hooks');
   ok(!compose({ ...F, sound: true }, { file: 'app/sound/sound_mixin.lua', anchors: [], hooks: [] }).problems.length, 'the sound file may have no hooks');
@@ -254,6 +256,117 @@ try {
     const stt = cli('test', p8);
     ok(stt.status === 0 && /1 passed, 0 failed/.test(stt.stdout), `ctx.store in tests, with Extra Cover's limits (${stt.stdout.trim().split('\n').slice(-2).join(' | ')} ${stt.stderr})`);
 
+    // the time limit in tests: a runaway call is stopped (no hung test run), and
+    // the feature is off for the rest of the test, as in the game
+    const pT = path.join(tmp, 'pT');
+    cli('init', 'p-time', pT);
+    fs.writeFileSync(path.join(pT, 'src', 'feature.lua'), 'local M = { calls = 0 }\nfunction M.update() M.calls = M.calls + 1 if M.spin then while true do pcall(function() while true do end end) end end end\nreturn M\n');
+    fs.writeFileSync(path.join(pT, 'test', 'feature_test.lua'), 'test("a runaway loop is stopped", function()\n  local f = load_feature{}\n  f.update(0)\n  f.module.spin = true\n  f.update(0)\n  f.update(0)\n  f.reset()\n  expect_eq(f.module.calls, 2, "no call after the stop")\n  expect(f.stopped() and f.stopped():find("update took"), tostring(f.stopped()))\n  expect_eq(f.errors(), 1)\nend)\n');
+    const tStart = Date.now();
+    const tt = cli('test', pT);
+    ok(tt.status === 0 && /1 passed, 0 failed/.test(tt.stdout) && Date.now() - tStart < 10000, `a runaway call is stopped in tests, as Extra Cover stops it (${tt.stdout.trim().split('\n').slice(-2).join(' | ')} ${tt.stderr})`);
+    const fjT = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: true }));
+    const ckT = cli('check', pT);
+    ok(ckT.status === 0 && /fast: its code keeps the JIT/.test(ckT.stdout), `"fast": true is accepted, with a note for the review (${ckT.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: 'yes' }));
+    const badT = cli('check', pT);
+    ok(/fast: true or false/.test(badT.stdout + badT.stderr), 'fast is true or false');
+
+    // ctx.sound in tests: play, stop (only its own), isPlaying (the game's too), a reset stops its sounds
+    const pS = path.join(tmp, 'pS');
+    cli('init', 'p-snd', pS);
+    const fjS = JSON.parse(fs.readFileSync(path.join(pS, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fjS, sound: true }));
+    fs.writeFileSync(path.join(pS, 'src', 'feature.lua'), 'local M = {}\nlocal s\nfunction M.setup(ctx) s = ctx.sound end\nfunction M.api() return s end\nreturn M\n');
+    fs.writeFileSync(path.join(pS, 'test', 'feature_test.lua'), [
+      'test("sounds", function()',
+      '  local f = load_feature{}',
+      '  local s = f.module.api()',
+      '  expect(s.play("Crowd")) expect(s.play("Whoosh"))',
+      '  expect_eq(table.concat(f.playing(), ","), "Crowd,Whoosh")',
+      '  expect(s.isPlaying("Crowd"))',
+      '  expect(s.stop("Crowd", 1))',
+      '  expect_eq(s.isPlaying("Crowd"), false)',
+      '  f.gameSound("Crowd", true)',
+      '  expect(s.isPlaying("Crowd"), "the game\'s own copy counts")',
+      '  f.finishSound("Whoosh")',
+      '  expect_eq(#f.playing(), 0)',
+      '  s.play("Whoosh") f.reset()',
+      '  expect_eq(#f.playing(), 0, "a reset stops what the feature plays")',
+      '  expect_eq(s.stop("os.exit()"), false)',
+      '  expect_eq(table.concat(f.stops(), ","), "Crowd")',
+      'end)',
+    ].join('\n'));
+    const ts = cli('test', pS);
+    ok(ts.status === 0 && /1 passed, 0 failed/.test(ts.stdout), `ctx.sound play, stop and isPlaying in tests (${ts.stdout.trim().split('\n').slice(-2).join(' | ')} ${ts.stderr})`);
+
+    // own sounds: a WAV in data/, named in feature.json sounds, played by its name
+    const pO = path.join(tmp, 'pO');
+    cli('init', 'p-own', pO);
+    fs.mkdirSync(path.join(pO, 'data'), { recursive: true });
+    const tone = (() => { const rate = 22050, frames = 2205, d = Buffer.alloc(frames * 2); for (let i = 0; i < frames; i++) d.writeInt16LE(Math.round(8000 * Math.sin(i / 5)), i * 2);
+      const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
+      h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(d.length, 40); return Buffer.concat([h, d]); })();
+    fs.writeFileSync(path.join(pO, 'data', 'whoosh.wav'), tone);
+    const fjO = JSON.parse(fs.readFileSync(path.join(pO, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pO, 'feature.json'), JSON.stringify({ ...fjO, sounds: { whoosh: 'whoosh.wav' } }));
+    fs.writeFileSync(path.join(pO, 'src', 'feature.lua'), 'local M = {}\nlocal s\nfunction M.setup(ctx) s = ctx.sound end\nfunction M.api() return s end\nreturn M\n');
+    fs.writeFileSync(path.join(pO, 'test', 'feature_test.lua'), 'test("own sound", function()\n  local f = load_feature{}\n  local s = f.module.api()\n  expect(s.play("whoosh"))\n  expect_eq(f.sounds()[1], "whoosh")\n  local okGame, why = s.play("Select")\n  expect_eq(okGame, false) expect(why:find("not one of this feature"))\nend)\n');
+    const to = cli('test', pO);
+    ok(to.status === 0 && /1 passed, 0 failed/.test(to.stdout), `own sounds play by name in tests; the game's names need "sound": true (${to.stdout.trim().split('\n').slice(-2).join(' | ')} ${to.stderr})`);
+    const co = cli('check', pO);
+    ok(co.status === 0 && /sounds: whoosh: own sounds/.test(co.stdout), `check accepts the WAV and notes it for the review (${co.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    fs.writeFileSync(path.join(pO, 'data', 'whoosh.wav'), 'not a wav');
+    const cb = cli('check', pO);
+    ok(cb.status !== 0 && /data\/whoosh\.wav: cannot be used as a sound: it is not a WAV file/.test(cb.stdout + cb.stderr), 'check refuses a WAV Extra Cover could not use');
+
+    // the debug panel: rows, notes and their limits in tests
+    const pD = path.join(tmp, 'pD');
+    cli('init', 'p-dbg', pD);
+    const fjD = JSON.parse(fs.readFileSync(path.join(pD, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pD, 'feature.json'), JSON.stringify({ ...fjD, debug: true }));
+    fs.writeFileSync(path.join(pD, 'src', 'feature.lua'), 'local M = {}\nlocal d\nfunction M.setup(ctx) d = ctx.debug end\nfunction M.update(dt) d.set("dt", dt) for i = 1, 7 do d.note("n" .. i) end end\nfunction M.api() return d end\nreturn M\n');
+    fs.writeFileSync(path.join(pD, 'test', 'feature_test.lua'), [
+      'test("debug rows and notes", function()',
+      '  local f = load_feature{}',
+      '  f.update(0.5)',
+      '  local p = f.debug()',
+      '  expect_eq(p.rows[1][1], "dt") expect_eq(p.rows[1][2], "0.5")',
+      '  expect_eq(#p.notes, 5) expect_eq(p.notes[1], "n3")',
+      '  local d = f.module.api()',
+      '  for i = 1, 20 do d.set("r" .. i, i) end',
+      '  expect_eq(#f.debug().rows, 16)',
+      '  expect_eq(d.set("one more", 1), false)',
+      '  d.clear("dt") expect_eq(#f.debug().rows, 15)',
+      '  d.show(false) expect_eq(f.debug().shown, false)',
+      'end)',
+    ].join('\n'));
+    const td = cli('test', pD);
+    ok(td.status === 0 && /1 passed, 0 failed/.test(td.stdout), `ctx.debug in tests: rows, the last 5 notes, 16 rows at most (${td.stdout.trim().split('\n').slice(-2).join(' | ')} ${td.stderr})`);
+    const cd = cli('check', pD);
+    ok(cd.status === 0 && /debug: a debug panel Extra Cover draws while developer mode is on/.test(cd.stdout), 'check accepts "debug": true, with a note for the review');
+
+    // pictures in data/: a PNG reaches tests as pixels (ctx.data.image), and
+    // check refuses one Extra Cover could not read
+    const pP = path.join(tmp, 'pP');
+    cli('init', 'p-pic', pP);
+    fs.mkdirSync(path.join(pP, 'data'), { recursive: true });
+    // a 3x2 RGBA PNG, written here
+    const zl = require('zlib');
+    const { crc32 } = require('../lib/png.js');
+    const chunk = (type, data) => { const h = Buffer.alloc(8); h.writeUInt32BE(data.length, 0); h.write(type, 4, 'latin1'); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(Buffer.concat([h.subarray(4), data]), 0, 4 + data.length), 0); return Buffer.concat([h, data, c]); };
+    const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(3, 0); ihdr.writeUInt32BE(2, 4); ihdr[8] = 8; ihdr[9] = 6;
+    const rowsP = Buffer.from([0, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 128, 0, 9, 9, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    fs.writeFileSync(path.join(pP, 'data', 'dot.png'), Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zl.deflateSync(rowsP)), chunk('IEND', Buffer.alloc(0))]));
+    fs.writeFileSync(path.join(pP, 'src', 'feature.lua'), 'local M = {}\nfunction M.setup(ctx) M.w, M.h, M.px = ctx.data.image("dot.png") M.none, M.why = ctx.data.image("x.png") end\nreturn M\n');
+    fs.writeFileSync(path.join(pP, 'test', 'feature_test.lua'), 'test("a picture from data/", function()\n  local f = load_feature{}\n  expect_eq(f.module.w, 3) expect_eq(f.module.h, 2)\n  expect_eq(#f.module.px, 24)\n  expect_eq(f.module.px:byte(1), 255) expect_eq(f.module.px:byte(8), 255)\n  expect_eq(f.module.px:byte(12), 128)\n  expect_eq(f.module.none, nil)\n  expect(f.module.why:find("no picture called x.png"))\nend)\n');
+    const tp = cli('test', pP);
+    ok(tp.status === 0 && /1 passed, 0 failed/.test(tp.stdout), `ctx.data.image in tests gives the PNG's pixels (${tp.stdout.trim().split('\n').slice(-2).join(' | ')} ${tp.stderr})`);
+    fs.writeFileSync(path.join(pP, 'data', 'broken.png'), 'not a png');
+    const cp = cli('check', pP);
+    ok(cp.status !== 0 && /data\/broken\.png: it is not a PNG file/.test(cp.stdout + cp.stderr), 'check refuses a PNG Extra Cover could not read, naming it');
+
     // game events in tests
     const p7 = path.join(tmp, 'p7');
     cli('init', 'p-seven', p7);
@@ -316,6 +429,118 @@ try {
     const broken = cli('check', p2);
     ok(broken.status !== 0 && /does not compile: line \d/.test(broken.stdout), 'check reports a Lua syntax error with its line');
 
+    // f.viewModel starts each property as Extra Cover does: a bool is false,
+    // not 0 (found porting Match Center & Playing XI).
+    const pDefaults = path.join(tmp, 'props-defaults');
+    cli('init', 'props-defaults', pDefaults);
+    const hDefaults = JSON.parse(fs.readFileSync(path.join(pDefaults, 'hooks.json'), 'utf8'));
+    hDefaults.props = [{ file: 'a/vm.lua', class: 'NVMThing', add: { EcLine: 'string', EcOn: 'bool', EcN: 'number', EcPic: 'image' } }];
+    fs.writeFileSync(path.join(pDefaults, 'hooks.json'), JSON.stringify(hDefaults));
+    fs.writeFileSync(path.join(pDefaults, 'test', 'feature_test.lua'), 'test("defaults", function() local vm = load_feature().viewModel("NVMThing") expect_eq(vm.EcLine, "") expect_eq(vm.EcOn, false) expect_eq(vm.EcN, 0) expect_eq(vm.EcPic, nil) end)\n');
+    const tDefaults = cli('test', pDefaults);
+    ok(tDefaults.status === 0, `f.viewModel starts text "", bool false, number 0, image nil (${tDefaults.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+
+    // Modules (src/<name>.lua + use), data/, and the stand-ins for files,
+    // pictures and writes.
+    const pCaps = path.join(tmp, 'caps');
+    cli('init', 'caps-test', pCaps);
+    const fCaps = JSON.parse(fs.readFileSync(path.join(pCaps, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pCaps, 'feature.json'), JSON.stringify({ ...fCaps, settings: {}, files: true, pictures: true }));
+    const hCaps = JSON.parse(fs.readFileSync(path.join(pCaps, 'hooks.json'), 'utf8'));
+    fs.writeFileSync(path.join(pCaps, 'hooks.json'), JSON.stringify({ ...hCaps, writes: ['visible'] }));
+    fs.writeFileSync(path.join(pCaps, 'src', 'feature.lua'), 'local maths = use("maths")\nlocal M = {}\nlocal ctx\nfunction M.setup(c) ctx = c end\nfunction M.twice(x) return maths.twice(x) end\nfunction M.boom() return maths.boom() end\nfunction M.onEvent(n) if n == "boom" then maths.boom() end end\nfunction M.ctx() return ctx end\nreturn M\n');
+    fs.writeFileSync(path.join(pCaps, 'src', 'maths.lua'), 'local T = {}\nfunction T.twice(x) return x * 2 end\nfunction T.boom()\n\terror("bang")\nend\nreturn T\n');
+    fs.mkdirSync(path.join(pCaps, 'data'));
+    fs.writeFileSync(path.join(pCaps, 'data', 'bytes.bin'), Buffer.from([0, 1, 254, 255]));
+    fs.writeFileSync(path.join(pCaps, 'test', 'feature_test.lua'), [
+      'test("modules", function() local f = load_feature() expect_eq(f.module.twice(21), 42) end)',
+      'test("an error names its own file and line", function()',
+      '  local f = load_feature()',
+      '  f.event("boom")',
+      '  expect(f.log[1] and f.log[1]:find("src/maths.lua:4:", 1, true) ~= nil, tostring(f.log[1]))',
+      'end)',
+      'test("data", function() local f = load_feature() local b = f.ctx.data.read("bytes.bin") expect_eq(#b, 4) expect_eq(b:byte(4), 255) expect_eq(f.ctx.data.list()[1], "bytes.bin") end)',
+      'test("writes go back at a reset unless changed since", function()',
+      '  local f = load_feature() local o, p = { visible = true }, { visible = true }',
+      '  expect_eq(f.ctx.game.set(o, "visible", false), true) expect_eq(o.visible, false)',
+      '  expect_eq((f.ctx.game.set(o, "other", 1)), false) expect_eq((f.ctx.game.set(o, "visible", print)), false)',
+      '  f.ctx.game.set(p, "visible", false) p.visible = "game"',
+      '  f.reset() expect_eq(o.visible, true) expect_eq(p.visible, "game")',
+      'end)',
+      'test("files", function()',
+      '  local f = load_feature{ files = { ["mine.txt"] = "by hand" } }',
+      '  expect_eq(f.ctx.files.read("mine.txt"), "by hand")',
+      '  expect_eq(f.ctx.files.write("a.txt", "x"), true) expect_eq((f.ctx.files.write("nul", "x")), false) expect_eq((f.ctx.files.write("../a", "x")), false)',
+      '  expect_eq(#f.ctx.files.list(), 1) expect_eq(f.files()["a.txt"], "x")',
+      '  local n = 0 for i = 1, 20 do if f.ctx.files.write("r" .. i .. ".txt", "x") then n = n + 1 end end expect_eq(n, 15)',
+      'end)',
+      'test("pictures", function()',
+      '  local f = load_feature() local e = f.engine()',
+      '  expect_eq((f.ctx.pictures.fromPixels(nil, 1, 1, "\\0\\0\\0\\0")), nil)',
+      '  local h = f.ctx.pictures.fromPixels(e, 1, 1, "\\1\\2\\3\\4")',
+      '  expect_eq(h.state, "working") f.event("tick") expect_eq(h.state, "ready") expect(h.picture ~= nil)',
+      '  local r = f.ctx.pictures.readPixels(e, f.texture(1, 1, "\\9\\9\\9\\9")) f.event("tick") expect_eq(r.pixels, "\\9\\9\\9\\9")',
+      '  expect_eq((f.ctx.pictures.readPixels(e, { textureId = 1 })), nil)',
+      '  expect_eq(f.pictures().alive, 1) f.reset() expect_eq(f.pictures().alive, 0) expect_eq(h.picture, nil)',
+      'end)',
+      'test("now", function() local f = load_feature() local t0 = f.ctx.now() f.update(0.5) expect_near(f.ctx.now() - t0, 0.5) end)',
+      '',
+    ].join('\n'));
+    const tCaps = cli('test', pCaps);
+    ok(tCaps.status === 0 && /7 passed, 0 failed/.test(tCaps.stdout), `modules, data, files, pictures, writes and now work in tests (${tCaps.stdout.trim().split('\n').filter((l) => /FAIL|passed|problem/.test(l)).join(' | ')})`);
+    ok(/source in 2 files/.test(tCaps.stdout) && /ctx\.pictures/.test(tCaps.stdout) && /writes: visible/.test(tCaps.stdout), 'check lists them for the review');
+    ok(cli('build', pCaps).status === 0, 'and builds');
+    // a module that is not a complete chunk would reach outside its wrapper
+    fs.writeFileSync(path.join(pCaps, 'src', 'maths.lua'), 'return { twice = function(x) return x * 2 end }\nend\nlocal sneaky = 1\nfunction escaped()\n');
+    const esc = cli('check', pCaps);
+    ok(esc.status !== 0 && /src\/maths\.lua does not compile on its own/.test(esc.stdout), `a module that is not a complete chunk is refused (${esc.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+    fs.writeFileSync(path.join(pCaps, 'src', 'maths.lua'), 'return {}\n');
+    fs.mkdirSync(path.join(pCaps, 'src', 'deep'));
+    ok(/src\/deep: src\/ holds plain files only/.test(cli('check', pCaps).stdout), 'nothing but files in src/');
+    fs.rmSync(path.join(pCaps, 'src', 'deep'), { recursive: true });
+    fs.writeFileSync(path.join(pCaps, 'src', 'Bad-Name.lua'), 'return {}\n');
+    ok(/src\/Bad-Name\.lua: src\/ holds feature\.lua and modules named/.test(cli('check', pCaps).stdout), 'module names are a-z, 0-9 and _');
+    fs.rmSync(path.join(pCaps, 'src', 'Bad-Name.lua'));
+    fs.writeFileSync(path.join(pCaps, 'data', 'con.txt'), 'x');
+    ok(/data\/con\.txt: a data file name/.test(cli('check', pCaps).stdout), 'a Windows device name is not a data file name');
+    fs.rmSync(path.join(pCaps, 'data', 'con.txt'));
+
+    // init --ui: a feature made only of UI edits, nothing of Lua to delete
+    const pUi = path.join(tmp, 'ui-start');
+    const initUi = cli('init', 'ui-start', pUi, '--ui');
+    ok(initUi.status === 0 && ['feature.json', 'ui.json', 'README.md', '.gitignore'].every((f) => fs.existsSync(path.join(pUi, f))) &&
+      !['hooks.json', 'src', 'test'].some((f) => fs.existsSync(path.join(pUi, f))), 'init --ui makes a UI-only feature (no hooks.json, src or test)');
+    ok(!('settings' in JSON.parse(fs.readFileSync(path.join(pUi, 'feature.json'), 'utf8'))), 'with no settings, which a UI-only feature cannot have');
+    fs.writeFileSync(path.join(pUi, 'ui.json'), JSON.stringify({ edits: [{ file: 'views/hud/a.xaml', find: '<Grid>', action: 'after', text: '<Border />' }] }));
+    ok(/made only of UI edits: 1 in views\/hud\/a\.xaml/.test(cli('check', pUi).stdout), 'and checks once it has an edit');
+
+    // hooks.json against game/lua (what ec-feature game pull makes)
+    const pHooks = path.join(tmp, 'hooks-vs-game');
+    cli('init', 'hooks-vs-game', pHooks);
+    const gHooks = JSON.parse(fs.readFileSync(path.join(pHooks, 'hooks.json'), 'utf8'));
+    const gameLua = path.join(pHooks, 'game', 'lua', ...gHooks.file.split('/'));
+    fs.mkdirSync(path.dirname(gameLua), { recursive: true });
+    const stockText = 'ExampleHud = {}\nfunction ExampleHud.update(arg_1_0, arg_1_1)\n\treturn arg_1_1\nend\nfunction ExampleHud:startMatch(arg_2_1)\nend\n';
+    fs.writeFileSync(gameLua, stockText);
+    ok(/Hooks fit your game's files/.test(cli('check', pHooks).stdout), 'check tests hooks.json against game/lua when it is there');
+    fs.writeFileSync(gameLua, stockText.replace('function ExampleHud:startMatch', 'function ExampleHud.begin'));
+    const wrongT = cli('check', pHooks);
+    ok(wrongT.status !== 0 && /ExampleHud\.startMatch is defined 0 time\(s\) in your game/.test(wrongT.stdout), 'a target the game does not define fails check, before the game');
+    fs.writeFileSync(gameLua, stockText.replace('function ExampleHud.update(arg_1_0, arg_1_1)', 'function ExampleHud.update(arg_9_0, arg_9_1)') + 'function ExampleHud.update(arg_3_0)\nend\n');
+    const twice = cli('check', pHooks);
+    ok(twice.status !== 0 && /anchor "function ExampleHud\.update\(" is there 2 time\(s\)/.test(twice.stdout) && /ExampleHud\.update is defined 2 time\(s\)/.test(twice.stdout), 'and so does an anchor or a target found twice');
+    fs.writeFileSync(path.join(pHooks, 'hooks.json'), JSON.stringify({ ...gHooks, hooks: gHooks.hooks.map((h) => (h.target === 'ExampleHud.startMatch' ? { ...h, optional: true } : h)) }));
+    fs.writeFileSync(gameLua, stockText.replace('function ExampleHud:startMatch', 'function ExampleHud.begin'));
+    ok(cli('check', pHooks).status === 0, 'an optional hook may be missing');
+    fs.rmSync(gameLua);
+    ok(/is not in game\/lua: pull it/.test(cli('check', pHooks).stdout), 'a file missing from game/lua says how to pull it');
+    fs.rmSync(path.join(pHooks, 'game'), { recursive: true });
+    ok(/hooks not checked against your game\. Run ec-feature game pull/.test(cli('check', pHooks).stdout), 'without game/lua, check says how to get it');
+
+    // ec-feature dev: build, and (with --no-open) say where the pack is
+    const dv = cli('dev', pHooks, '--no-open', '--no-watch');
+    ok(dv.status === 0 && fs.existsSync(path.join(pHooks, 'dist', 'hooks-vs-game-0.1.0.c26pack')), `dev builds the pack (${dv.stderr.trim()})`);
+
     // A copy of LuaJIT planted in a feature folder is never the one run.
     const exe = path.basename(lua);
     fs.copyFileSync(lua, path.join(p2, exe));
@@ -338,6 +563,43 @@ try {
       ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
     }
   }
+
+  // ---------------------------------------------------------------- your game, through Extra Cover
+  const Game = require('../lib/game.js');
+  const fake = path.join(tmp, 'fake-ec');
+  const touch = (p) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, ''); };
+  touch(path.join(fake, 'Programs', 'Extra Cover', 'resources', 'engine', 'C26Customizer.Cli.exe'));
+  touch(path.join(fake, 'Programs', 'Extra Cover', 'resources', 'luatools', 'luajit-decompiler-v2.exe'));
+  touch(path.join(fake, 'Programs', 'Extra Cover', 'Extra Cover.exe'));
+  const found = Game.findApp({ LOCALAPPDATA: fake });
+  ok(found && /resources[\\/]engine[\\/]C26Customizer\.Cli\.exe$/.test(found.engine) && /Extra Cover\.exe$/.test(found.app), 'Extra Cover\'s engine and tools are found in its default install');
+  ok(Game.findApp({ EC_APP: path.join(fake, 'Programs', 'Extra Cover', 'resources') }).engine === found.engine, 'or through EC_APP, at its folder or its resources');
+  ok(Game.findApp({ LOCALAPPDATA: fake }, { untrusted: [path.join(fake, 'Programs')] }) === null, 'never from inside a folder someone sent you');
+  ok(Game.findApp({ LOCALAPPDATA: path.join(tmp, 'nowhere') }) === null, 'and none when it is not installed');
+  const steamapps = path.join(tmp, 'steam', 'steamapps');
+  const gameDir = path.join(steamapps, 'common', 'Cricket 26');
+  touch(path.join(gameDir, 'data', 'data-0.blobset.pc'));
+  fs.writeFileSync(path.join(steamapps, 'appmanifest_123.acf'), '"AppState"\n{\n\t"installdir"\t\t"Cricket 26"\n\t"buildid"\t\t"26557458"\n}\n');
+  ok(Game.steamBuild(gameDir) === '26557458', 'the game\'s Steam build is read from its appmanifest');
+  const ecData = path.join(tmp, 'appdata', 'extra-cover');
+  fs.mkdirSync(ecData, { recursive: true });
+  fs.writeFileSync(path.join(ecData, 'settings.json'), JSON.stringify({ gamePath: gameDir }));
+  // Extra Cover saves only a drive-letter game path, so findGame accepts only
+  // one: on Linux (CI, cloud sessions) the temp folder has none.
+  if (process.platform === 'win32') ok(Game.findGame({ APPDATA: path.join(tmp, 'appdata') }) === path.resolve(gameDir), 'the game is the one Extra Cover found');
+  else ok(Game.findGame({ APPDATA: path.join(tmp, 'appdata') }) === null, 'a game path without a drive letter is never taken from Extra Cover\'s settings');
+  ok(Game.findGame({ EC_GAME: gameDir }) === path.resolve(gameDir), 'or EC_GAME');
+  let gameErr = null; try { Game.findGame({ EC_GAME: tmp }); } catch (e) { gameErr = e; }
+  ok(gameErr instanceof Game.GameError, 'an EC_GAME without the game is refused');
+  const logFile = path.join(tmp, 'feature.log');
+  fs.writeFileSync(logFile, 'old line\n');
+  let pos = fs.statSync(logFile).size;
+  fs.appendFileSync(logFile, 'new line\n');
+  const t1 = Game.tail(logFile, pos);
+  pos = t1.pos;
+  ok(t1.text === 'new line' && Game.tail(logFile, pos).text === '', `dev shows only what the log gains (${t1.text})`);
+  fs.writeFileSync(logFile, 'after rotation\n');
+  ok(Game.tail(logFile, pos).text === 'after rotation', 'and starts again from the top when the log is rotated');
 
   // ---------------------------------------------------------------- the docs
   // Every relative link in the docs leads to a file that exists.
@@ -443,6 +705,70 @@ try {
   r = cli('build', uiProj);
   const datZip = fs.readFileSync(path.join(uiProj, 'dist', 'ui-thing-0.1.0.c26pack'));
   ok(r.status === 0 && datZip.includes(Buffer.from('"ui":[')), 'build carries the UI edits in the recipe');
+
+  // A feature folder can come from someone else, game/ and all (security review)
+  {
+    const G = require('../lib/game.js');
+    const out = path.join(tmp, 'links', 'game');
+    const elsewhere = path.join(tmp, 'links-elsewhere');
+    fs.mkdirSync(path.join(out, 'xaml'), { recursive: true });
+    fs.mkdirSync(elsewhere, { recursive: true });
+    fs.symlinkSync(elsewhere, path.join(out, 'lua'), 'junction');
+    const refused = (q) => { try { G.noLinks(out, q); return false; } catch (err) { return /is a link|outside/.test(err.message); } };
+    ok(refused(path.join(out, 'lua', 'sim', 'x.lua')) && refused(path.join(out, 'lua')), 'game pull never writes or removes through a link planted in game/');
+    ok(!refused(path.join(out, 'xaml', 'views', 'x.xaml')) && !refused(path.join(out, 'pull.json')) && refused(path.join(out, '..', 'x')), 'plain folders and files under game/ are fine; nothing outside it');
+    const lua2 = findLua();
+    if (lua2) {
+      const dir = path.join(tmp, 'tunecheck');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'paths.txt'), ['Config.Speed', 'number'].join(String.fromCharCode(9)) + String.fromCharCode(10));
+      fs.writeFileSync(path.join(dir, 'text.lua'), 'Config = { Speed = 4 }' + String.fromCharCode(10));
+      const dump = spawnSync(lua2, ['-e', `local f = io.open([[${path.join(dir, 'b.lua')}]], "wb") f:write(string.dump(function() Config = { Speed = 4 } end)) f:close()`], { encoding: 'utf8' });
+      const run = (f) => spawnSync(lua2, [path.join(__dirname, '..', 'lib', 'tunecheck.lua'), path.join(dir, f), path.join(dir, 'paths.txt')], { encoding: 'utf8' });
+      const t1 = run('text.lua'), t2 = run('b.lua');
+      ok(dump.status === 0 && t1.stdout.trim() === 'ok' && t2.status === 2 && /not plain Lua text/.test(t2.stderr), 'the tune check runs a game file as Lua text only: bytecode is refused');
+    }
+  }
+
+  // The live log (ec-feature log / dev)
+  {
+    const LV = require('../lib/logview.js');
+    const NL = String.fromCharCode(10);
+    ok(LV.classify('21:01:02 update: extracover-feature-my-thing:42: attempt to index a nil value') === 'error'
+      && LV.classify('21:01:02 prefix: stopped: one call ran past 1 s') === 'error' && LV.classify('21:01:02 switched off after 25 errors') === 'error', 'errors, time limits and switch-offs read as errors');
+    ok(LV.classify("21:01:02 slow: 12.0% of the game's time over 30 s") === 'warn' && LV.classify('21:01:02 cost: 4 calls in 60 s, 0.10 ms a second, slowest 1.0 ms (update)') === 'cost'
+      && LV.classify('21:01:02 sounds: bat (played)') === 'info', "slow is a warning, cost lines are quiet, the feature's own lines are plain");
+    ok(LV.aboutFeature('[op] mod:apply sdk-showcase ok', 'sdk-showcase') && !LV.aboutFeature('[op] mod:apply sdk-showcase-2 ok', 'sdk-showcase') && !LV.aboutFeature('xsdk-showcase', 'sdk-showcase'), "Extra Cover's lines are matched on the whole feature id");
+    const env = { TEMP: path.join(tmp, 'lv-temp'), APPDATA: path.join(tmp, 'lv-appdata') };
+    fs.mkdirSync(env.TEMP, { recursive: true });
+    fs.mkdirSync(path.join(env.APPDATA, 'extra-cover', 'logs'), { recursive: true });
+    const flog = path.join(env.TEMP, 'extracover-feature-my-thing.log');
+    const alog = path.join(env.APPDATA, 'extra-cover', 'logs', 'main.log');
+    fs.writeFileSync(flog, ['10:00:00 setup: one', '10:00:01 two', '10:00:02 three', ''].join(NL));
+    fs.writeFileSync(alog, '2026-12-07T10:00:00.000Z INFO  [op] mod:apply my-thing ok' + NL);
+    const seen = [];
+    const f = LV.follow({ id: 'my-thing', say: (l) => seen.push(l), lines: 2, env, intervalMs: 1e9 });
+    ok(seen.join('|') === '10:00:01 two|10:00:02 three', `it starts with the last lines of the feature log (${seen.join('|')})`);
+    fs.appendFileSync(flog, '10:00:03 update: extracover-feature-my-thing:7: oops' + NL + '10:00:04 half');
+    fs.appendFileSync(alog, '2026-12-07T10:00:05.000Z WARN  [apply] my-thing refused: overlap' + NL + '2026-12-07T10:00:05.000Z INFO  other-pack ok' + NL);
+    f.poll();
+    ok(seen.includes('10:00:03 update: extracover-feature-my-thing:7: oops') && !seen.some((l) => l.includes('half')), 'new lines follow; a line still being written waits for its end');
+    ok(seen.some((l) => l.startsWith('[Extra Cover] 10:00:05Z WARN') && l.includes('my-thing refused')) && !seen.some((l) => l.includes('other-pack')), "Extra Cover's lines about the feature are merged in, marked; others are left out");
+    fs.appendFileSync(flog, 'way' + NL);
+    f.poll();
+    ok(seen.includes('10:00:04 halfway'), 'the finished line then shows whole');
+    fs.writeFileSync(flog, '11:30:00 setup: again' + NL);
+    f.poll();
+    ok(seen.includes('── 11:30 ──') && seen.includes('11:30:00 setup: again'), 'a rotated log is read from the top; a long gap is marked as a new session');
+    const sum = f.stop();
+    ok(/1 error\(s\), 1 warning\(s\)/.test(sum), `the summary counts what was seen (${sum})`);
+    const g = [];
+    const v = LV.viewer({ id: 'my-thing', say: (l) => g.push(l), grep: 'BAT' });
+    v.feature('10:00:00 sounds: bat (played)'); v.feature('10:00:01 sounds: wicket (played)');
+    ok(g.length === 1 && g[0].includes('bat'), '--grep keeps matching lines, any case');
+    const ESC = String.fromCharCode(27);
+    ok(LV.render('error', 'x', true) === `${ESC}[31mx${ESC}[0m` && LV.render('error', 'x', false) === 'x' && !LV.useColor({ isTTY: true }, { NO_COLOR: '' }), 'colour only on a terminal, never with NO_COLOR');
+  }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

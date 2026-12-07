@@ -79,6 +79,76 @@ found the first time the game uses it). In tests, `f.sounds()` lists what
 your feature asked to play; time there moves with the `dt` you pass
 `f.update`.
 
+`ctx.sound.stop(name, fade)` stops the copies of that sound **your feature**
+started (`name` nil: all of them), fading over `fade` seconds (0-5, default
+0.3). It never stops the game's own copy of a sound. `ctx.sound.isPlaying(name)`
+says whether any copy of it is playing, the game's included. Extra Cover stops
+your sounds at a reset, when the feature switches off, and when it leaves a
+match it may run in, so a loop you start cannot outlive the match.
+
+```lua
+local snd
+function M.setup(ctx) snd = ctx.sound end
+function M.onGameEvent(name)
+  if name == "BoundaryCrossEvent" and not snd.isPlaying("Select") then snd.play("Select") end
+end
+function M.reset() snd.stop() end   -- optional: Extra Cover stops them at a reset too
+```
+
+In tests, `f.playing()` lists your sounds still playing, `f.finishSound(name)`
+ends one as the game would, and `f.gameSound(name, true)` pretends the game is
+playing a sound of its own.
+
+### A debug panel
+
+With `"debug": true`, `ctx.debug` shows what your feature is doing in a panel
+Extra Cover draws in the top-left corner, with Extra Cover's name and your
+feature's name and version on it:
+
+```lua
+function M.update(dt, self)
+  ctx.debug.set("ball", ball)              -- a row: name and value (16 rows at most)
+end
+function M.onGameEvent(name)
+  ctx.debug.note(name)                     -- a line in the last 5, with the time
+end
+```
+
+Extra Cover adds rows of its own: the feature's state (running, waiting for
+an allowed match, switched off and why), its errors and the time it takes.
+`ctx.debug.clear(key)` removes a row (no key: all of them), `ctx.debug.show(false)`
+hides the panel, `ctx.debug.on()` says whether the panel is built in. The panel
+is built only while developer mode is on in Extra Cover: players never see
+it, and `ctx.debug` does nothing for them, so you can leave the calls in. Several
+features' panels stack. In tests, `f.debug()` returns its rows and notes.
+
+### Your own sounds
+
+A feature can bring up to 3 sounds of its own: WAV files in `data/`, named in
+`feature.json`:
+
+```json
+"sounds": { "whoosh": "whoosh.wav", "sting": "sting.wav" }
+```
+
+Play one with `ctx.sound.play("whoosh")`; `stop` and `isPlaying` work on it too.
+Names are lowercase letters, digits and `_` (up to 24, not starting `sfx`), so
+they never clash with the game's. The game cannot play an audio file, only its
+own sound events, so Extra Cover puts each sound into one of three game sounds
+that are almost never heard (the side-swap sounds of local multiplayer) and
+plays that. So:
+
+- own sounds play **in matches** (the match's sound system plays them);
+- at most 3 own sounds are in the game at once, across every installed
+  feature: a fourth is refused, naming the features that have them;
+- in local multiplayer, swapping sides plays your sound instead.
+
+A sound is a plain WAV: 8 to 32-bit (or 32-bit float), mono or stereo,
+8 to 96 kHz, up to 10 seconds. Extra Cover turns it into the game's own format
+(stereo, 44.1 kHz) at install; `ec-feature check` makes the same conversion
+and refuses a file it could not use. Keep it short and not too loud: the
+review listens to every one.
+
 ### Settings players can change
 
 Each entry in `controls` names a setting and how Extra Cover shows it. The
@@ -105,6 +175,26 @@ A player's choice reaches your code in `ctx.settings`, like any setting.
 Extra Cover only ever passes a value inside the control (a number in range,
 `true`/`false`, one of the choices), so make sure every value in range is
 safe: the signing review checks it.
+
+### Files of its own
+
+`"files": true` gives `ctx.files`: a folder of the feature's own on the
+player's PC, for records, caches, or files the player writes for it (a
+player can open the folder from the feature's panel). Only that folder:
+names are a-z, 0-9, `_` and `-` with an optional `.extension`, never a path.
+Writes are whole (never half a file). Limits are in
+[REFERENCE.md](REFERENCE.md#ctxfiles). Anything read back may have been
+edited by hand: check it.
+
+### Pictures
+
+`"pictures": true` gives `ctx.pictures`. `fromPixels(engine, w, h, rgba)`
+turns 4-byte pixels into a picture an `image` prop can show;
+`readPixels(engine, texture)` gives a texture's pixels back (for example a
+render you made with the game's renderer, to cut its background out).
+Both take a few frames: the call returns a handle whose `state` turns
+`"ready"` or `"failed"`. Extra Cover does the work through the game's own
+file system and frees every picture at the feature's reset.
 
 ## hooks.json
 
@@ -197,6 +287,27 @@ runner does the same.
 If a game update moves or changes the class, Extra Cover says your feature
 needs an update instead of installing it.
 
+### Setting game fields
+
+`writes` lists the game fields the feature may set, with
+`ctx.game.set(object, field, value)`: for example a flag on a renderer, or
+a value on an event the game has queued. Each one is read in the review.
+Extra Cover remembers the game's own value and puts it back at the
+feature's reset, when it switches off, and when an offline-only feature
+finds itself in an online match, unless the game changed the field since.
+Never set a game field any other way.
+
+### Modules and data files
+
+Code can be split over several files: `src/feature.lua` and modules
+`src/<name>.lua`, which it loads with `use("name")` (once, the first time;
+`use` returns what the module returned). Every file must compile on its
+own. Extra Cover joins them in a fixed order; messages from tests name the
+file and line they came from.
+
+Files in `data/` (tables, text, small binaries) travel in the pack and come
+back with `ctx.data.read(name)`, byte for byte.
+
 ## ui.json: UI edits
 
 Optional. Edits your feature makes to the game's own interface (XAML, drawn
@@ -239,11 +350,18 @@ How it applies:
 - Not allowed in an edit: a DTD or `<!ENTITY`, processing instructions
   (`<?`), `x:Code`, control characters.
 - Limits: 128 edits, 16 files, 512 KB of edits in all.
-- **One owner per game file.** If a HUD pack, a scenario's screens or another
-  feature already changes a file you edit, Extra Cover refuses to install
-  yours and names the other one. Edit as few files as you can.
-- A feature with UI edits still has its Lua module and `hooks.json`; a
-  feature made only of UI edits is not possible yet.
+- **Sharing a file with score HUD packs and other features.** Score HUD
+  packs (and a scenario's screens) go in first, then each feature's edits,
+  on the file as everything before them left it. Several packs can change
+  one file as long as they change different parts of it. When another pack
+  changed the text one of your edits finds (it is gone, or now there twice),
+  Extra Cover refuses to install yours and names the other pack.
+- To share well:
+  - Make each `find` the smallest text that is still unique: an element's
+    opening tag with its `x:Name` is ideal.
+  - Prefer `before` and `after` to `replace`. Adding next to an element
+    leaves the element for others to find; replacing a large block takes the
+    whole block away from them.
 
 Don't write the edits by hand. Copy the game file into `game/` twice (a stock
 copy and one you edit), edit yours, then:
