@@ -273,6 +273,34 @@ try {
     const badT = cli('check', pT);
     ok(/fast: true or false/.test(badT.stdout + badT.stderr), 'fast is true or false');
 
+    // ctx.sound in tests: play, stop (only its own), isPlaying (the game's too), a reset stops its sounds
+    const pS = path.join(tmp, 'pS');
+    cli('init', 'p-snd', pS);
+    const fjS = JSON.parse(fs.readFileSync(path.join(pS, 'feature.json'), 'utf8'));
+    fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fjS, sound: true }));
+    fs.writeFileSync(path.join(pS, 'src', 'feature.lua'), 'local M = {}\nlocal s\nfunction M.setup(ctx) s = ctx.sound end\nfunction M.api() return s end\nreturn M\n');
+    fs.writeFileSync(path.join(pS, 'test', 'feature_test.lua'), [
+      'test("sounds", function()',
+      '  local f = load_feature{}',
+      '  local s = f.module.api()',
+      '  expect(s.play("Crowd")) expect(s.play("Whoosh"))',
+      '  expect_eq(table.concat(f.playing(), ","), "Crowd,Whoosh")',
+      '  expect(s.isPlaying("Crowd"))',
+      '  expect(s.stop("Crowd", 1))',
+      '  expect_eq(s.isPlaying("Crowd"), false)',
+      '  f.gameSound("Crowd", true)',
+      '  expect(s.isPlaying("Crowd"), "the game\'s own copy counts")',
+      '  f.finishSound("Whoosh")',
+      '  expect_eq(#f.playing(), 0)',
+      '  s.play("Whoosh") f.reset()',
+      '  expect_eq(#f.playing(), 0, "a reset stops what the feature plays")',
+      '  expect_eq(s.stop("os.exit()"), false)',
+      '  expect_eq(table.concat(f.stops(), ","), "Crowd")',
+      'end)',
+    ].join('\n'));
+    const ts = cli('test', pS);
+    ok(ts.status === 0 && /1 passed, 0 failed/.test(ts.stdout), `ctx.sound play, stop and isPlaying in tests (${ts.stdout.trim().split('\n').slice(-2).join(' | ')} ${ts.stderr})`);
+
     // pictures in data/: a PNG reaches tests as pixels (ctx.data.image), and
     // check refuses one Extra Cover could not read
     const pP = path.join(tmp, 'pP');

@@ -69,6 +69,8 @@ use = use
 ---nothing. At most 8 a second.
 ---@class ExtraCoverSound
 ---@field play fun(name: string): boolean, string?  false and a reason if it did not ask (bad name, too many, the player not running yet).
+---@field stop fun(name?: string, fade?: number): boolean, string?  Stops the copies your feature started (nil: all of yours), fading over fade seconds (0-5, default 0.3). Never the game's own.
+---@field isPlaying fun(name: string): boolean  Any copy of that sound, the game's included.
 
 ---Sets a property hooks.json "props" added to one of the game's view models,
 ---on a view model the game passed your code. The value is converted to the

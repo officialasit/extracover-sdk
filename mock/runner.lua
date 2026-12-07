@@ -131,18 +131,41 @@ local function load_feature(opts)
 	end
 	-- ctx.sound, with Extra Cover's checks: a plain sound name, at most 8 a
 	-- second. Time here moves only with the dt you pass f.update. What it would
-	-- play: f.sounds(). (In the game a name it does not know plays nothing.)
-	local now, sounds = 0, {}
+	-- play: f.sounds(); what is still playing of its own: f.playing() (a sound
+	-- plays until stopped, until f.finishSound(name), or until a reset). The
+	-- game's own sounds for isPlaying: f.gameSound(name, true/false). (In the
+	-- game a name it does not know plays nothing.)
+	local now, sounds, own, gameSounds, stops = 0, {}, {}, {}, {}
+	local function soundName(name) return type(name) == "string" and #name <= 48 and name:match("^%a[%w_]*$") ~= nil end
 	if cfg.sound then
 		local window, count = -1, 0
-		ctx.sound = { play = function(name)
-			if type(name) ~= "string" or #name > 48 or not name:match("^%a[%w_]*$") then return false, "a sound is one of the game's sound names" end
-			if now - window >= 1 then window, count = now, 0 end
-			if count >= 8 then return false, "at most 8 sounds a second" end
-			count = count + 1
-			sounds[#sounds + 1] = name
-			return true
-		end }
+		ctx.sound = {
+			play = function(name)
+				if not soundName(name) then return false, "a sound is one of the game's sound names" end
+				if now - window >= 1 then window, count = now, 0 end
+				if count >= 8 then return false, "at most 8 sounds a second" end
+				count = count + 1
+				sounds[#sounds + 1] = name
+				if #own >= 32 then table.remove(own, 1) end
+				own[#own + 1] = name
+				return true
+			end,
+			-- only the sounds this feature started; nil = all of them; fade 0-5 s
+			stop = function(name, fade)
+				if name ~= nil and not soundName(name) then return false, "stop(name) takes one of the game's sound names, or nothing for all of yours" end
+				local keep = {}
+				for _, n in ipairs(own) do if name ~= nil and n ~= name then keep[#keep + 1] = n end end
+				own = keep
+				stops[#stops + 1] = name or "*"
+				return true
+			end,
+			isPlaying = function(name)
+				if not soundName(name) then return false end
+				if gameSounds[name] then return true end
+				for _, n in ipairs(own) do if n == name then return true end end
+				return false
+			end,
+		}
 	end
 	-- ctx.ui, with Extra Cover's checks: only the properties hooks.json "props"
 	-- adds, on a view model of that class, the value converted to its type. Make
@@ -382,6 +405,10 @@ local function load_feature(opts)
 	function f.pictures() local working = 0 for _ in pairs(jobs) do working = working + 1 end return { alive = nAlive, working = working } end
 	function f.files() local out = {} for k, v in pairs(owned) do out[k] = v end return out end
 	function f.sounds() local out = {} for i, v in ipairs(sounds) do out[i] = v end return out end
+	function f.playing() local out = {} for i, v in ipairs(own) do out[i] = v end return out end
+	function f.stops() local out = {} for i, v in ipairs(stops) do out[i] = v end return out end
+	function f.finishSound(name) local keep = {} for _, n in ipairs(own) do if n ~= name then keep[#keep + 1] = n end end own = keep end
+	function f.gameSound(name, on) gameSounds[name] = on and true or nil end
 	function f.viewModel(class)
 		local d = props[class]
 		if not d then error("f.viewModel: hooks.json props adds nothing to " .. tostring(class), 2) end
@@ -395,7 +422,7 @@ local function load_feature(opts)
 	function f.stored() local out = {} for k, v in pairs(data) do out[k] = v end return out end
 	-- Calls as the hooks make them; an error counts like it would in the game.
 	local stopped
-	local function stop(why) if not stopped then stopped = why errors = errors + 1 log[#log + 1] = "switched off: " .. why restore() freePictures() end end
+	local function stop(why) if not stopped then stopped = why errors = errors + 1 log[#log + 1] = "switched off: " .. why restore() freePictures() own = {} end end
 	function f.stopped() return stopped end
 	local function call(name, ...)
 		if stopped then return end
@@ -408,7 +435,7 @@ local function load_feature(opts)
 	end
 	function f.update(dt, ...) now = now + (tonumber(dt) or 0) call("update", dt, ...) end
 	function f.event(name, ...) call("onEvent", name, ...) end
-	function f.reset() if stopped then return end errors = 0; restore(); freePictures(); call("reset") end
+	function f.reset() if stopped then return end errors = 0; restore(); freePictures(); own = {}; call("reset") end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
 	function f.gameEvent(name, ...) call("onGameEvent", name, ...) end
 	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
