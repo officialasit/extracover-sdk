@@ -584,7 +584,10 @@ try {
   const ecData = path.join(tmp, 'appdata', 'extra-cover');
   fs.mkdirSync(ecData, { recursive: true });
   fs.writeFileSync(path.join(ecData, 'settings.json'), JSON.stringify({ gamePath: gameDir }));
-  ok(Game.findGame({ APPDATA: path.join(tmp, 'appdata') }) === path.resolve(gameDir), 'the game is the one Extra Cover found');
+  // Extra Cover saves only a drive-letter game path, so findGame accepts only
+  // one: on Linux (CI, cloud sessions) the temp folder has none.
+  if (process.platform === 'win32') ok(Game.findGame({ APPDATA: path.join(tmp, 'appdata') }) === path.resolve(gameDir), 'the game is the one Extra Cover found');
+  else ok(Game.findGame({ APPDATA: path.join(tmp, 'appdata') }) === null, 'a game path without a drive letter is never taken from Extra Cover\'s settings');
   ok(Game.findGame({ EC_GAME: gameDir }) === path.resolve(gameDir), 'or EC_GAME');
   let gameErr = null; try { Game.findGame({ EC_GAME: tmp }); } catch (e) { gameErr = e; }
   ok(gameErr instanceof Game.GameError, 'an EC_GAME without the game is refused');
