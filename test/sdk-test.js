@@ -673,6 +673,16 @@ try {
       const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json'));
       ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
     }
+    // the line hook example placed in a stand-in game file, as check does with game/ pulled
+    const wf = path.join(tmp, 'wage-floor');
+    fs.cpSync(path.join(EX, 'wage-floor'), wf, { recursive: true });
+    fs.mkdirSync(path.join(wf, 'game', 'lua', 'career'), { recursive: true });
+    fs.writeFileSync(path.join(wf, 'game', 'lua', 'career', 'example_offer.lua'), [
+      'ExampleOffer = {}', 'function ExampleOffer.make(arg_7_0, arg_7_1)', '\tlocal var_7_2 = arg_7_0.multiplier or 1',
+      '\tlocal var_7_4 = arg_7_1:baseWage() * var_7_2', '\treturn { wage = var_7_4 }', 'end', 'return ExampleOffer', ''].join('\r\n'));
+    const wc = cli('check', wf);
+    ok(wc.status === 0 && /1 line hook\(s\) in career\/example_offer\.lua/.test(wc.stdout) && /Hooks fit your game's files/.test(wc.stdout) && /line 4/.test(wc.stdout),
+      `the line hook example lands in a game file with other numbers (${(wc.stdout + wc.stderr).trim().split('\n').slice(-4).join(' | ')})`);
   }
 
   // ---------------------------------------------------------------- the library (ec-feature add)

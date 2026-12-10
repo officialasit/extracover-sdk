@@ -12,11 +12,12 @@ Small, complete features. Each passes `ec-feature check` and
 | [pitch-report-accent](pitch-report-accent/) | A feature made only of UI edits (`ui.json`, no Lua) |
 | [pitch-wind-note](pitch-wind-note/) | Your own value in a game screen (`props`, `ctx.ui.set`, `ui.json`) and the game's own sounds (`sound`) |
 | [pitch-tips](pitch-tips/) | Modules (`src/<name>.lua`, `use`), data files (`data/`, `ctx.data`) and a folder of its own (`files`) |
+| [wage-floor](wage-floor/) | Changing one value in the middle of a game function (`lines`, `line(name, ...)`) |
 
 Game file and function names in the examples are placeholders, except the
-game event names, which the game really uses, and the two pitch examples:
-and pitch-tips: their game file, class, function, XAML file and the text their edits find
-are the game's own. Find real targets in your own
+game event names, which the game really uses, and the pitch examples
+(pitch-report-accent, pitch-wind-note and pitch-tips): their game file, class,
+function, XAML file and the text their edits find are the game's own. Find real targets in your own
 game files: [docs/FINDING_HOOKS.md](../docs/FINDING_HOOKS.md).
 
 Copy one to start: `cp -r examples/steady-hands my-feature`, then change its

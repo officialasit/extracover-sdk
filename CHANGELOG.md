@@ -64,6 +64,9 @@ All notable changes to the Extra Cover SDK. The format follows
 - The game index `game pull` makes is shared by every feature folder
   (`%LOCALAPPDATA%\Extra Cover SDK\cache`): a second feature pulls in about a second.
 
+- `examples/wage-floor`: a complete feature with a line hook, and
+  `docs/TROUBLESHOOTING.md`: what each message means and what to do.
+
 ### Fixed
 - Tests follow Extra Cover's rules more closely: 25 errors switch the
   feature off until a reset (`f.off()`); a reset clears the error count but
