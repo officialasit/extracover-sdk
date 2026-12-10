@@ -46,6 +46,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
 | `pictures` | boolean | `true` gives `ctx.pictures`. |
 | `debug` | boolean | `true` gives `ctx.debug`, a panel Extra Cover draws while developer mode is on. |
+| `input` | list | 1-8 keys or buttons the feature reacts to during matches: keyboard `a`-`z`, `0`-`9`, `F1`-`F12`; pad `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3` (never `start`, the game's pause). Gives `onInput(name)` and `ctx.input.down(name)`. |
 | `sounds` | object | 1-3 of your own sounds, name → a `.wav` in `data/` (name `^[a-z][a-z0-9_]{0,23}$`, not `sfx…`). Played with `ctx.sound.play(name)` in matches. WAV: 8-32 bit or float, mono/stereo, 8-96 kHz, up to 10 s. |
 | `fast` | boolean | `true` keeps your code compiled by LuaJIT's JIT. Only for heavy loops (pixels, big tables): Extra Cover cannot stop a runaway loop in compiled code, so the review checks every loop is bounded. See Time. |
 
@@ -143,6 +144,7 @@ game file: a file a HUD pack or another feature changes is refused. Details:
 | `update(dt, ...)` | From an `update` hook. `dt`: seconds since the last update (0 the first time), then the game function's arguments (`self` first for a method). |
 | `onEvent(name, ...)` | From an `event` hook. |
 | `onGameEvent(name, event, ...)` | For each game event in `events`, with what the game passes. |
+| `onInput(name)` | Each press of a key or button in `input`, during a match (read once a frame). |
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
 | `postfix(name, results, ...)` | From a `postfix` hook. `results` is a copy with `results.n`. |
 | `line(name, ...)` | From a line hook: its `event`, then its `locals` in order. |
@@ -180,6 +182,7 @@ always gives the game's own behaviour.
 | `ctx.sound.play(name)` | Only with `"sound": true`. Asks the game's sound player to play one of its sound names (`^%a[%w_]*$`, up to 48); an unknown name plays nothing. At most 8 a second. Returns `true`, or `false` and a reason. |
 | `ctx.sound.stop(name, fade)` | Stops the copies of `name` your feature started (nil: all of yours), fading over `fade` seconds (0-5, default 0.3). Never the game's own copy. Extra Cover also stops them at a reset, a switch-off and when the feature leaves a match it may run in. |
 | `ctx.sound.isPlaying(name)` | Whether any copy of that sound is playing, the game's included. |
+| `ctx.input.down(name)` | Only with `input`. Whether that key or button is held, as of the last frame of a match. |
 | `ctx.debug.set(key, value)`, `.clear(key)`, `.note(text)`, `.show(on)`, `.on()` | Only with `"debug": true`. Rows (16, key 24 and value 80 characters) and the last 5 notes in Extra Cover's debug panel, top left, under its own rows (state, errors, time). Drawn only while developer mode is on; otherwise the calls do nothing. |
 | `ctx.debug.inspect(value, label)` | Only with `"debug": true`, in developer mode. The value as Lua text in the feature's log (6 levels, 100 entries a table, 6000 characters; functions and game objects as `nil` with a comment), under `label` (1-40 of letters, digits, `_ . -`; default `value`, at most 64 labels). Written again only when it changes. `ec-feature fixture` turns it into `test/fixtures.lua`. Returns false and a reason when not written. |
 | Own sounds | With `sounds` in feature.json, `play`, `stop` and `isPlaying` take your own names too. They play in matches, in place of the local multiplayer side-swap sounds; at most 3 in the game across all features. Without `"sound": true`, the game's own names are refused. |
@@ -307,6 +310,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...}, images = {...} }` as drawn (an image has `texture` (a name) or `picture`, and `x`, `y`, `w`, `h`, `alpha`) (needs `"overlay": true`). |
 | `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |
 | `f.inspected(label)` | What `ctx.debug.inspect` wrote: the latest text for `label`, or with no label every `{ label, text }` in order. |
+| `f.press(name)`, `f.hold(name, on)` | A press of one of the feature's `input` keys (calls `onInput`, with it held meanwhile); hold or let go of one for `ctx.input.down`. |
 | `f.debug()` | What the debug panel would show: `{ shown, rows = { {key, value}, ... }, notes }` (needs `"debug": true`). |
 | `f.playing()`, `f.stops()` | Your sounds still playing (until stopped, `f.finishSound(name)` or a reset); the names `stop` was called with (`*` for all). |
 | `f.finishSound(name)`, `f.gameSound(name, on)` | End one of your sounds as the game would; pretend the game is (or is not) playing one of its own, for `isPlaying`. |

@@ -114,6 +114,33 @@ In tests, `f.playing()` lists your sounds still playing, `f.finishSound(name)`
 ends one as the game would, and `f.gameSound(name, true)` pretends the game is
 playing a sound of its own.
 
+### Keys and buttons
+
+A feature can react to up to 8 keys or controller buttons, named in
+`feature.json`:
+
+```json
+"input": ["k", "triangle"]
+```
+
+```lua
+function M.onInput(name)                   -- each press, during a match
+  if name == "k" then showTable = not showTable end
+end
+function M.draw(canvas)
+  if ctx.input.down("triangle") then ... end   -- held right now
+end
+```
+
+Keyboard `a`-`z`, `0`-`9` and `F1`-`F12`; on a pad `cross`, `circle`,
+`square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`. Extra Cover reads
+them once a frame during a match, from the game's own keyboard and pad, so
+the game still gets every press too: pick keys the game does not use at that
+moment (a toggle on `k` is fine; `cross` while batting plays a shot as well).
+`start` is the game's pause and cannot be named. The review checks what each
+does is plain to the player. In tests, `f.press("k")` presses one and
+`f.hold("triangle", true)` holds one.
+
 ### A debug panel
 
 With `"debug": true`, `ctx.debug` shows what your feature is doing in a panel

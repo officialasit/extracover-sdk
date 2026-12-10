@@ -10,6 +10,7 @@
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
+---@field input? { down: fun(name: string): boolean }  Only with "input" in feature.json: whether one of its keys or buttons is held (as of the last frame of a match).
 ---@field sound? ExtraCoverSound  With "sound": true (the game's sounds) or "sounds" (your own) in feature.json.
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
 ---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
@@ -130,6 +131,8 @@ use = use
 ---Every frame of a match, with "overlay": true: draw with canvas (it does
 ---nothing outside this call; never keep it). dt: seconds since the last frame.
 ---@field draw? fun(canvas: ExtraCoverCanvas, dt: number)
+---Each press of a key or button feature.json "input" names, during a match.
+---@field onInput? fun(name: string)
 
 ---What a feature draws on, in 1920 x 1080 screen pixels (0, 0 top left).
 ---At most 64 boxes and 32 texts a frame; each call returns false past that.

@@ -658,6 +658,30 @@ try {
       ok(tI.status === 0 && /1 passed, 0 failed/.test(tI.stdout), `canvas.image in tests (${tI.stdout.trim().split('\n').filter((l) => /FAIL|passed|problem|-/.test(l)).join(' | ')} ${tI.stderr})`);
     }
 
+    // input: the keys and buttons feature.json names, onInput and ctx.input.down
+    {
+      const pK = path.join(tmp, 'pK');
+      cli('init', 'p-key', pK);
+      const fjK = JSON.parse(fs.readFileSync(path.join(pK, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: ['k', 'triangle'] }));
+      fs.writeFileSync(path.join(pK, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
+      fs.writeFileSync(path.join(pK, 'src', 'feature.lua'), 'local M = { got = {} }\nlocal input\nfunction M.setup(ctx) input = ctx.input end\nfunction M.onInput(name) M.got[#M.got + 1] = name .. (input.down("triangle") and "+" or "-") end\nreturn M\n');
+      fs.writeFileSync(path.join(pK, 'test', 'feature_test.lua'), [
+        'test("input", function()',
+        '  local f = load_feature{}',
+        '  f.press("k") f.hold("triangle", true) f.press("k") f.hold("triangle", false) f.press("triangle")',
+        '  expect_eq(table.concat(f.module.got, ","), "k-,k+,triangle+")',
+        '  expect_eq(f.ctx.input.down("triangle"), false)',
+        '  expect(not pcall(f.press, "j"))',
+        'end)',
+      ].join('\n'));
+      const tK = cli('test', pK);
+      ok(tK.status === 0 && /1 passed, 0 failed/.test(tK.stdout) && /input: k, triangle: react to keys or controller buttons/.test(tK.stdout), `input in tests: f.press, f.hold, ctx.input.down, and check notes it (${tK.stdout.trim().split('\n').slice(-3).join(' | ')} ${tK.stderr})`);
+      fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: ['start', 'k', 'k'] }));
+      const cK = cli('check', pK);
+      ok(cK.status !== 0 && /"start" is not a key or button/.test(cK.stdout) && /each key once/.test(cK.stdout), 'check refuses start and repeated keys');
+    }
+
     // init --ui: a feature made only of UI edits, nothing of Lua to delete
     const pUi = path.join(tmp, 'ui-start');
     const initUi = cli('init', 'ui-start', pUi, '--ui');

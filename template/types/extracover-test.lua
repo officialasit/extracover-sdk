@@ -82,6 +82,8 @@ function load_feature(opts) end
 ---@field finishSound fun(name: string)  End one of your sounds, as the game would.
 ---@field gameSound fun(name: string, on: boolean)  Pretend the game is (or is not) playing one of its own, for isPlaying.
 ---@field debug fun(): { shown: boolean, rows: { [1]: string, [2]: any }[], notes: string[] }  What the debug panel would show (needs "debug": true).
+---@field press fun(name: string): any  A press of a key or button feature.json "input" names: calls onInput(name), with it held meanwhile.
+---@field hold fun(name: string, on?: boolean)  Hold (or let go of) one of the feature's keys, for ctx.input.down.
 ---@field inspected fun(label?: string): string|{ [1]: string, [2]: string }[]|nil  What ctx.debug.inspect wrote: the latest text for a label, or every { label, text }.
 ---@field engine fun(): table  A pretend game engine, for ctx.pictures.
 ---@field texture fun(w: integer, h: integer, pixels: string): table  A pretend game texture (w x h x 4 bytes), for ctx.pictures.

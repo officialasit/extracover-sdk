@@ -193,6 +193,14 @@ local function load_feature(opts)
 	-- ctx.debug, with Extra Cover's limits (16 rows, keys 24 and values 80
 	-- characters, the last 5 notes). In the game the panel shows only in
 	-- developer mode; here f.debug() returns what it would show.
+	-- ctx.input: the keys and buttons feature.json "input" names. In the game
+	-- Extra Cover reads them each frame of a match; here f.press(name) is a
+	-- press (onInput, with the key held during it) and f.hold(name, on) holds one.
+	local held, inputNames = {}, {}
+	for _, k in ipairs(cfg.input or {}) do inputNames[k] = true end
+	if cfg.input and #cfg.input > 0 then
+		ctx.input = { down = function(name) return type(name) == "string" and held[name] == true end }
+	end
 	local dbg = { rows = {}, order = {}, notes = {}, shown = true, last = {}, labels = 0, inspected = {} }
 	if cfg.debug then
 		local function txt(v, n) return (tostring(v == nil and "" or v):gsub("%c", " "):sub(1, n)) end
@@ -616,6 +624,18 @@ local function load_feature(opts)
 		run(name, fn, hk, ...)
 	end
 	local function call(name, ...) return callH(nil, true, name, ...) end
+	function f.press(name)
+		if not inputNames[name] then error("f.press: feature.json \"input\" does not name " .. tostring(name), 2) end
+		local was = held[name]
+		held[name] = true
+		local out = call("onInput", name)
+		held[name] = was
+		return out
+	end
+	function f.hold(name, on)
+		if not inputNames[name] then error("f.hold: feature.json \"input\" does not name " .. tostring(name), 2) end
+		held[name] = on ~= false or nil
+	end
 	-- a reset, as at the start of a match: what the feature changed goes back,
 	-- its error count and an error switch-off are cleared (a time stop is not)
 	local function doReset() undo() errors = 0 off = stopped ~= nil hookErrors, hookOff = {}, {} call("reset") end

@@ -22,6 +22,10 @@ All notable changes to the Extra Cover SDK. The format follows
   of the game's own UI textures by name or a picture made with
   `ctx.pictures`; 16 a frame. Held in Extra Cover until it has been seen in
   game (until then it returns false, "not switched on"); tests draw it.
+- **Keys and buttons (`input`)**: a feature names up to 8 keys or pad
+  buttons in feature.json and gets `onInput(name)` for each press during a
+  match and `ctx.input.down(name)`; tests use `f.press` and `f.hold`.
+  Capability `input`.
 
 ### Fixed
 - Commands piped into a program that stops reading (`| head`) end quietly
