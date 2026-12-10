@@ -65,6 +65,21 @@ All notable changes to the Extra Cover SDK. The format follows
   (`%LOCALAPPDATA%\Extra Cover SDK\cache`): a second feature pulls in about a second.
 
 ### Fixed
+- Tests follow Extra Cover's rules more closely: 25 errors switch the
+  feature off until a reset (`f.off()`); a reset clears the error count but
+  not a time stop; the 5-second share limit applies as well as the
+  1-second one; a hook with `reset: true` resets first; `f.match{ offline =
+  false }` leaves the offline match, so only `runsIn: "anywhere"` hooks
+  reach the feature and a reset waits. `ctx.offline` in tests needs a plain
+  offline `gameMode` (such as `"Career"`), as in the game: a table with none
+  now gives `false`.
+- Line hooks: `at` keeps the kind of a numbered name (`var_` never matches
+  `arg_`), a name written twice must be the same local, a line hook cannot
+  sit after a `return` or inside a statement that runs on to the next line,
+  and `canReturn` is refused inside a nested function.
+- UI edits: addresses written with character references, `//server` paths
+  and `pack://siteoforigin` are refused, as are characters XML does not
+  allow, `]]>` in text and `--` in a comment.
 - The mock's `f.viewModel` started `bool` properties at `0`; they start
   `false`, as in Extra Cover.
 - `game pull` works with the shared cache on another drive (a feature folder
@@ -82,7 +97,7 @@ All notable changes to the Extra Cover SDK. The format follows
   a fuller list of what a feature cannot do.
 - FINDING_HOOKS.md: backups that hold a hand-installed mod.
 - [docs/PORTING.md](docs/PORTING.md): porting an existing mod, from the first
-  port (Match Center & Playing XI): each habit of a hand-installed mod and
+  port: each habit of a hand-installed mod and
   what replaces it, holding a game step open with `"skip"`, changing one
   request through a stand-in that forwards every other call as the real
   object, timing without `dt`, and what a feature cannot do.

@@ -70,7 +70,7 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 | `writes` | array | Optional, 1-16 game field names `^[A-Za-z_][A-Za-z0-9_]{0,47}$` that `ctx.game.set` may change. Never a name starting `__`, a Lua keyword, a blocked name or `setmetatable`. Gives `ctx.game`. |
 | `tune` | array | Optional, 1-16 `{ "file": "<game data file>.lua", "values": { "Name.field[2].x": value } }`, at most 256 values in all. Each value is set every time the game loads that file, only where the game's own value has the same type (a number stays a number). Values: finite numbers, true/false, or up to 64 letters, digits, spaces, `.`, `_` and `-`. Only presentation data: files under `intermediatelua/visualconfig/` or `intermediatelua/lighting/`, and `design/matchsettingstile_config.lua`; never gameplay config, because it applies in every mode, online included. `check` reads each path in `game/lua` and reports any the file does not have. |
 | `imports` | array | Optional, 1-16 game modules (never `core.foundation.*`, the game's loader), as the game's `import()` names them (`^[a-z0-9_-]+(\.[a-z0-9_-]+){1,6}$`, e.g. `rendering.scene.thumbnail_factory`). Extra Cover loads each with the game's own `load()` the first time the feature uses it, and the feature reads it by its last part (`thumbnail_factory`), read-only. The last parts must differ, be plain names and not blocked names. For modules the hooked files do not already import. |
-| `props` | array | Optional, 1-4 `{ "file", "class", "add" }`: `file` a game Lua path, `class` `^[A-Za-z_][A-Za-z0-9_]{0,63}$` made there with `ns.Class` (each once), `add` 1-128 names `^Ec[A-Z][A-Za-z0-9_]{0,29}$` → `"string"`, `"bool"`, `"number"`, `"int"` or `"image"`, new to the class. Up to 8 classes. Gives `ctx.ui`. |
+| `props` | array | Optional, 1-8 `{ "file", "class", "add" }`: `file` a game Lua path, `class` `^[A-Za-z_][A-Za-z0-9_]{0,63}$` made there with `ns.Class` (each once), `add` 1-128 names `^Ec[A-Z][A-Za-z0-9_]{0,29}$` → `"string"`, `"bool"`, `"number"`, `"int"` or `"image"`, new to the class. Up to 8 classes. Gives `ctx.ui`. |
 
 Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI edits: no Lua, so no settings, controls, store, overlay, sound, files, pictures, writes or data.
 
@@ -101,12 +101,12 @@ The same target may be hooked once `before` and once `after`, in each file.
 
 | Field | Rule |
 |---|---|
-| `at` | One line of the game file, or part of one, 1-160 characters, matched with numbered names ignored. Found exactly once in `target` (or, with no `target`, in the file). |
+| `at` | One line of the game file, or part of one, 1-160 characters, matched with the numbers of numbered names ignored (their kind, `var`/`arg`/`iter`, kept). Found exactly once in `target` (or, with no `target`, in the file). Where a statement ends (`after`) or starts (`before`). |
 | `side` | `"before"` or `"after"` the line. |
 | `target` | Optional. The function the line is in, as for a hook. Required with `canReturn`. |
 | `locals` | Optional, at most 8 numbered names `^(var\|arg\|iter)_\d+_\d+$`, each once: names in `at`, or `arg_N_K` arguments of `target` (K: position, 0 first). Mapped to your game's names by position. `before` a line, never a name that line declares. |
 | `event` | Required, `^[A-Za-z][A-Za-z0-9]{0,31}$`. |
-| `canReturn` | Optional `true`: `line` may answer `"return"`. |
+| `canReturn` | Optional `true`: `line` may answer `"return"`. The line must be in `target` itself, not in a function written inside it. |
 | `optional`, `runsIn` | As for a hook. |
 
 The line with Extra Cover's call in it must compile and every local must be a
@@ -180,7 +180,7 @@ always gives the game's own behaviour.
 | `ctx.debug.set(key, value)`, `.clear(key)`, `.note(text)`, `.show(on)`, `.on()` | Only with `"debug": true`. Rows (16, key 24 and value 80 characters) and the last 5 notes in Extra Cover's debug panel, top left, under its own rows (state, errors, time). Drawn only while developer mode is on; otherwise the calls do nothing. |
 | Own sounds | With `sounds` in feature.json, `play`, `stop` and `isPlaying` take your own names too. They play in matches, in place of the local multiplayer side-swap sounds; at most 3 in the game across all features. Without `"sound": true`, the game's own names are refused. |
 | `ctx.now()` | Seconds (a real-time clock), for timing where a hook gives no `dt`. |
-| `ctx.offline(matchInData)` | true for an ordinary offline match (not online, co-op, ranked, nets, a tutorial or training), by the same test Extra Cover uses for every offline feature. For a hook with `runsIn: "anywhere"` handed the match data. In tests: true unless the table sets one of those flags. |
+| `ctx.offline(matchInData)` | true for an ordinary offline match (not online, co-op, ranked, nets, a tutorial or training), by the same test Extra Cover uses for every offline feature. For a hook with `runsIn: "anywhere"` handed the match data. In tests too: it needs a `gameMode` that is one of the plain offline modes (its name, such as `"Career"` or `"Casual"`). |
 | `ctx.game.set(obj, field, value)` | Only with `writes`. Sets one of the listed fields on a game object. Values: nil, true/false, finite numbers, text up to 4096, or a plain table of those up to 2 levels and 64 entries (copied). Put back at the feature's reset, when it switches off, and when an offline-only feature leaves an ordinary offline match, unless the game changed it since. Returns `true`, or `false` and a reason. |
 | `ctx.files` | Only with `"files": true`. Below. |
 | `ctx.data.read(name)`, `ctx.data.list()` | Only with a `data/` folder. A data file's bytes (or nil and a reason); the sorted names. |
@@ -273,7 +273,7 @@ shown. Outside `draw` the canvas does nothing.
   it writes a `cost:` line (calls, milliseconds a second, the slowest call).
   Your code runs without the JIT so a runaway loop can be stopped, unless
   `feature.json` says `"fast": true`. `ec-feature test` applies the same
-  1-second limit (`f.stopped()`).
+  limits (`f.stopped()`).
 - Two features may change the same game field: each one's value is put back
   in order, ending at the game's own.
 - Keep match state in the module's own tables and clear it in `reset()`.
@@ -294,7 +294,8 @@ shown. Outside `draw` the canvas does nothing.
 | | |
 |---|---|
 | `f.module`, `f.ctx`, `f.log` | The module, its ctx, the lines it logged. |
-| `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. `f.reset()` also puts back what `ctx.game.set` wrote and frees pictures, as Extra Cover does. |
+| `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. `f.reset()` also puts back what `ctx.game.set` wrote, frees pictures and clears the error count and a switch-off after errors, as Extra Cover does. When every hook calling this way (for `f.event`, with this event) has `reset: true`, the call resets first. |
+| `f.match{ offline = false }` | Leave the ordinary offline match tests start in (a menu, an online, ranked or co-op match, nets…). Then, as in the game, only calls from hooks with `runsIn: "anywhere"` reach the feature (unless `feature.json` says `"runsIn": "anywhere"`), what `ctx.game.set` wrote goes back at once, and a reset that comes meanwhile waits for the next call that may act. `f.match{ offline = true }` comes back. |
 | `f.prefix(name, ...)`, `f.postfix(name, results, ...)`, `f.line(name, ...)` | The answer Extra Cover would act on, or nothing. For `f.line`, pass the locals in `hooks.json` order; `"return"` counts only for a line hook with `canReturn`. |
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...} }` as drawn (needs `"overlay": true`). |
@@ -306,8 +307,9 @@ shown. Outside `draw` the canvas does nothing.
 | `f.pictures()` | `{ alive, working }`. Pictures turn ready at the next hook call. |
 | `f.files()` | A copy of the files the feature wrote (needs `"files": true`; start with `load_feature{ files = {...} }` for files a player put there). |
 | `f.viewModel(class)` | A pretend view model of a `props` class, its properties at their defaults (needs `props`). |
-| `f.errors()` | Errors so far. |
-| `f.stopped()` | Why the feature was switched off for taking too long (a call past 1 s), or nil. After that no call reaches it, as in the game. |
+| `f.errors()` | Errors so far. 25 switch the feature off until the next reset. |
+| `f.off()` | Whether the feature is switched off (after 25 errors, or for taking too long). |
+| `f.stopped()` | Why the feature was switched off for taking too long (a call past 1 s, or more than half the time over 5 s), or nil. After that no call reaches it, a reset included, as in the game. |
 
 ## Game updates
 

@@ -271,10 +271,50 @@ try {
     const pT = path.join(tmp, 'pT');
     cli('init', 'p-time', pT);
     fs.writeFileSync(path.join(pT, 'src', 'feature.lua'), 'local M = { calls = 0 }\nfunction M.update() M.calls = M.calls + 1 if M.spin then while true do pcall(function() while true do end end) end end end\nreturn M\n');
-    fs.writeFileSync(path.join(pT, 'test', 'feature_test.lua'), 'test("a runaway loop is stopped", function()\n  local f = load_feature{}\n  f.update(0)\n  f.module.spin = true\n  f.update(0)\n  f.update(0)\n  f.reset()\n  expect_eq(f.module.calls, 2, "no call after the stop")\n  expect(f.stopped() and f.stopped():find("update took"), tostring(f.stopped()))\n  expect_eq(f.errors(), 1)\nend)\n');
+    fs.writeFileSync(path.join(pT, 'test', 'feature_test.lua'), 'test("a runaway loop is stopped", function()\n  local f = load_feature{}\n  f.update(0)\n  f.module.spin = true\n  f.update(0)\n  f.update(0)\n  expect_eq(f.errors(), 1)\n  f.reset()\n  f.update(0)\n  expect_eq(f.module.calls, 2, "no call after the stop, a reset included")\n  expect(f.stopped() and f.stopped():find("update took"), tostring(f.stopped()))\n  expect(f.off(), "still off")\nend)\n');
     const tStart = Date.now();
     const tt = cli('test', pT);
     ok(tt.status === 0 && /1 passed, 0 failed/.test(tt.stdout) && Date.now() - tStart < 10000, `a runaway call is stopped in tests, as Extra Cover stops it (${tt.stdout.trim().split('\n').slice(-2).join(' | ')} ${tt.stderr})`);
+    // Extra Cover's rules in tests: 25 errors switch off until a reset, a hook
+    // with reset resets first, out of an offline match only runsIn "anywhere"
+    // hooks reach the feature and a reset waits, ctx.offline needs a plain mode
+    const pM = path.join(tmp, 'pM');
+    cli('init', 'p-match', pM);
+    const hjM = JSON.parse(fs.readFileSync(path.join(pM, 'hooks.json'), 'utf8'));
+    hjM.hooks.push({ target: 'ExampleHud.update', when: 'before', call: 'event', event: 'menu', runsIn: 'anywhere' });
+    fs.writeFileSync(path.join(pM, 'hooks.json'), JSON.stringify(hjM));
+    fs.writeFileSync(path.join(pM, 'src', 'feature.lua'), 'local M = { seen = {}, ups = 0 }\nlocal function note(s) M.seen[#M.seen + 1] = s end\nfunction M.update() M.ups = M.ups + 1 if M.boom then error("boom") end note("update") end\nfunction M.reset() note("reset") end\nfunction M.onEvent(e) note(e) end\nreturn M\n');
+    fs.writeFileSync(path.join(pM, 'test', 'feature_test.lua'), [
+      'test("a hook with reset resets first", function()',
+      '  local f = load_feature{}',
+      '  f.event("matchStart")',
+      '  expect_eq(table.concat(f.module.seen, ","), "reset,matchStart")',
+      'end)',
+      'test("out of an offline match", function()',
+      '  local f = load_feature{}',
+      '  f.match{ offline = false }',
+      '  f.update(0) f.event("menu") f.event("matchStart")',
+      '  f.match{ offline = true }',
+      '  f.update(0)',
+      '  expect_eq(table.concat(f.module.seen, ","), "menu,reset,update")',
+      'end)',
+      'test("25 errors switch off until a reset", function()',
+      '  local f = load_feature{}',
+      '  f.module.boom = true',
+      '  for _ = 1, 30 do f.update(0) end',
+      '  expect_eq(f.module.ups, 25) expect_eq(f.errors(), 25) expect(f.off())',
+      '  f.module.boom = false',
+      '  f.reset() f.update(0)',
+      '  expect(not f.off()) expect_eq(f.errors(), 0) expect_eq(f.module.ups, 26) expect_eq(f.stopped(), nil)',
+      'end)',
+      'test("ctx.offline needs a plain offline mode", function()',
+      '  local o = load_feature{}.ctx.offline',
+      '  expect_eq(o({}), false) expect_eq(o(nil), false) expect_eq(o({ gameMode = "Career" }), true)',
+      '  expect_eq(o({ gameMode = "Career", rankedMatch = true }), false) expect_eq(o({ gameMode = "Online" }), false)',
+      'end)',
+    ].join('\n') + '\n');
+    const tM = cli('test', pM);
+    ok(tM.status === 0 && /4 passed, 0 failed/.test(tM.stdout), `tests follow Extra Cover's switch-off, reset, match and offline rules (${tM.stdout.trim().split('\n').slice(-5).join(' | ')} ${tM.stderr})`);
     const fjT = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
     fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: true }));
     const ckT = cli('check', pT);
@@ -587,7 +627,11 @@ try {
     fs.writeFileSync(linesLua, 'Score = {\r\n}\r\nlocal t = { a = 1,\r\n\tb = 2 }\r\n');
     writeLines([{ at: 'local t = { a = 1,', side: 'after', event: 'x' }]);
     const lexpr = cli('check', pLines);
-    ok(lexpr.status !== 0 && /with your line hooks does not compile/.test(lexpr.stdout), `a line hook inside an expression that runs on is caught by compiling (${lexpr.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+    ok(lexpr.status !== 0 && /line 3 runs on to the next line/.test(lexpr.stdout), `a line hook in a statement that runs on is refused, saying why (${lexpr.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+    fs.writeFileSync(linesLua, 'local t = {\r\n\ta = 1\r\n}\r\nreturn t\r\n');
+    writeLines([{ at: '}', side: 'before', event: 'x' }]);
+    const lcomp = cli('check', pLines);
+    ok(lcomp.status !== 0 && /with your line hooks does not compile/.test(lcomp.stdout), `anything else Lua will not take is caught by compiling (${lcomp.stdout.trim().split('\n').slice(-2).join(' | ')})`);
     const cfmt = require(path.join(__dirname, '..', 'lib', 'format.js'));
     ok(cfmt.compose({ id: 'a-b', name: 'A', version: '1.0.0', author: 'Me' }, { file: 'sim/score.lua', lines: [lineHook] }).recipe.needs.includes('lines'), 'a feature with line hooks says it needs "lines"');
 

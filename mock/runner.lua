@@ -18,6 +18,10 @@ local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end r
 -- feature's code runs without the JIT, as in the game, unless feature.json says
 -- "fast" (then nothing can stop a runaway loop, here or in the game).
 local CALL_LIMIT = 1
+-- and its other limits: over WINDOW seconds a feature may take at most HEAVY of
+-- the time (past that it is off for the session too), and MAX_ERRORS errors
+-- switch it off until the next reset.
+local WINDOW, HEAVY, MAX_ERRORS = 5, 0.5, 25
 local sethook, gethook, getinfo = debug and debug.sethook, debug and debug.gethook, debug and debug.getinfo
 local function timed(name, fn, ...)
 	local t0 = os.clock()
@@ -35,6 +39,7 @@ local function timed(name, fn, ...)
 	keep(pcall(fn, ...))
 	if sethook then if type(oh) == "function" then sethook(oh, om, oc) else sethook() end end
 	local took = os.clock() - t0
+	res.took = took
 	if took > CALL_LIMIT then res.stop = string.format("%s took %.2f s: Extra Cover stops a call past %d s and switches the feature off", name, took, CALL_LIMIT) end
 	return res
 end
@@ -234,14 +239,22 @@ local function load_feature(opts)
 	-- ctx.now(): seconds. Here: the time the dt you pass f.update adds up to.
 	ctx.now = function() return now end
 	-- ctx.offline(matchInData): Extra Cover's test for an ordinary offline match
-	-- (not online, co-op, ranked, nets, a tutorial or training). Here: true unless
-	-- the table you pass sets one of those flags, or offline = false.
+	-- (not online, co-op, ranked, nets, a tutorial or training, and one of the
+	-- plain offline modes). Here as there: false unless the table you pass has a
+	-- gameMode that is one of those modes (its name, e.g. "Career"; a game value
+	-- whose tostring gives the name works too) and none of those flags.
+	local OFFLINE_MODES = {}
+	for _, m in ipairs({ "Casual", "Competition", "Tournament", "Tour", "Career", "Management", "Ashes", "TheHundred", "CaribbeanPremierLeague", "WorldChampionship" }) do OFFLINE_MODES[m] = true end
 	ctx.offline = function(mid)
-		if type(mid) ~= "table" or mid.offline == false then return false end
-		for _, k in ipairs({ "onlineMultiplayer", "onlineCoopMultiplayer", "localCoopMultiplayer", "rankedMatch", "onlineRankedMode", "isNets", "tutorialMode", "trainingMode" }) do
-			if mid[k] then return false end
-		end
-		return true
+		local ok, yes = pcall(function()
+			if mid == nil then return false end
+			for _, k in ipairs({ "onlineMultiplayer", "onlineCoopMultiplayer", "localCoopMultiplayer", "rankedMatch", "onlineRankedMode", "isNets", "tutorialMode", "trainingMode" }) do
+				if mid[k] then return false end
+			end
+			local gm = mid.gameMode
+			return gm ~= nil and OFFLINE_MODES[tostring(gm)] == true
+		end)
+		return ok and yes == true
 	end
 
 	-- ctx.game.set, with Extra Cover's checks: only the fields hooks.json
@@ -466,39 +479,118 @@ local function load_feature(opts)
 		return vm
 	end
 	function f.stored() local out = {} for k, v in pairs(data) do out[k] = v end return out end
-	-- Calls as the hooks make them; an error counts like it would in the game.
-	local stopped
-	local function stop(why) if not stopped then stopped = why errors = errors + 1 log[#log + 1] = "switched off: " .. why restore() freePictures() own = {} end end
+	-- Calls as the hooks make them, with Extra Cover's rules: an error counts,
+	-- 25 switch the feature off until the next reset, a call past the time limit
+	-- switches it off for the session (f.stopped() says why).
+	local stopped, off = nil, false
+	local function undo() restore() freePictures() own = {} end
+	local function stop(why) if not stopped then stopped = why off = true log[#log + 1] = "switched off for this session: " .. why undo() end end
+	local function fault(what)
+		log[#log + 1] = what
+		errors = errors + 1
+		if errors >= MAX_ERRORS and not off then off = true log[#log + 1] = "switched off after " .. MAX_ERRORS .. " errors" undo() end
+	end
 	function f.stopped() return stopped end
-	local function call(name, ...)
-		if stopped then return end
+	function f.off() return off end
+	-- the share of the time it took: past HEAVY over WINDOW seconds, off for the session
+	local cost = { win = os.clock(), used = 0 }
+	local function charge(r)
+		if r.stop then stop(r.stop) return end
+		cost.used = cost.used + (r.took or 0)
+		local t = os.clock()
+		if t - cost.win >= WINDOW then
+			local share = cost.used / (t - cost.win)
+			if share > HEAVY then stop(string.format("it took %d%% of the time for %.0f s (Extra Cover allows at most %d%%)", math.floor(share * 100 + 0.5), t - cost.win, HEAVY * 100)) end
+			cost.win, cost.used = t, 0
+		end
+	end
+	-- Where the feature may act. Tests start in an ordinary offline match;
+	-- f.match{ offline = false } leaves it (a menu, an online or ranked match,
+	-- nets...). Out of one, a call from a hook without runsIn "anywhere" does
+	-- not reach the feature, what it changed goes back at once, and a reset
+	-- that came meanwhile is delivered before its next allowed call.
+	local inMatch, wasAllowed, resetDue = true, true, false
+	local function allowed() return cfg.runsIn == "anywhere" or inMatch end
+	local function gate()
+		if allowed() then wasAllowed = true return true end
+		if wasAllowed then wasAllowed = false undo() end
+		return false
+	end
+	function f.match(m)
+		if type(m) ~= "table" or type(m.offline) ~= "boolean" then error("f.match{ offline = true or false }", 2) end
+		inMatch = m.offline
+	end
+	-- How the hooks calling this way (call, and event if given) run: gated
+	-- unless all of them have runsIn "anywhere", resetting first only if all of
+	-- them have reset: true. No such hook: gated, no reset.
+	local function hookInfo(how, event)
+		local any, gated, reset = false, false, true
+		for _, h in ipairs(cfg.hooks or {}) do
+			if h.call == how and (event == nil or h.event == event) then
+				any = true
+				if not h.anywhere then gated = true end
+				if not h.reset then reset = false end
+			end
+		end
+		if not any then return true, false end
+		return gated, reset
+	end
+	local function run(name, fn, ...)
+		local r = timed(name, fn, ...)
+		charge(r)
+		if not r[1] then fault(name .. ": " .. where(r[2])) end
+		return r
+	end
+	local function dueReset()
+		if not resetDue or not allowed() then return end
+		resetDue = false
+		if type(mod.reset) == "function" then run("reset", mod.reset) end
+	end
+	local function callH(gated, name, ...)
+		if off then return end
+		if gated and name ~= "setup" and not gate() then if name == "reset" then resetDue = true end return end
+		if name == "reset" then resetDue = false elseif name ~= "setup" then dueReset() if off then return end end
 		stepPictures()
 		local fn = mod[name]
 		if type(fn) ~= "function" then return end
-		local r = timed(name, fn, ...)
-		if r.stop then stop(r.stop) return end
-		if not r[1] then errors = errors + 1; log[#log + 1] = name .. ": " .. where(r[2]) end
+		run(name, fn, ...)
 	end
-	function f.update(dt, ...) now = now + (tonumber(dt) or 0) call("update", dt, ...) end
-	function f.event(name, ...) call("onEvent", name, ...) end
-	function f.reset() if stopped then return end errors = 0; restore(); freePictures(); own = {}; call("reset") end
+	local function call(name, ...) return callH(true, name, ...) end
+	-- a reset, as at the start of a match: what the feature changed goes back,
+	-- its error count and an error switch-off are cleared (a time stop is not)
+	local function doReset() undo() errors = 0 off = stopped ~= nil call("reset") end
+	function f.update(dt, ...)
+		local gated, reset = hookInfo("update")
+		if reset then doReset() end
+		now = now + (tonumber(dt) or 0)
+		callH(gated, "update", dt, ...)
+	end
+	function f.event(name, ...)
+		local gated, reset = hookInfo("event", name)
+		if reset then doReset() end
+		callH(gated, "onEvent", name, ...)
+	end
+	function f.reset() doReset() end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
 	function f.gameEvent(name, ...) call("onGameEvent", name, ...) end
 	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
 	-- and the values after it, or nil for "the game's own way". An error or a
 	-- verb it does not accept counts as an error and gives nil.
-	local function filter(fname, verbs, ...)
-		if stopped then return nil end
+	local function filter(fname, verbs, name, ...)
+		local gated = hookInfo(fname, name)
+		if off or (gated and not gate()) then return nil end
+		dueReset()
+		if off then return nil end
 		stepPictures()
 		local fn = mod[fname]
 		if type(fn) ~= "function" then return nil end
-		local packed = timed(fname, fn, ...)   -- called exactly once
-		if packed.stop then stop(packed.stop) return nil end
+		local packed = run(fname, fn, name, ...)   -- called exactly once
+		if off and stopped then return nil end
 		local count = packed.n
 		local ok, verb = packed[1], packed[2]
-		if not ok then errors = errors + 1; log[#log + 1] = fname .. ": " .. where(verb) return nil end
+		if not ok then return nil end
 		if verb == nil or verb == false then return nil end
-		if not verbs[verb] then errors = errors + 1; log[#log + 1] = fname .. ": answered " .. tostring(verb) return nil end
+		if not verbs[verb] then fault(fname .. ": answered " .. tostring(verb)) return nil end
 		return unpack(packed, 2, count)
 	end
 	function f.prefix(name, ...) return filter("prefix", { skip = true, args = true }, name, ...) end
@@ -546,7 +638,7 @@ local function load_feature(opts)
 		frame = nil
 		return out
 	end
-	call("setup", ctx)
+	callH(false, "setup", ctx)
 	return f
 end
 
