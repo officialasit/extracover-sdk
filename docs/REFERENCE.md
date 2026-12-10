@@ -62,7 +62,7 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 | Field | Type | Rule |
 |---|---|---|
 | `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
-| `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
+| `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, or part of one (found anywhere in the file), 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
 | `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
 | `more` | array | Optional, at most 3 further `{ "file", "anchors", "hooks" }`, same rules. Each file once. 16 hooks in all files together. |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
@@ -236,6 +236,9 @@ shown. Outside `draw` the canvas does nothing.
   `loadPackage`, `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`
   (`x.io`, `x["os"]`), and notes `.debug`, `.jit` and keys built at run time
   inside `[ ]` for the review.
+- A key in a table your code builds (`{ debug = true }`) is a field of that
+  table, not the global: it is judged like a field (`{ io = 1 }` refused,
+  `{ debug = true }` noted for the review, `{ load = 1 }` fine).
 - Game modules (the tables a game file `import`s, such as `sidehelper`) reach
   a feature read-only: their values and functions work, writes fail.
 - Lua 5.1 plus LuaJIT's `bit` library. No newer LuaJIT syntax.

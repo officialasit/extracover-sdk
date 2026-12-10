@@ -201,7 +201,7 @@ file system and frees every picture at the feature's reset.
 | Field | Required | Rule |
 |---|---|---|
 | `file` | yes | One game Lua file, as its path in the game's gameplay scripts: `a-z`, `0-9`, `_` and `/`, ending `.lua`, at most 120 characters. |
-| `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line, up to 160 characters); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
+| `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line or part of one, up to 160 characters; it is found anywhere in the file, so a long signature needs only its distinctive start); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
 | `hooks` | yes | 1–16 hooks, below. |
 | `more` | no | Up to 3 further game files, each `{ "file", "anchors", "hooks" }` with the same rules. Each file appears once, and all files together hold at most 16 hooks. |
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
@@ -246,6 +246,7 @@ A hook:
 | `event` | For `event`, `prefix` and `postfix` hooks: a name of letters and digits, passed to your function so one function can serve several hooks. |
 | `reset` | Optional `true`: call `reset()` first (put it on the hook that starts a match). |
 | `optional` | Optional `true`: if a game update removes this function, leave this hook out and keep the rest of the feature working, instead of the whole feature needing an update. |
+| `runsIn` | Optional `"anywhere"`: this hook also runs outside an ordinary offline match, in menus, the front end and while a match is set up. If it changes play, ask `ctx.offline(matchInData)` first. It runs in every mode, online included, players are told so, and the review reads it closely. |
 
 The same target can be hooked once `before` and once `after`.
 
@@ -423,6 +424,7 @@ closely, so keep them small and explain them in your description.
   `newproxy`, `module`, and the game loader's tables and functions (`LOADED`,
   `REGISTERED`, `import`, ...: the full list is in [REFERENCE.md](REFERENCE.md)).
   Don't reach them another way either (`x.io`, `x["os"]`): `check` refuses it.
+  A key in a table you build (`{ debug = true }`) is your own field and fine.
 - **Game modules are read-only.** A module a game file imports (such as
   `sidehelper`) reaches your code as a read-only view: read its values and
   call its functions, never change it.

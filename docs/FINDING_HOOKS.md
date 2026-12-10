@@ -25,7 +25,9 @@ turns the Lua into text:
 
 With packs applied, it reads Extra Cover's backups, so the files are stock.
 Mods installed by hand are not known to Extra Cover: verify the game in Steam
-first. `--only rules/prematch/,sim/hud/x.lua` pulls just those (adding to what
+first. Extra Cover backs a file up the first time a pack changes it, so if a
+hand-installed mod was already in the game then, the backup holds that mod:
+remove your packs in Extra Cover, verify in Steam, apply them again, then pull. `--only rules/prematch/,sim/hud/x.lua` pulls just those (adding to what
 is there), `--lua-only` and `--xaml-only` one kind. Run it again after a game
 update: `check` says when `game/` is from an older build.
 
@@ -131,6 +133,12 @@ a file it no longer understands. Use one or two short, distinctive lines near
 your target, usually its `function ...(` line. The decompiler's numbered names
 (`var_10_3`, `arg_5_1`) are ignored when matching, but a line made mostly of
 them tells Extra Cover little: prefer lines with real names and strings.
+
+An anchor can be part of a line: it is found anywhere in the file. A long
+function signature (a dozen numbered arguments) needs only its start, such as
+`function ReplayUStatePlayingState.update(`. When `check` finds an anchor
+more or fewer times than `count`, it names the lines it found it on, so two
+similar lines are easy to tell apart.
 
 ## 8. After a game update
 

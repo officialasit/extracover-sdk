@@ -96,6 +96,30 @@ time the game passes its own function, when it has one (its own code shows
 which argument it compares timers against). It stops when the game pauses,
 which a wall clock does not.
 
+### A class in another game file (instead of `_CLASSES`)
+
+Hand-installed mods often reach a class through the game's class table
+(`_CLASSES`) and replace its methods there. A feature never changes the
+game's tables. List the file that defines the class instead (`file`, or one
+of the three in `more`) and hook `Class.method` there. Names your code reads
+are looked up in each of the feature's files, so the class is in reach too.
+
+### Menus and the front end
+
+A feature starts when the game loads a file it hooks, however early that is:
+a hook in a front-end script is in place as soon as that script loads, before
+any match. Hooks act only in offline matches unless the hook says
+`"runsIn": "anywhere"` (see [FORMAT.md](FORMAT.md#several-game-files)). Give
+that only to the hooks that need it: the review reads each one closely.
+
+### Keeping saved data across versions
+
+Nothing tells `setup` which version saved what you read back, so save it
+yourself: keep `ctx.version` beside your data in `ctx.store` or a file in
+`ctx.files`, and when `setup` finds an older one, convert the data and save
+it again. Read leniently: a value you do not recognise is skipped, not an
+error.
+
 ### The game's `type()`
 
 The game replaces `type`: a game class or view model reads as its class name
@@ -109,7 +133,20 @@ Say so in your submission rather than working round it:
 
 - Read or write files outside its own folder (`ctx.files`), or call the
   game's file system itself.
-- Hook a local function, or change the native engine.
+- Hook a local function, or run code in the middle of a game function: a
+  hook runs before or after the whole function.
+- Replace a whole game file: it hooks functions in it.
+- Change a game module or config table (`tune` reaches only presentation
+  data), or anything in the game's data archives.
+- Bring more than 3 sounds of its own (shared by every installed feature),
+  or change the game's sound banks and their curves.
+- Change the native engine or the game's executable.
+- Load or install other mods.
+- Ship several features in one pack, or share code or state with another
+  feature.
+
+Textures, audio, cameras and score HUDs that need these stay Extra Cover
+packs.
 
 If the mod depends on one of these, port the rest and describe what is
 missing: it tells the maintainer which capability to add next.
