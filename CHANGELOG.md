@@ -99,6 +99,12 @@ All notable changes to the Extra Cover SDK. The format follows
   `arg_`), a name written twice must be the same local, a line hook cannot
   sit after a `return` or inside a statement that runs on to the next line,
   and `canReturn` is refused inside a nested function.
+- Line hooks: `canReturn` is also refused on the line that opens a nested
+  function and before the `end` that closes it, and a line ending in `...`
+  (the varargs) no longer counts as running on.
+- UI edits: an empty comment (`<!---->`) is accepted.
+- A feature whose Lua is just over the size limit before blank lines are
+  trimmed is no longer refused early; the limit applies to the built source.
 - UI edits: addresses written with character references, `//server` paths
   and `pack://siteoforigin` are refused, as are characters XML does not
   allow, `]]>` in text and `--` in a comment.
