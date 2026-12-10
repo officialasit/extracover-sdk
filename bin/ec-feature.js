@@ -46,8 +46,12 @@ const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 10
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
 
-const say = (m = '') => process.stdout.write(`${m}\n`);
-const die = (m) => { process.stderr.write(`${m}\n`); process.exit(1); };
+// check --json collects what would be printed (out.lines) and turns a stop
+// into a JsonStop, so one JSON object is all that is printed
+const out = { lines: null };
+class JsonStop extends Error {}
+const say = (m = '') => { if (out.lines) out.lines.push(String(m)); else process.stdout.write(`${m}\n`); };
+const die = (m) => { if (out.lines) { out.lines.push(String(m)); throw new JsonStop(String(m)); } process.stderr.write(`${m}\n`); process.exit(1); };
 
 class InputError extends Error {}
 
@@ -521,7 +525,9 @@ const commands = {
     say('It is part of your feature\'s source now: your tests cover it, and the signing review reads it with the rest.');
   },
 
-  check(folder) {
+  check(...args) {
+    if (flag(args, '--json')) return checkJson(args[0]);
+    const folder = args[0];
     const r = inspect(path.resolve(folder || '.'));
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
     // against the game's files first: "OK" only once nothing is left to report
@@ -661,6 +667,8 @@ const commands = {
     say('Next: ec-feature check. Edits go in by literal text, so keep them small: a game update that changes that text means a new version of your feature.');
   },
 
+  doctor(folder) { return doctor(folder); },
+
   submit(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.test(dir);
@@ -714,11 +722,90 @@ const commands = {
   },
 };
 
+// check --json: one object on stdout, for editors and scripts. problems and
+// notes carry file and line when the message names them.
+function checkJson(folder) {
+  out.lines = [];
+  let r = null, stopped = null;
+  try { r = commands.check(folder); } catch (err) { if (err instanceof JsonStop) stopped = err.message; else if (err instanceof InputError) stopped = err.message; else throw err; }
+  const lines = out.lines;
+  out.lines = null;
+  const where = (text) => {
+    const m = /^((?:src|data|test)\/[^:\s]+|[\w./-]+\.(?:json|lua|xaml)):(\d+):\s*([\s\S]*)$/.exec(text);
+    return m ? { file: m[1], line: Number(m[2]), message: m[3] } : { message: text };
+  };
+  const problems = lines.filter((l) => /^\s+- /.test(l) && stopped).map((l) => where(l.replace(/^\s+- /, '')));
+  const notes = lines.filter((l) => /^Note: /.test(l)).map((l) => where(l.slice(6)));
+  const review = r && r.notes ? r.notes.map(where) : [];
+  process.stdout.write(`${JSON.stringify({
+    ok: !stopped, tool: 'ec-feature', version: VERSION,
+    feature: r ? { id: r.recipe.id, version: r.recipe.version } : null,
+    checkedAgainstGame: Boolean(r && r.gameChecked),
+    problems, notes, review, summary: stopped || lines.filter((l) => /^OK: /.test(l)).pop() || '', lines,
+  }, null, 2)}\n`);
+  process.exitCode = stopped ? 1 : 0;
+  return r;
+}
+
+// doctor: is this computer ready to make features? Each row says what is
+// found and, when something is missing, what it is needed for and the fix.
+function doctor(folder) {
+  const dir = path.resolve(folder || '.');
+  const isFeature = fs.existsSync(path.join(dir, 'feature.json'));
+  const untrusted = isFeature ? [dir] : [];
+  const win = process.platform === 'win32';
+  const rows = [];
+  const row = (state, what, detail, fix) => rows.push({ state, what, detail, fix });
+  const major = Number(process.versions.node.split('.')[0]);
+  row(major >= 18 ? 'ok' : 'fix', 'Node.js', process.version, major >= 18 ? '' : 'Install Node.js 18 or newer.');
+  const lua = findLua({ untrusted });
+  if (!lua) row('fix', 'LuaJIT', 'not found', 'Install LuaJIT and put it on PATH, or set EC_LUAJIT to its full path (the Windows download has it in luajit/). check and test need it.');
+  else {
+    const v = luaVersion(lua);
+    row(v.game ? 'ok' : 'note', 'LuaJIT', `${v.line} (${lua})`, v.game ? '' : `The game uses ${GAME_LUAJIT}: code using newer syntax passes here and fails in Extra Cover. The SDK's Windows download has the right one.`);
+  }
+  const app = Game.findApp(process.env, { untrusted });
+  row(app ? 'ok' : (win ? 'fix' : 'note'), 'Extra Cover', app ? app.root : (win ? 'not found' : 'not on this computer (Windows only)'),
+    app ? '' : 'game pull, dev and log need Extra Cover: install it, or set EC_APP to its folder.');
+  const data = Game.appData();
+  let devMode = null;
+  if (data) { try { devMode = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).featureDevMode === true; } catch { /* unreadable */ } }
+  if (devMode !== null) row(devMode ? 'ok' : 'note', 'Developer mode', devMode ? 'on' : 'off', devMode ? '' : 'Your own builds install only with it on: Extra Cover, Settings, Troubleshooting.');
+  let game = null, gameWhy = '';
+  try { game = Game.findGame(); } catch (err) { gameWhy = err.message; }
+  const build = game ? Game.steamBuild(game) : null;
+  row(game ? 'ok' : (win ? 'fix' : 'note'), 'Cricket 26', game ? `${game}${build ? ` (build ${build})` : ''}` : (gameWhy || (win ? 'not found' : 'not on this computer (Windows only)')),
+    game ? '' : 'Open Extra Cover once so it finds the game, or set EC_GAME to the game folder.');
+  const git = findProgram('git', { untrusted });
+  row(git ? 'ok' : 'note', 'git', git || 'not found', git ? '' : 'submit needs git (and your feature in a GitHub repository).');
+  const gh = findProgram('gh', { untrusted });
+  if (!gh) row('note', 'GitHub CLI', 'not found', 'submit opens the signing request with gh (https://cli.github.com); without it, it prints a link instead.');
+  else {
+    const st = spawnSync(gh, ['auth', 'status'], { cwd: SDK, encoding: 'utf8', windowsHide: true, timeout: 20 * 1000, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } });
+    row(st.status === 0 ? 'ok' : 'note', 'GitHub CLI', st.status === 0 ? `${gh}, logged in` : `${gh}, not logged in`, st.status === 0 ? '' : 'Run gh auth login before submit.');
+  }
+  if (isFeature) {
+    const pulled = Game.pulledBuild(dir);
+    if (!pulled) row('note', 'game/', 'not pulled', 'Run ec-feature game pull here: check then tests your hooks and UI edits against your game, and submit needs that.');
+    else row(build && build !== pulled ? 'note' : 'ok', 'game/', `game build ${pulled}`, build && build !== pulled ? `Your game is build ${build}: run ec-feature game pull again.` : '');
+  }
+  const width = Math.max(...rows.map((x) => x.what.length));
+  for (const x of rows) {
+    say(`  ${x.state === 'ok' ? 'ok  ' : x.state === 'fix' ? 'FIX ' : 'note'}  ${x.what.padEnd(width)}  ${x.detail}`);
+    if (x.fix) say(`  ${' '.repeat(6 + width)}  ${x.fix}`);
+  }
+  const fixes = rows.filter((x) => x.state === 'fix').length;
+  say(fixes ? `${fixes} thing(s) to fix.` : 'Ready to make features.');
+  process.exitCode = fixes ? 1 : 0;
+  return rows;
+}
+
 function help() {
   say(`ec-feature ${VERSION}: build an Extra Cover feature on your own machine.`);
   say('  init <id> [folder]   start a feature from the template (--ui: made only of UI edits)');
   say('  add <module> [folder] copy a module of the SDK\'s library into src/ (--list: what there is)');
-  say('  check [folder]       check feature.json, hooks.json, src/ and data/');
+  say('  doctor [folder]      is this computer ready? LuaJIT, Extra Cover, the game, git and gh');
+  say('  check [folder]       check feature.json, hooks.json, src/ and data/ (--json: one JSON object)');
   say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
   say('  submit [folder]      test, then open a signing request on GitHub');

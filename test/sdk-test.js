@@ -673,6 +673,21 @@ try {
       const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json'));
       ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
     }
+    // check --json: one object, problems with file and line; doctor says what is ready
+    const cj = cli('check', '--json', path.join(EX, 'wage-floor'));
+    const cjo = JSON.parse(cj.stdout);
+    ok(cj.status === 0 && cjo.ok === true && cjo.feature.id === 'wage-floor' && Array.isArray(cjo.problems) && !cjo.problems.length && /^OK: /.test(cjo.summary), 'check --json prints one object for a good feature');
+    const badJ = path.join(tmp, 'bad-json');
+    fs.cpSync(path.join(EX, 'wage-floor'), badJ, { recursive: true });
+    fs.writeFileSync(path.join(badJ, 'src', 'feature.lua'), 'local M = {}\nfunction M.update() return os.time() end\nreturn M\n');
+    const bj = cli('check', '--json', badJ);
+    const bjo = JSON.parse(bj.stdout);
+    ok(bj.status === 1 && bjo.ok === false && bjo.problems.some((p) => p.file === 'src/feature.lua' && p.line === 2 && /"os"/.test(p.message)), `check --json gives each problem's file and line (${bj.stdout.slice(0, 200)})`);
+    const doc = spawnSync(process.execPath, [CLI, 'doctor', path.join(EX, 'wage-floor')], { encoding: 'utf8', env: { ...process.env, EC_LUAJIT: lua } });
+    ok(/LuaJIT/.test(doc.stdout) && /Node\.js/.test(doc.stdout) && /game\/\s+not pulled/.test(doc.stdout) && doc.status === 0, `doctor lists what is ready (${doc.stdout.trim().split('\n').pop()})`);
+    const docNo = spawnSync(process.execPath, [CLI, 'doctor'], { encoding: 'utf8', cwd: tmp, env: { ...process.env, EC_LUAJIT: 'relative-luajit', PATH: '' } });
+    ok(docNo.status === 1 && /FIX\s+LuaJIT/.test(docNo.stdout), 'and says what to fix when LuaJIT is missing');
+
     // the line hook example placed in a stand-in game file, as check does with game/ pulled
     const wf = path.join(tmp, 'wage-floor');
     fs.cpSync(path.join(EX, 'wage-floor'), wf, { recursive: true });

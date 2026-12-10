@@ -5,6 +5,9 @@ search this page for a few words of yours.
 
 ## Setting up
 
+Start with `ec-feature doctor`: it says what this computer is missing and how
+to fix each piece.
+
 | You see | Do this |
 |---|---|
 | `LuaJIT is needed to run tests` | Install LuaJIT and put it on `PATH`, or set `EC_LUAJIT` to its full path. The Windows download of the SDK has it in `luajit/`. |

@@ -64,6 +64,10 @@ All notable changes to the Extra Cover SDK. The format follows
 - The game index `game pull` makes is shared by every feature folder
   (`%LOCALAPPDATA%\Extra Cover SDK\cache`): a second feature pulls in about a second.
 
+- **`ec-feature doctor`**: what this computer is missing to make features
+  (LuaJIT and its version, Extra Cover, the game, developer mode, git, gh,
+  `game/`), each with its fix. **`check --json`**: one JSON object, with each
+  problem's file and line, for editors and scripts.
 - `examples/wage-floor`: a complete feature with a line hook, and
   `docs/TROUBLESHOOTING.md`: what each message means and what to do.
 

@@ -22,7 +22,7 @@ and [examples/](examples/) has small complete features to copy from.
 4. Write `src/feature.lua` against the module interface, and tests in
    `test/*_test.lua` that stand in for the game with plain tables and cover
    the behaviour, including the "do nothing" paths.
-5. Loop until clean: `ec-feature check`, then `ec-feature test`.
+5. Loop until clean: `ec-feature check` (or `check --json`: `problems` carry `file` and `line`), then `ec-feature test`. `ec-feature doctor` says what this computer is missing.
 6. `ec-feature dev` (or `build`), and tell the person to confirm it in Extra
    Cover (developer mode on), play, and report what they saw; `dev` shows the
    feature's log (`%TEMP%\extracover-feature-<id>.log`) as it grows.
