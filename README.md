@@ -158,6 +158,7 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | Command | What it does |
 |---|---|
 | `ec-feature init <id> [folder]` | Start a feature from the template. |
+| `ec-feature add <module> [folder]` | Copy a module of the SDK's [library](library/) (timers, saved data with versions, messages between parts) into `src/`. `--list` says what there is. |
 | `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. |
 | `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks. |
 | `ec-feature build [folder]` | `check`, then write `dist/<id>-<version>.c26pack` (unsigned). |

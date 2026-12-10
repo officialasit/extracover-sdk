@@ -45,14 +45,17 @@ and [examples/](examples/) has small complete features to copy from.
 | Act online, ranked or co-op | `"runsIn": "anywhere"`, only if it cannot change play | boundary-tally |
 | Change the game's interface (XAML) | `ui.json` edits from `ec-feature ui-diff` (never a whole game file); no hooks.json or src/ if that is all | pitch-report-accent |
 | Split the code into modules | `src/<name>.lua`, loaded with `use("name")`; each compiles on its own | pitch-tips |
+| Timers, versioned saved data, messages between parts | `ec-feature add timers` / `saved` / `bus` (the SDK's library, copied into `src/`) | library/ |
 | Ship data with the feature (tables, text) | files in `data/`, read with `ctx.data.read(name)` | pitch-tips |
 | Keep files on the player's PC (records, caches, files the player edits) | `"files": true`, `ctx.files` (its own folder only) | pitch-tips |
 | Make a picture from pixels, or read a texture's pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | REFERENCE.md |
 | Set a field on a game object | `writes` in hooks.json + `ctx.game.set(obj, field, value)`; put back at reset | REFERENCE.md |
 | Use a game module the hooked files do not import | `imports` in hooks.json (never call `import` yourself) | REFERENCE.md |
 
-It **cannot** add its own sound files, change native engine code, hook
-local functions, or reach files outside its own folder. Say so rather than
+It **cannot** bring more than 3 sounds of its own, change sound banks,
+native engine code or game data archives, hook local functions or the middle
+of a function, replace a whole game file, or reach files outside its own
+folder (the full list: docs/PORTING.md). Say so rather than
 attempting a workaround. Pictures it makes from pixels (`ctx.pictures`) are
 the way to show its own art.
 

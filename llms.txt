@@ -23,6 +23,7 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [corner-tally](examples/corner-tally/): drawing on screen from game events
 - [pitch-tips](examples/pitch-tips/): modules, data files, a folder of its own
 - [template](template/): what `ec-feature init` creates
+- [library](library/): reviewed modules `ec-feature add` copies into a feature (timers, versioned saved data, messages between parts)
 
 ## Optional
 

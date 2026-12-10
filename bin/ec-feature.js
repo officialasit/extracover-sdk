@@ -3,6 +3,7 @@
 
 // ec-feature: build an Extra Cover feature on your own machine.
 //   ec-feature init <id> [folder]   start a feature from the template
+//   ec-feature add <module> [folder] copy a module of the SDK's library into src/ (--list)
 //   ec-feature check [folder]       check feature.json, hooks.json, src/ and data/
 //   ec-feature test  [folder]       run test/*_test.lua against the mocks (needs LuaJIT)
 //   ec-feature build [folder]       make dist/<id>-<version>.c26pack (unsigned, developer mode)
@@ -294,6 +295,35 @@ function staleGame(dir) {
   if (now && now !== was) say(`Note: game/ is from game build ${was}; your game is build ${now}. Run ec-feature game pull again.`);
 }
 
+// The SDK's library (library/*.lua): reviewed modules a feature copies into
+// its own src/ with `add`. A copy starts with LIB_HEAD, which is how `add`
+// knows it may update it and `check` knows to compare it with the library.
+const LIB = path.join(SDK, 'library');
+const LIB_HEAD = '-- ec-feature library: ';
+const libNames = () => fs.readdirSync(LIB).filter((f) => /^[a-z][a-z0-9_]{0,31}\.lua$/.test(f)).map((f) => f.slice(0, -4)).sort();
+const libText = (name) => fs.readFileSync(path.join(LIB, `${name}.lua`), 'utf8').replace(/\r\n/g, '\n');
+const libHeader = (name) => `${LIB_HEAD}${name} (SDK ${VERSION}). Update it with: ec-feature add ${name}\n`;
+// What a library module says it is: the first sentence of its opening
+// comment, after "name: ".
+const libAbout = (name) => {
+  const lead = [];
+  for (const l of libText(name).split('\n')) { const m = /^--\s?(.*)$/.exec(l); if (!m || !m[1].trim()) break; lead.push(m[1].trim()); }
+  const text = lead.join(' ').replace(/^[a-z0-9_]+:\s*/, '');
+  const end = text.search(/[.:](\s|$)/);
+  return end < 0 ? text : text.slice(0, end);
+};
+// src/ copies of library modules that differ from the SDK's: [name].
+function libChanged(dir) {
+  const out = [];
+  for (const name of libNames()) {
+    let text;
+    try { text = utf8(readInside(dir, `src/${name}.lua`, 1024 * 1024, { optional: true }) || Buffer.alloc(0), `src/${name}.lua`).replace(/\r\n/g, '\n'); } catch { continue; }
+    if (!text.startsWith(LIB_HEAD)) continue;
+    if (text.slice(text.indexOf('\n') + 1) !== libText(name)) out.push(name);
+  }
+  return out;
+}
+
 const flag = (rest, name) => { const i = rest.indexOf(name); if (i < 0) return false; rest.splice(i, 1); return true; };
 
 // Follow a feature's log until Ctrl+C, then say what was seen.
@@ -408,6 +438,42 @@ const commands = {
     say('Next: edit hooks.json (your game file and functions), src/feature.lua and test/, then run ec-feature check and ec-feature test.');
   },
 
+  // add <module> [folder]: copy a module of the SDK's library into src/. It
+  // becomes part of the feature's own source, reviewed and signed with it.
+  add(...args) {
+    const names = libNames();
+    if (flag(args, '--list')) {
+      say('Library modules (ec-feature add <module>):');
+      for (const n of names) say(`  ${n.padEnd(10)} ${libAbout(n)}`);
+      return;
+    }
+    const [name, folder] = args;
+    if (!name || !names.includes(name)) die(`Usage: ec-feature add <module> [folder]   (modules: ${names.join(', ')}; --list says what each does)`);
+    const dir = path.resolve(folder || '.');
+    if (readInside(dir, 'feature.json', LIMITS.json, { optional: true }) === null) die(`${dir} has no feature.json: run add in your feature's folder.`);
+    if (readInside(dir, 'hooks.json', LIMITS.json, { optional: true }) === null) die('This feature has no hooks.json: a feature made only of UI edits has no Lua to add to.');
+    // a feature folder may come from someone else: never write through a link
+    const src = path.join(dir, 'src');
+    const dest = path.join(src, `${name}.lua`);
+    for (const p of [src, dest]) {
+      let st = null;
+      try { st = fs.lstatSync(p); } catch { /* not there yet */ }
+      if (st && st.isSymbolicLink()) die(`${path.relative(dir, p)} is a link: add writes only plain folders and files.`);
+      if (st && p === src && !st.isDirectory()) die('src is not a folder.');
+      if (st && p === dest && !st.isFile()) die(`src/${name}.lua is not a file.`);
+    }
+    let updating = false;
+    if (fs.existsSync(dest)) {
+      const had = fs.readFileSync(dest, 'utf8');
+      if (!had.startsWith(LIB_HEAD)) die(`src/${name}.lua is your own file. Rename it (and its use("${name}") calls), then add the library's ${name}.`);
+      updating = true;
+    }
+    fs.mkdirSync(src, { recursive: true });
+    fs.writeFileSync(dest, libHeader(name) + libText(name));
+    say(`${updating ? 'Updated' : 'Added'} src/${name}.lua. Load it with use("${name}"); how to use it is at the top of the file.`);
+    say('It is part of your feature\'s source now: your tests cover it, and the signing review reads it with the rest.');
+  },
+
   check(folder) {
     const r = inspect(path.resolve(folder || '.'));
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
@@ -422,6 +488,7 @@ const commands = {
     if (r.recipe.ui) checkUi(r.recipe.ui, r.dir);
     checkHooks(r);
     staleGame(r.dir);
+    for (const n of libChanged(r.dir)) say(`Note: src/${n}.lua is not the SDK's library ${n} (you changed it, or the SDK has a newer one). ec-feature add ${n} replaces it with the library's.`);
     if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
     if (r.lua) {
       const v = luaVersion(r.lua);
@@ -584,6 +651,7 @@ const commands = {
 function help() {
   say(`ec-feature ${VERSION}: build an Extra Cover feature on your own machine.`);
   say('  init <id> [folder]   start a feature from the template (--ui: made only of UI edits)');
+  say('  add <module> [folder] copy a module of the SDK\'s library into src/ (--list: what there is)');
   say('  check [folder]       check feature.json, hooks.json, src/ and data/');
   say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
