@@ -101,7 +101,7 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 ## Quick start
 
 ```sh
-git clone <this repository> extracover-sdk
+git clone https://github.com/officialasit/extracover-sdk.git
 node extracover-sdk/bin/ec-feature.js init my-feature
 cd my-feature
 node ../extracover-sdk/bin/ec-feature.js check
@@ -143,7 +143,10 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 2. Run `ec-feature submit` in the feature folder. It runs `test`, then, with the
    [GitHub CLI](https://cli.github.com) logged in (`gh auth login`):
    - adds `officialasit` as a collaborator on your repository, so the source
-     can be read and the signed build put back there;
+     can be read and the signed build put back there as a release (GitHub
+     only lets collaborators with write access make releases, so that is the
+     access asked for; nothing else is ever pushed, and you can remove it once
+     your signed build is out);
    - opens a **Signing request** issue on this repository with your repository,
      commit, folder, feature id and version. The issue is public; your code is not.
 

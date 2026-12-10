@@ -31,7 +31,7 @@ help you write those edits.
 | Previewing | Microsoft Blend can preview plain WPF XAML, but it does not render the Noesis extensions (they are empty there), and it shows a different theme. Noesis Studio is Noesis's own editor; check its licence on the Noesis site before relying on it. |
 
 If you style an interface to sit alongside Extra Cover's own, follow
-`modding/EXTRA_COVER_DESIGN.md` in the Extra Cover releases repository for
+[Extra Cover's design notes](https://github.com/officialasit/extracover-releases/blob/main/modding/EXTRA_COVER_DESIGN.md) for
 colours, type and motion.
 
 ## Running a project

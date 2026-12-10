@@ -73,6 +73,17 @@ All notable changes to the Extra Cover SDK. The format follows
   reach the feature and a reset waits. `ctx.offline` in tests needs a plain
   offline `gameMode` (such as `"Career"`), as in the game: a table with none
   now gives `false`.
+- `check` prints `OK` last, after anything it found. `submit` needs a check
+  against your game's files (`game pull` first) and says why it asks for
+  write access. `dev` builds once. `ui-diff` writes only into a feature
+  folder. A build that cannot write its pack leaves no temporary file.
+- `game pull` replaces `game/lua` and `game/xaml` all at once: a pull that
+  fails part way leaves the old folders as they were.
+- git and gh are run by their full path from PATH. LuaJIT in a PATH folder
+  below the one you are in is no longer refused.
+- The live log shows a feature's control characters as symbols instead of
+  sending them to the terminal, and never splits a character between reads.
+- A module ending in a very long run of blank lines no longer hangs `check`.
 - Line hooks: `at` keeps the kind of a numbered name (`var_` never matches
   `arg_`), a name written twice must be the same local, a line hook cannot
   sit after a `return` or inside a statement that runs on to the next line,

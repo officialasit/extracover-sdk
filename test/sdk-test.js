@@ -134,6 +134,15 @@ try {
   ok(z.readUInt32LE(0) === 0x04034b50 && z.readUInt32LE(z.length - 22) === 0x06054b50 && z.readUInt16LE(z.length - 12) === 2, 'the archive has two entries and an end record');
   ok(z.indexOf('a.txt') < z.indexOf('b.txt') && z.equals(zip([{ name: 'a.txt', data: Buffer.from('ay') }, { name: 'b.txt', data: Buffer.from('bee') }])), 'sorted and the same every time');
   ok(crc32(Buffer.from('123456789')) === 0xcbf43926, 'crc32 is the standard one');
+  {
+    const refused = ['../x', '/x', 'a\\b', 'C:x', 'a/../b', '.x'].filter((name) => { try { zip([{ name, data: Buffer.from('1') }]); return false; } catch { return true; } });
+    let twice = false; try { zip([{ name: 'a', data: Buffer.alloc(1) }, { name: 'A', data: Buffer.alloc(1) }]); } catch { twice = true; }
+    ok(refused.length === 6 && twice, 'zip writes only plain relative names, each once');
+    const B = require('../lib/bundle.js');
+    const t0 = Date.now();
+    const big = B.bundle({ 'src/feature.lua': 'return use("helpers")\n', 'src/helpers.lua': `${'\n'.repeat(300000)}return 1` });
+    ok(Date.now() - t0 < 3000 && big.map[0].to - big.map[0].from === 300000, 'a module with a long run of blank lines bundles quickly (no stack overflow, no slow pattern)');
+  }
 
   // ---------------------------------------------------------------- the CLI
   const proj = path.join(tmp, 'radar-ping');
@@ -265,6 +274,10 @@ try {
     fs.writeFileSync(path.join(p8, 'test', 'feature_test.lua'), 'test("counts across sessions", function()\n  local f = load_feature{ store = { runs = 3 } }\n  f.update(0)\n  expect_eq(f.stored().runs, 4)\n  local a, b = f.module.tryBad()\n  expect_eq(a, false) expect_eq(b, false)\nend)\n');
     const stt = cli('test', p8);
     ok(stt.status === 0 && /1 passed, 0 failed/.test(stt.stdout), `ctx.store in tests, with Extra Cover's limits (${stt.stdout.trim().split('\n').slice(-2).join(' | ')} ${stt.stderr})`);
+    const sub = cli('submit', p8);
+    ok(sub.status !== 0 && /game pull/.test(sub.stderr), `submit asks for a check against the game's files first (${sub.stderr.trim().split('\n').pop()})`);
+    const ck8 = cli('check', p8).stdout.trim().split('\n');
+    ok(/^OK: /.test(ck8[ck8.length - 1]) || ck8.some((l) => /^OK: /.test(l)) && !ck8.slice(ck8.findIndex((l) => /^OK: /.test(l)) + 1).some((l) => /^\s+- /.test(l)), 'check prints OK after what it found, never before a problem');
 
     // the time limit in tests: a runaway call is stopped (no hung test run), and
     // the feature is off for the rest of the test, as in the game
@@ -812,6 +825,18 @@ try {
   ok(r.status === 0 && JSON.parse(fs.readFileSync(path.join(uiProj, 'ui.json'), 'utf8')).edits.length === 2, `ui-diff writes ui.json (${r.stderr.trim()})`);
   r = cli('ui-diff', 'hud/x.xaml', path.join(tmp, 'stock.xaml'), path.join(tmp, 'edited.xaml'), uiProj);
   ok(r.status === 0 && JSON.parse(fs.readFileSync(path.join(uiProj, 'ui.json'), 'utf8')).edits.length === 2, 'running ui-diff again replaces that file\'s edits');
+  const notFeature = fs.mkdtempSync(path.join(tmp, 'not-feature-'));
+  r = cli('ui-diff', 'hud/x.xaml', path.join(tmp, 'stock.xaml'), path.join(tmp, 'edited.xaml'), notFeature);
+  ok(r.status !== 0 && /no feature\.json/.test(r.stderr) && !fs.existsSync(path.join(notFeature, 'ui.json')), 'ui-diff writes nothing outside a feature folder');
+  const progDir = fs.mkdtempSync(path.join(tmp, 'prog-'));
+  const fakeGit = path.join(progDir, process.platform === 'win32' ? 'git.exe' : 'git');
+  fs.writeFileSync(fakeGit, '');
+  const { findProgram } = require('../lib/lua.js');
+  ok(findProgram('git', { env: { PATH: progDir } }) === fakeGit && findProgram('git', { untrusted: [progDir], env: { PATH: progDir } }) === null
+    && findProgram('git', { env: { PATH: 'relative' } }) === null, 'git and gh are found by full path, never in a feature folder or a relative PATH entry');
+  r = cli('frobnicate');
+  const proto = cli('constructor');
+  ok(r.status === 1 && proto.status === 1 && /ec-feature/.test(proto.stdout), 'an unknown command (constructor included) shows the help');
   r = cli('check', uiProj);
   ok(r.status === 0 && /2 UI edit\(s\)/.test(r.stdout) && /form only/.test(r.stdout), `check counts the UI edits (${r.stdout.trim().split('\n')[0]})`);
   const gameUi = path.join(tmp, 'game-ui');
@@ -921,6 +946,13 @@ try {
     ok(g.length === 1 && g[0].includes('bat'), '--grep keeps matching lines, any case');
     const ESC = String.fromCharCode(27);
     ok(LV.render('error', 'x', true) === `${ESC}[31mx${ESC}[0m` && LV.render('error', 'x', false) === 'x' && !LV.useColor({ isTTY: true }, { NO_COLOR: '' }), 'colour only on a terminal, never with NO_COLOR');
+    ok(!LV.render('info', `a${ESC}]0;title\u0007b${ESC}[2J\u009bc\td`, true).replace(/\x1b\[[0-9;]*m/g, '').match(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/) && LV.render('info', 'x\ty', false) === 'x\ty', 'a feature\'s log line cannot send terminal escapes (tabs stay)');
+    const lvFile = path.join(tmp, 'utf8.log');
+    fs.writeFileSync(lvFile, Buffer.concat([Buffer.from('ok '), Buffer.from('😀').subarray(0, 2)]));
+    const g1 = LV.gained(lvFile, 0);
+    fs.appendFileSync(lvFile, Buffer.from('😀').subarray(2));
+    const g2 = LV.gained(lvFile, g1.pos);
+    ok(g1.text === 'ok ' && g2.text === '😀', 'a character still being written is read whole, next time');
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

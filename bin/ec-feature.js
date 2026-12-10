@@ -29,7 +29,7 @@ const path = require('path');
 const { compose } = require('../lib/format.js');
 const { lint, notes: lintNotes, BLOCKED } = require('../lib/lint.js');
 const { zip } = require('../lib/zip.js');
-const { findLua, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
+const { findLua, findProgram, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
 const Submit = require('../lib/submit.js');
 const Ui = require('../lib/ui.js');
 const Bundle = require('../lib/bundle.js');
@@ -224,7 +224,7 @@ function checkUi(edits, dir) {
   // EC_GAME_UI, else the game/xaml folder ec-feature game pull made
   const pulled = dir ? path.join(dir, 'game', 'xaml') : null;
   const root = process.env.EC_GAME_UI || (pulled && fs.existsSync(path.join(pulled, 'views')) ? pulled : null);
-  if (!root) { say('Note: UI edits checked for form only. Run ec-feature game pull (or set EC_GAME_UI to a folder of the game\'s XAML) to check them against your game.'); return; }
+  if (!root) { say('Note: UI edits checked for form only. Run ec-feature game pull (or set EC_GAME_UI to a folder of the game\'s XAML) to check them against your game.'); return false; }
   const problems = [];
   for (const file of Ui.files(edits)) {
     let stock;
@@ -233,13 +233,14 @@ function checkUi(edits, dir) {
   }
   if (problems.length) { problems.forEach((p) => say(`  - ${p}`)); die(`${problems.length} UI problem(s) against ${root}.`); }
   say(`UI edits fit the game's XAML in ${root}.`);
+  return true;
 }
 
 // hooks.json against game/lua (ec-feature game pull), as Extra Cover checks it
 // at install: anchors as often as stated, each target defined once.
 function checkHooks(r) {
   const root = path.join(r.dir, 'game', 'lua');
-  if (!fs.existsSync(root)) { say('Note: hooks not checked against your game. Run ec-feature game pull to check them.'); return; }
+  if (!fs.existsSync(root)) { say('Note: hooks not checked against your game. Run ec-feature game pull to check them.'); return false; }
   const parts = [r.recipe, ...(r.recipe.more || [])];
   const problems = [];
   const checked = [];
@@ -291,6 +292,7 @@ function checkHooks(r) {
   if (checked.length) say(`Hooks fit your game's files (${checked.join(', ')}).`);
   placedSay.forEach((l) => say(`  ${l}`));
   if (tuned.length) say(`Tuned values are in your game's files (${tuned.join(', ')}).`);
+  return true;
 }
 
 // Line hooks against the game's file, exactly as Extra Cover places them
@@ -413,8 +415,7 @@ const commands = {
   dev(...rest) {
     const noOpen = flag(rest, '--no-open'), noWatch = flag(rest, '--no-watch');
     const dir = path.resolve(rest[0] || '.');
-    commands.build(dir);
-    const r = inspect(dir);
+    const r = commands.build(dir);
     const pack = path.join(dir, 'dist', `${r.recipe.id}-${r.recipe.version}.c26pack`);
     if (!noOpen) {
       const o = Game.openInApp(pack, process.env, { untrusted: [dir] });
@@ -523,17 +524,18 @@ const commands = {
   check(folder) {
     const r = inspect(path.resolve(folder || '.'));
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
+    // against the game's files first: "OK" only once nothing is left to report
     if (r.uiOnly) {
-      say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
-      checkUi(r.recipe.ui, r.dir);
+      r.gameChecked = checkUi(r.recipe.ui, r.dir);
       if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
+      say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
       return r;
     }
     const parts = [r.recipe, ...(r.recipe.more || [])];
-    say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
-    if (r.recipe.ui) checkUi(r.recipe.ui, r.dir);
-    checkHooks(r);
+    const uiChecked = r.recipe.ui ? checkUi(r.recipe.ui, r.dir) : true;
+    r.gameChecked = checkHooks(r) && uiChecked;
     staleGame(r.dir);
+    say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
     for (const n of libChanged(r.dir)) say(`Note: src/${n}.lua is not the SDK's library ${n} (you changed it, or the SDK has a newer one). ec-feature add ${n} replaces it with the library's.`);
     if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
     if (r.lua) {
@@ -619,17 +621,24 @@ const commands = {
     if (!fs.realpathSync(dist).toLowerCase().startsWith(fs.realpathSync(dir).toLowerCase() + path.sep)) die('dist leads outside the feature folder.');
     const out = path.join(dist, `${r.recipe.id}-${r.recipe.version}.c26pack`);
     const tmp = path.join(dist, `.ec-build-${process.pid}.tmp`);
-    fs.writeFileSync(tmp, zip(entries), { flag: 'wx' });
-    try { if (fs.lstatSync(out).isSymbolicLink()) fs.unlinkSync(out); } catch { /* not there */ }
-    fs.renameSync(tmp, out);
+    try {
+      fs.writeFileSync(tmp, zip(entries), { flag: 'wx' });
+      try { if (fs.lstatSync(out).isSymbolicLink()) fs.unlinkSync(out); } catch { /* not there */ }
+      fs.renameSync(tmp, out);
+    } catch (err) {
+      try { fs.unlinkSync(tmp); } catch { /* never written, or renamed */ }
+      die(`Could not write ${out}: ${err.message}${err.code === 'EBUSY' || err.code === 'EPERM' ? ' (is it open in another program?)' : ''}`);
+    }
     say(`Built ${out}`);
     say('Unsigned: it installs only in Extra Cover\'s developer mode (Settings → Troubleshooting), from this file.');
+    return r;
   },
 
   'ui-diff'(file, stockPath, editedPath, folder) {
     if (!file || !stockPath || !editedPath) die('Usage: ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]\n  file: the game path under noesis/workspace/, e.g. hud/prematchhud.xaml');
     if (!Ui.FILE_RE.test(file)) die('The file is a game XAML path under noesis/workspace/ (a-z, 0-9, _ and /, ending .xaml), e.g. hud/prematchhud.xaml');
     const dir = path.resolve(folder || '.');
+    if (!fs.existsSync(path.join(dir, 'feature.json'))) die(`${dir} has no feature.json: run this in your feature's folder (or give the folder last).`);
     const text = (p) => {
       const abs = path.resolve(p);
       return utf8(readInside(path.dirname(abs), path.basename(abs), LIMITS.xaml), p);
@@ -656,10 +665,16 @@ const commands = {
     const dir = path.resolve(folder || '.');
     const r = commands.test(dir);
     if (process.exitCode) die('Tests fail: fix them, then submit again.');
+    // the review checks against the game's files; a request that was never
+    // checked against them mostly comes back with what check would have said
+    if (!r.gameChecked) die('Not submitted: check has not tested your feature against your game\'s files. Run ec-feature game pull, then submit again.');
     say('');
-    // git and gh run from the SDK folder, never from the feature folder.
+    // git and gh run from the SDK folder, never from the feature folder, and
+    // by their full path from PATH (never a program in the folder you are in).
     const tool = (cmd) => (args) => {
-      const x = spawnSync(cmd, cmd === 'git' ? ['-c', 'core.fsmonitor=false', ...args] : args, {
+      const exe = findProgram(cmd, { untrusted: [dir] });
+      if (!exe) return { ok: false, missing: true, stdout: '', stderr: `${cmd} not found` };
+      const x = spawnSync(exe, cmd === 'git' ? ['-c', 'core.fsmonitor=false', ...args] : args, {
         cwd: SDK, encoding: 'utf8', windowsHide: true, timeout: 60 * 1000, maxBuffer: 8 << 20,
         env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', NO_COLOR: '1' },
       });
@@ -667,7 +682,7 @@ const commands = {
     };
     const relative = (root, d) => {
       const rel = path.relative(fs.realpathSync.native(root), fs.realpathSync.native(d));
-      if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Submit.SubmitError('The feature folder is outside its git repository.');
+      if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) throw new Submit.SubmitError('The feature folder is outside its git repository.');
       return rel.split(path.sep).join('/');
     };
     try {
@@ -720,6 +735,6 @@ function help() {
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === '--version' || cmd === '-v') { say(VERSION); process.exit(0); }
 if (cmd === '--help' || cmd === '-h' || cmd === 'help') { help(); process.exit(0); }
-if (!commands[cmd]) { help(); process.exit(1); }
+if (!Object.prototype.hasOwnProperty.call(commands, cmd)) { help(); process.exit(1); }
 try { commands[cmd](...rest); }
 catch (err) { die(err instanceof InputError ? `  - ${err.message}` : (err && err.message) || String(err)); }
