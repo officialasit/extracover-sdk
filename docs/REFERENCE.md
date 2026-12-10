@@ -243,6 +243,7 @@ each 0 to 1 (missing parts are 1). Numbers out of range are clamped.
 |---|---|
 | `canvas.box(x, y, w, h, colour)` | A filled rectangle. At most 64 a frame. |
 | `canvas.text(x, y, text, opts)` | One line, at most 120 characters (control characters become spaces), at most 32 a frame. `opts`: `size` `"small"` (default) or `"medium"`, `align` `"left"` (default), `"centre"` or `"right"` within `width` (default 600, at most 1920), `colour`. |
+| `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is the name of one of the game's UI textures (in its `uitextures` table) or a ready picture from `ctx.pictures`. At most 16 a frame. `opts.alpha` 0-1. Returns `false` and a reason for any other `src`. **Held**: off in Extra Cover until seen in game (returns `false`, "not switched on"). |
 | `canvas.width`, `canvas.height` | 1920, 1080. |
 
 Each call returns `false` past the cap. What is not drawn in a frame is not
@@ -303,7 +304,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.match{ offline = false }` | Leave the ordinary offline match tests start in (a menu, an online, ranked or co-op match, nets…). Then, as in the game, only calls from hooks with `runsIn: "anywhere"` reach the feature (unless `feature.json` says `"runsIn": "anywhere"`), what `ctx.game.set` wrote goes back at the next call (in the game, the next frame), and a reset that comes meanwhile waits for the next call that may act. `f.match{ offline = true }` comes back. |
 | `f.prefix(name, ...)`, `f.postfix(name, results, ...)`, `f.line(name, ...)` | The answer Extra Cover would act on, or nothing. For `f.line`, pass the locals in `hooks.json` order; `"return"` counts only for a line hook with `canReturn`. |
 | `f.stored()` | A copy of the store. |
-| `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...} }` as drawn (needs `"overlay": true`). |
+| `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...}, images = {...} }` as drawn (an image has `texture` (a name) or `picture`, and `x`, `y`, `w`, `h`, `alpha`) (needs `"overlay": true`). |
 | `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |
 | `f.inspected(label)` | What `ctx.debug.inspect` wrote: the latest text for `label`, or with no label every `{ label, text }` in order. |
 | `f.debug()` | What the debug panel would show: `{ shown, rows = { {key, value}, ... }, notes }` (needs `"debug": true`). |

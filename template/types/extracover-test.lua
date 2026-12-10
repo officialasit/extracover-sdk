@@ -54,6 +54,7 @@ function load_feature(opts) end
 ---@class ExtraCoverDrawn
 ---@field boxes { x: number, y: number, w: number, h: number, colour: number[] }[]
 ---@field texts { x: number, y: number, text: string, size: string, align: string, width: number, colour: number[] }[]
+---@field images { texture?: string, picture?: table, x: number, y: number, w: number, h: number, alpha: number }[]
 
 ---A loaded feature, called as the hooks would call it, with Extra Cover's
 ---rules: 25 errors switch it off until a reset (an optional hook's switch off

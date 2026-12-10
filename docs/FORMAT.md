@@ -48,6 +48,21 @@ keep `canvas`. A feature that only draws needs no hooks: set `file` to
 `sim/hud/emotesdisplay_hud.lua` and `hooks` to `[]`. In tests, `f.draw(dt)`
 runs one frame and returns what was drawn.
 
+Pictures too, 16 a frame: one of the game's own UI textures by its name in the
+game's `uitextures` table (`intermediatelua/convant/uitextures.lua` in
+`game/lua`, the names before `= { texture = ... }`), or a picture your
+feature made with `ctx.pictures`:
+
+```lua
+canvas.image("BowlingHUD_RightPanel", 1500, 40, 213, 195)        -- the game's own
+canvas.image(logo, 40, 100, 64, 64, { alpha = 0.8 })              -- your picture, once ready
+```
+
+`w` and `h` are the size it is drawn at. A picture may cover boxes and text
+drawn in the same place. **Held:** Extra Cover leaves `canvas.image` switched
+off until it has been seen working in game; until then it returns `false` and
+"not switched on" (draw so that the feature still reads well without it).
+
 ### Remembering things
 
 With `"store": true`, `ctx.store` keeps up to 64 values between sessions:

@@ -622,6 +622,42 @@ try {
     ok(/data\/con\.txt: a data file name/.test(cli('check', pCaps).stdout), 'a Windows device name is not a data file name');
     fs.rmSync(path.join(pCaps, 'data', 'con.txt'));
 
+    // canvas.image in tests: a game texture name or a ready picture, 16 a frame
+    {
+      const pI = path.join(tmp, 'pI');
+      cli('init', 'p-img', pI);
+      const fjI = JSON.parse(fs.readFileSync(path.join(pI, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(pI, 'feature.json'), JSON.stringify({ ...fjI, overlay: true, pictures: true }));
+      fs.writeFileSync(path.join(pI, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
+      fs.writeFileSync(path.join(pI, 'src', 'feature.lua'), [
+        'local M = {}',
+        'function M.setup(ctx) M.ctx = ctx end',
+        'function M.draw(canvas)',
+        '  M.a = canvas.image("BowlingHUD_RightPanel", 10, 20, 64, 32, { alpha = 2 })',
+        '  M.bad = select(2, canvas.image("../x", 0, 0, 1, 1))',
+        '  M.notReady = select(2, canvas.image(M.pic or {}, 0, 0, 1, 1))',
+        '  if M.pic and M.pic.state == "ready" then canvas.image(M.pic, 100, 0, 32, 32) end',
+        '  for i = 1, 20 do canvas.image("Many", i, 0, 1, 1) end',
+        'end',
+        'return M',
+      ].join('\n'));
+      fs.writeFileSync(path.join(pI, 'test', 'feature_test.lua'), [
+        'test("images", function()',
+        '  local f = load_feature{}',
+        '  local d = f.draw(0)',
+        '  expect_eq(f.module.a, true) expect_eq(d.images[1].texture, "BowlingHUD_RightPanel") expect_eq(d.images[1].alpha, 1) expect_eq(d.images[1].w, 64)',
+        '  expect(f.module.bad:find("UI textures")) expect(f.module.notReady:find("ready picture"))',
+        '  expect_eq(#d.images, 16)',
+        '  f.module.pic = f.ctx.pictures.fromPixels(f.engine(), 1, 1, "\\1\\2\\3\\4")',
+        '  f.event("tick")',
+        '  d = f.draw(0)',
+        '  expect_eq(d.images[3].picture, f.module.pic) expect_eq(d.images[3].x, 100)',
+        'end)',
+      ].join('\n'));
+      const tI = cli('test', pI);
+      ok(tI.status === 0 && /1 passed, 0 failed/.test(tI.stdout), `canvas.image in tests (${tI.stdout.trim().split('\n').filter((l) => /FAIL|passed|problem|-/.test(l)).join(' | ')} ${tI.stderr})`);
+    }
+
     // init --ui: a feature made only of UI edits, nothing of Lua to delete
     const pUi = path.join(tmp, 'ui-start');
     const initUi = cli('init', 'ui-start', pUi, '--ui');

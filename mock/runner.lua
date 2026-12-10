@@ -665,8 +665,9 @@ local function load_feature(opts)
 	end
 	function f.errors() return errors end
 	-- f.draw(dt): calls draw(canvas, dt) as each frame does and returns what it
-	-- drew: { boxes = { {x, y, w, h, colour}, ... }, texts = { {x, y, text, size, align, width, colour}, ... } },
-	-- with Extra Cover's caps (64 boxes, 32 texts, 120 characters) and clamping.
+	-- drew: { boxes = { {x, y, w, h, colour}, ... }, texts = { {x, y, text, size, align, width, colour}, ... },
+	-- images = { {texture or picture, x, y, w, h, alpha}, ... } }, with Extra Cover's caps (64 boxes,
+	-- 32 texts, 120 characters, 16 images) and clamping.
 	-- The canvas does nothing outside draw(), as in the game.
 	local frame
 	local function n(v, lo, hi, d) v = tonumber(v) if not v or v ~= v then return d end if v < lo then return lo end if v > hi then return hi end return v end
@@ -690,9 +691,29 @@ local function load_feature(opts)
 			width = n(opts.width, 1, 1920, 600), colour = rgba(opts.colour) }
 		return true
 	end
+	-- canvas.image(src, x, y, w, h, opts): a name from the game's UI textures
+	-- (the mock cannot know which names the game has: any plain name draws) or
+	-- one of this feature's ready pictures; 16 a frame.
+	function canvas.image(src, x, y, w, h, opts)
+		if not frame then return false end
+		if #frame.images >= 16 then return false end
+		local entry
+		if type(src) == "string" then
+			if #src > 80 or not src:match("^[%a_][%w_]*$") then return false, "not the name of one of the game's UI textures" end
+			entry = { texture = src }
+		else
+			if not (type(src) == "table" and alive[src]) then return false, "not a ready picture of this feature's" end
+			entry = { picture = src }
+		end
+		if type(opts) ~= "table" then opts = {} end
+		entry.x, entry.y, entry.w, entry.h = n(x, -1920, 3840, 0), n(y, -1080, 2160, 0), n(w, 0, 3840, 0), n(h, 0, 2160, 0)
+		entry.alpha = n(opts.alpha, 0, 1, 1)
+		frame.images[#frame.images + 1] = entry
+		return true
+	end
 	function f.draw(dt)
 		if not cfg.overlay then error("f.draw: feature.json has no \"overlay\": true", 2) end
-		frame = { boxes = {}, texts = {} }
+		frame = { boxes = {}, texts = {}, images = {} }
 		call("draw", canvas, dt or 0)
 		local out = frame
 		frame = nil

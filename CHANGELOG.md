@@ -18,6 +18,10 @@ All notable changes to the Extra Cover SDK. The format follows
   log into `test/fixtures.lua`, which tests read as `fixtures`. Tests see
   what was written with `f.inspected(label)`. Needs an Extra Cover with
   inspect (on an older one `ctx.debug.inspect` is nil).
+- **`canvas.image(src, x, y, w, h, opts)`**: pictures on the overlay, one
+  of the game's own UI textures by name or a picture made with
+  `ctx.pictures`; 16 a frame. Held in Extra Cover until it has been seen in
+  game (until then it returns false, "not switched on"); tests draw it.
 
 ### Fixed
 - Commands piped into a program that stops reading (`| head`) end quietly
