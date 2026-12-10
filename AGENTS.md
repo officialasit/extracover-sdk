@@ -22,7 +22,7 @@ and [examples/](examples/) has small complete features to copy from.
 4. Write `src/feature.lua` against the module interface, and tests in
    `test/*_test.lua` that stand in for the game with plain tables and cover
    the behaviour, including the "do nothing" paths.
-5. Loop until clean: `ec-feature check` (or `check --json`: `problems` carry `file` and `line`), then `ec-feature test`. `ec-feature doctor` says what this computer is missing.
+5. Loop until clean: `ec-feature check` (or `check --json`: `problems` carry `file` and `line`), then `ec-feature test`. `ec-feature doctor` says what this computer is missing; docs/TROUBLESHOOTING.md explains each message.
 6. `ec-feature dev` (or `build`), and tell the person to confirm it in Extra
    Cover (developer mode on), play, and report what they saw; `dev` shows the
    feature's log (`%TEMP%\extracover-feature-<id>.log`) as it grows.
@@ -36,7 +36,7 @@ and [examples/](examples/) has small complete features to copy from.
 | React to a match moment the game announces | `events` in hooks.json, `onGameEvent` | boundary-tally |
 | Change a function's arguments or skip it | a `prefix` hook | steady-hands |
 | Change what a function returns | a `postfix` hook | steady-hands |
-| Act in the middle of a function, in a `local function`, or flip a flag the game sets | a line hook (`lines` in hooks.json, `line(name, ...)`); `canReturn` only if it must end the function; `check` prints where it landed | FORMAT.md → Line hooks |
+| Act in the middle of a function, in a `local function`, or flip a flag the game sets | a line hook (`lines` in hooks.json, `line(name, ...)`); `canReturn` only if it must end the function; `check` prints where it landed | wage-floor |
 | Hooks in more than one game file | `more` in hooks.json | over-pace |
 | Settings the player can change | `controls` in feature.json | steady-hands, boundary-tally |
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
@@ -97,7 +97,7 @@ the way to show its own art.
 - Lua 5.1 plus `bit` (LuaJIT 2.1.0-beta3): no operators or keywords from
   newer Lua or newer LuaJIT (`&`, `|`, `~`, `//`, `!=`, `continue`).
   `ec-feature check` compiles with the game's dialect when your LuaJIT matches.
-- One file, plain Lua text: no `#` first line, no byte 27 (write `"\27"`).
+- Each source file is plain Lua text: no `#` first line, no byte 27 (write `"\27"`).
 - Write for game updates ([docs/GAME_UPDATES.md](docs/GAME_UPDATES.md)):
   anchor on real names and strings, mark hooks the feature can live without
   `"optional": true`, and check the type of every argument and result you use.
