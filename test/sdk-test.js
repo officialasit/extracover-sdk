@@ -728,6 +728,28 @@ try {
       `the line hook example lands in a game file with other numbers (${(wc.stdout + wc.stderr).trim().split('\n').slice(-4).join(' | ')})`);
   }
 
+  // ---------------------------------------------------------------- ec-feature find
+  {
+    const fp = path.join(tmp, 'find-feature');
+    cli('init', 'find-feature', fp);
+    ok(cli('find', 'Thing.go', fp).status !== 0 && /game pull/.test(cli('find', 'Thing.go', fp).stderr), 'find without game/lua says to pull it');
+    const gl = path.join(fp, 'game', 'lua', 'sim');
+    fs.mkdirSync(gl, { recursive: true });
+    fs.writeFileSync(path.join(gl, 'thing.lua'), ['Thing = {}', 'function Thing.go(arg_1_0)', '\tlocal function helper() return 1 end', '\treturn helper()', 'end',
+      'function topLevel(arg_2_0) return Thing.go(arg_2_0) end', 'local reg = { GoEvent = Thing.go }', 'send({ type = "GoEvent" })', 'function Thing.onGoEvent(arg_3_0) end', ''].join('\n'));
+    fs.writeFileSync(path.join(gl, 'other.lua'), 'Thing.go(1)\nThing:go()\n-- Thing.go( in a comment\n');
+    const fn = cli('find', 'Thing.go', fp);
+    ok(fn.status === 0 && /Where Thing\.go is defined \(1\)/.test(fn.stdout) && /"target": "Thing\.go"/.test(fn.stdout) && /Where it is called \(3\)/.test(fn.stdout)
+      && /referred to without a call[^\n]*\(1\)/.test(fn.stdout), `find names definitions, calls (not comments) and registrations (${fn.stdout})`);
+    ok(/a local function: hooks cannot name it, a line hook inside it can/.test(cli('find', 'helper', fp).stdout), 'a local function is said to need a line hook');
+    ok(/"target": "topLevel"/.test(cli('find', 'topLevel', fp).stdout), 'a function of the file itself is named bare');
+    const ev = cli('find', 'GoEvent', fp);
+    ok(/named as a string[^\n]*\(1\)/.test(ev.stdout) && /Who listens for it \(2\)/.test(ev.stdout), `find an event: where it is sent and who listens (${ev.stdout})`);
+    ok(/1 game event names/.test(cli('find', '--events', fp).stdout) && /GoEvent  1/.test(cli('find', '--events', fp).stdout), 'find --events lists the event names');
+    ok(/Lines with "helper\(\)" \(2\)/.test(cli('find', '--text', 'helper()', fp).stdout), 'find --text matches plain text');
+    ok(cli('find', 'not a name', fp).status !== 0, 'find refuses what is not a name');
+  }
+
   // ---------------------------------------------------------------- the library (ec-feature add)
   {
     const LIBDIR = path.join(__dirname, '..', 'library');

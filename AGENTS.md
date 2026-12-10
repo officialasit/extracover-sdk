@@ -15,7 +15,8 @@ and [examples/](examples/) has small complete features to copy from.
    line hooks, `runsIn: "anywhere"` or `store`: each gets a closer signing review.
 3. Get **their** game files with `ec-feature game pull` (Extra Cover and the
    game on their PC; it fills `game/lua` and `game/xaml`, never committed).
-   Find the functions to hook there (docs/FINDING_HOOKS.md). Copy anchor lines
+   Find the functions to hook there (docs/FINDING_HOOKS.md); `ec-feature find <name>` says
+   where a function is defined, called and registered, or who sends an event. Copy anchor lines
    exactly; `check` then verifies every anchor and target against `game/lua`.
    If you cannot see the game files, ask for the relevant ones; never guess
    names.

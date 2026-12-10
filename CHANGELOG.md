@@ -7,6 +7,16 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+- **`ec-feature find <name>`**: search `game/lua` for a function (its
+  definition with the hooks.json `target`, or why it needs a line hook; its
+  calls; where it is registered) or an event (who sends it, who listens).
+  `--events` lists every event name, `--text` searches plain text.
+
+### Fixed
+- Commands piped into a program that stops reading (`| head`) end quietly
+  instead of with an EPIPE error.
+
 ## [0.2.0]
 
 The first public SDK. Features can hook up to 12 game files, act at a line

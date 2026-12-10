@@ -21,6 +21,7 @@ cover.png           optional cover picture (at most 768 KB)
 Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of UI edits), `add <module> [folder]` (copies a module of the SDK's [library](../library/) into `src/<module>.lua`, as your own source; `--list`), `check [folder] [--json]` (`--json`: one JSON object, each problem with its file and line), `test`, `build`, `submit`,
 `doctor [folder]` (what this computer is missing: LuaJIT and its version, Extra Cover, the game, developer mode, git, gh, `game/`; each with its fix),
 `ui-diff <file> <stock.xaml> <edited.xaml> [folder]`,
+`find <name> [folder]` (search `game/lua`: a function's definition with the `target` to hook it, its calls and registrations, or an event's senders and listeners; `--events`, `--text`, `--all`),
 `game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]` (your game's Lua, decompiled, into `game/lua` and its XAML into `game/xaml`, through the Extra Cover you have installed; `EC_APP` names its folder, `EC_GAME` the game's, if they are elsewhere),
 `dev [folder] [--no-open] [--no-watch]` (build, hand the pack to Extra Cover as a double-click would, then follow the feature's log live),
 `log [folder | --id <id>] [--lines N] [--grep text] [--no-app]` (follow the feature's log live: the last N lines (20) first, Extra Cover's lines about the feature merged in, errors and warnings coloured, a summary on Ctrl+C).

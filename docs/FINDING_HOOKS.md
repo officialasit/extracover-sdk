@@ -38,6 +38,20 @@ every target defined exactly once.
 Keep these files to yourself: they are the game's, not yours to share. The
 template's `.gitignore` leaves `game/` out of git.
 
+### Search them with `ec-feature find`
+
+```
+ec-feature find getCatchingHudScale      # a function: where defined, called, registered
+ec-feature find BoundaryCrossEvent       # an event: who sends it, who listens
+ec-feature find --events                 # every event name, most used first
+ec-feature find --text "decisionReviews" # plain text
+```
+
+For a function it prints the `target` to write in hooks.json, or says why it
+cannot be hooked by name (a `local function`, or one inside another
+function: those take a line hook). It shows the first 20 matches of each
+kind; `--all` shows every one.
+
 ## 2. Read decompiled code
 
 Decompiled names are generated, not the developers' own:

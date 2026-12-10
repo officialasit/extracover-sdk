@@ -36,6 +36,7 @@ const Bundle = require('../lib/bundle.js');
 const Game = require('../lib/game.js');
 const Stock = require('../lib/stock.js');
 const Lines = require('../lib/lines.js');
+const Find = require('../lib/find.js');
 const Png = require('../lib/png.js');
 const Wav = require('../lib/wav.js');
 const { spawnSync } = require('child_process');
@@ -50,6 +51,8 @@ const TEST_TIMEOUT_MS = 60 * 1000;
 // into a JsonStop, so one JSON object is all that is printed
 const out = { lines: null };
 class JsonStop extends Error {}
+// output piped into a program that stops reading (| head) ends quietly
+process.stdout.on('error', (err) => { if (err.code === 'EPIPE') process.exit(0); throw err; });
 const say = (m = '') => { if (out.lines) out.lines.push(String(m)); else process.stdout.write(`${m}\n`); };
 const die = (m) => { if (out.lines) { out.lines.push(String(m)); throw new JsonStop(String(m)); } process.stderr.write(`${m}\n`); process.exit(1); };
 
@@ -669,6 +672,24 @@ const commands = {
 
   doctor(folder) { return doctor(folder); },
 
+  // Where a name is in game/lua: definitions (and whether a hook can name
+  // them), calls and registrations; an event's senders and listeners.
+  find(...rest) {
+    const all = flag(rest, '--all'), events = flag(rest, '--events');
+    const text = option(rest, '--text');
+    const query = text !== null ? text : (events ? null : rest.shift());
+    const dir = path.resolve(rest[0] || '.');
+    const root = path.join(dir, 'game', 'lua');
+    try { if (fs.lstatSync(path.join(dir, 'game')).isSymbolicLink()) die('game must be a plain folder, not a link.'); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    let r;
+    try { r = Find.find(root, query, { limit: all ? Infinity : 20, text: text !== null, events }); } catch (err) {
+      if (err instanceof Find.FindError) die(err.message);
+      throw err;
+    }
+    Find.render(r).forEach((l) => say(l));
+    return r;
+  },
+
   submit(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.test(dir);
@@ -822,6 +843,8 @@ function help() {
   say('  dev [folder]         build, hand the pack to Extra Cover, show the feature\'s log');
   say('  log [folder]         follow the feature\'s log live (--lines N, --grep text, --id <id>, --no-app)');
   say('                       --no-open, --no-watch');
+  say('  find <Name.fn | fn | SomethingEvent> [folder]');
+  say('                       where it is in game/lua: defined, called, sent or heard (--all, --events, --text <text>)');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
   say('Docs: README.md, docs/TUTORIAL.md, docs/FORMAT.md');
