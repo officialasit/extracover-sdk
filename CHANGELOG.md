@@ -22,6 +22,10 @@ All notable changes to the Extra Cover SDK. The format follows
   of the game's own UI textures by name or a picture made with
   `ctx.pictures`; 16 a frame. Held in Extra Cover until it has been seen in
   game (until then it returns false, "not switched on"); tests draw it.
+- **`ctx.match.get()`** (`"match": true`): a plain copy of the score and
+  the players (innings, overs, runs, wickets, teams, striker, non-striker,
+  bowler), as the score bar reads it; tests set it with `f.setMatch`.
+  Capability `match`.
 - **Keys and buttons (`input`)**: a feature names up to 8 keys or pad
   buttons in feature.json and gets `onInput(name)` for each press during a
   match and `ctx.input.down(name)`; tests use `f.press` and `f.hold`.

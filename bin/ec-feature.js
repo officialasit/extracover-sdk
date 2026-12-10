@@ -173,6 +173,7 @@ function inspect(dir) {
     catch (err) { problems.push(`data/${file}: cannot be used as a sound: ${err.message}`); }
   }
   if (recipe.sounds) reviewNotes.unshift(`sounds: ${Object.keys(recipe.sounds).join(', ')}: own sounds, played in matches in place of the local multiplayer side-swap sounds: the review listens to every one`);
+  if (recipe.match) reviewNotes.unshift('ctx.match: reads the score and the players: the review checks it copes with any value being nil');
   if (recipe.input) reviewNotes.unshift(`input: ${recipe.input.join(', ')}: react to keys or controller buttons during matches: the review checks what each does is plain to the player and does not get in the way of the game's own use of it`);
   if (recipe.debug) reviewNotes.unshift('debug: a debug panel Extra Cover draws while developer mode is on: the review checks its rows show nothing a player should not see');
   if (recipe.fast) reviewNotes.unshift('fast: its code keeps the JIT, so Extra Cover cannot stop a runaway loop in it: the review checks every loop is bounded');
@@ -600,6 +601,7 @@ const commands = {
         `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
         `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
         `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
+        `  match = ${r.recipe.match ? 'true' : 'false'},`,
         `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
         // line hooks by event: whether one of them may answer "return"
         `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,

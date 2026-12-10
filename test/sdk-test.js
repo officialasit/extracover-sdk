@@ -682,6 +682,27 @@ try {
       ok(cK.status !== 0 && /"start" is not a key or button/.test(cK.stdout) && /each key once/.test(cK.stdout), 'check refuses start and repeated keys');
     }
 
+    // ctx.match: a plain copy of the score and players
+    {
+      const pM = path.join(tmp, 'pM');
+      cli('init', 'p-match', pM);
+      const fjM = JSON.parse(fs.readFileSync(path.join(pM, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(pM, 'feature.json'), JSON.stringify({ ...fjM, match: true, overlay: true }));
+      fs.writeFileSync(path.join(pM, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
+      fs.writeFileSync(path.join(pM, 'src', 'feature.lua'), 'local M = {}\nlocal match\nfunction M.setup(ctx) match = ctx.match end\nfunction M.draw(canvas)\n  local m = match.get()\n  if not m or not m.striker then return end\n  canvas.text(40, 40, m.striker.name .. " " .. (m.striker.runs or 0))\nend\nreturn M\n');
+      fs.writeFileSync(path.join(pM, 'test', 'feature_test.lua'), [
+        'test("match", function()',
+        '  local f = load_feature{}',
+        '  expect_eq(f.ctx.match.get(), nil) expect_eq(#f.draw(0).texts, 0)',
+        '  f.setMatch{ innings = 1, overs = 3, balls = 2, runs = 24, wickets = 1, striker = { name = "V Kohli\\n", runs = 10, balls = 8, odd = print } }',
+        '  expect_eq(f.draw(0).texts[1].text, "V Kohli  10")',
+        '  local m = f.ctx.match.get() m.runs = 0 expect_eq(f.ctx.match.get().runs, 24) expect_eq(m.striker.odd, nil)',
+        'end)',
+      ].join('\n'));
+      const tM = cli('test', pM);
+      ok(tM.status === 0 && /1 passed, 0 failed/.test(tM.stdout) && /ctx\.match: reads the score/.test(tM.stdout), `ctx.match in tests: nil until f.setMatch, a plain copy each time (${tM.stdout.trim().split('\n').slice(-3).join(' | ')} ${tM.stderr})`);
+    }
+
     // init --ui: a feature made only of UI edits, nothing of Lua to delete
     const pUi = path.join(tmp, 'ui-start');
     const initUi = cli('init', 'ui-start', pUi, '--ui');

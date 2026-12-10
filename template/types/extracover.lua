@@ -10,6 +10,7 @@
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
+---@field match? { get: fun(): ExtraCoverMatch|nil }  Only with "match": true: a plain copy of the score and players (nil outside a match).
 ---@field input? { down: fun(name: string): boolean }  Only with "input" in feature.json: whether one of its keys or buttons is held (as of the last frame of a match).
 ---@field sound? ExtraCoverSound  With "sound": true (the game's sounds) or "sounds" (your own) in feature.json.
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
@@ -69,6 +70,22 @@ use = use
 ---The game's own sounds. play(name) asks the game's sound player to play one
 ---of its sound names (e.g. "Select"); a name the game does not know plays
 ---nothing. At most 8 a second.
+---The match as the score bar reads it. Any value can be nil (a game update
+---can move one); a copy, so changing it changes nothing.
+---@class ExtraCoverMatch
+---@field innings? integer  The innings (1, 2, ...).
+---@field overs? integer  Overs completed this innings.
+---@field balls? integer  Legal balls in the current over.
+---@field runs? integer
+---@field wickets? integer
+---@field freeHit? boolean
+---@field completed? boolean
+---@field battingTeam? string
+---@field fieldingTeam? string
+---@field striker? { name?: string, runs?: integer, balls?: integer }
+---@field nonStriker? { name?: string, runs?: integer, balls?: integer }
+---@field bowler? { name?: string, overs?: integer, wickets?: integer, runs?: integer }
+
 ---Extra Cover's debug panel (developer mode only; the calls do nothing for players).
 ---@class ExtraCoverDebug
 ---@field set fun(key: string, value: any): boolean, string?  A row (16 at most).

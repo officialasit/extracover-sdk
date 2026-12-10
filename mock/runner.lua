@@ -201,6 +201,22 @@ local function load_feature(opts)
 	if cfg.input and #cfg.input > 0 then
 		ctx.input = { down = function(name) return type(name) == "string" and held[name] == true end }
 	end
+	-- ctx.match.get(): a copy of what f.setMatch gave (nil until then, as
+	-- outside a match in the game), with what Extra Cover copies: numbers,
+	-- true/false and text of up to 64 characters, in the fields it knows.
+	local matchNow
+	local function copyMatch(t, depth)
+		if type(t) ~= "table" then return nil end
+		local o = {}
+		for k, v in pairs(t) do
+			local tv = type(v)
+			if tv == "number" or tv == "boolean" then o[k] = v
+			elseif tv == "string" then o[k] = (v:gsub("%c", " "):sub(1, 64))
+			elseif tv == "table" and depth < 1 then o[k] = copyMatch(v, depth + 1) end
+		end
+		return o
+	end
+	if cfg.match then ctx.match = { get = function() return matchNow and copyMatch(matchNow, 0) or nil end } end
 	local dbg = { rows = {}, order = {}, notes = {}, shown = true, last = {}, labels = 0, inspected = {} }
 	if cfg.debug then
 		local function txt(v, n) return (tostring(v == nil and "" or v):gsub("%c", " "):sub(1, n)) end
@@ -624,6 +640,11 @@ local function load_feature(opts)
 		run(name, fn, hk, ...)
 	end
 	local function call(name, ...) return callH(nil, true, name, ...) end
+	-- f.setMatch{ innings = 1, overs = 3, balls = 2, runs = 24, wickets = 1, striker = { name = "...", runs = 10, balls = 8 }, ... }
+	function f.setMatch(t)
+		if not cfg.match then error("f.setMatch: feature.json has no \"match\": true", 2) end
+		matchNow = t
+	end
 	function f.press(name)
 		if not inputNames[name] then error("f.press: feature.json \"input\" does not name " .. tostring(name), 2) end
 		local was = held[name]

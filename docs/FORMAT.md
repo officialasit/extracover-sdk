@@ -114,6 +114,24 @@ In tests, `f.playing()` lists your sounds still playing, `f.finishSound(name)`
 ends one as the game would, and `f.gameSound(name, true)` pretends the game is
 playing a sound of its own.
 
+### The score and the players
+
+With `"match": true`, `ctx.match.get()` returns the match as the score bar
+reads it: a fresh table each time, `nil` outside a match.
+
+```lua
+local m = ctx.match.get()
+if m and m.striker then
+  canvas.text(40, 40, m.striker.name .. " " .. (m.striker.runs or 0) .. " (" .. (m.striker.balls or 0) .. ")")
+end
+```
+
+Fields: `innings`, `overs` (completed), `balls` (legal balls this over),
+`runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`, and
+`striker`, `nonStriker` and `bowler` with their names and figures. Any of them
+can be `nil` (a game update can move one), so check before you use them. In
+tests, `f.setMatch{ ... }` sets what it returns.
+
 ### Keys and buttons
 
 A feature can react to up to 8 keys or controller buttons, named in
