@@ -217,6 +217,12 @@ local function load_feature(opts)
 		return o
 	end
 	if cfg.match then ctx.match = { get = function() return matchNow and copyMatch(matchNow, 0) or nil end } end
+	-- ctx.colour("#RRGGBB", alpha): a colour setting as canvas takes it.
+	function ctx.colour(hex, a)
+		a = tonumber(a) or 1
+		if type(hex) ~= "string" or not hex:match("^#%x%x%x%x%x%x$") then return { 1, 1, 1, a } end
+		return { tonumber(hex:sub(2, 3), 16) / 255, tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255, a }
+	end
 	local dbg = { rows = {}, order = {}, notes = {}, shown = true, last = {}, labels = 0, inspected = {} }
 	if cfg.debug then
 		local function txt(v, n) return (tostring(v == nil and "" or v):gsub("%c", " "):sub(1, n)) end
@@ -645,6 +651,37 @@ local function load_feature(opts)
 		if not cfg.match then error("f.setMatch: feature.json has no \"match\": true", 2) end
 		matchNow = t
 	end
+	-- f.setSettings{ key = value, ... }: the player changes settings in Extra
+	-- Cover while the game runs. As there, each value is checked against its
+	-- control (one that does not fit is an error here, left out in the game),
+	-- ctx.settings changes in place, and at the next reset (f.reset, or a hook
+	-- with reset) the feature's onSettings(settings) runs before reset.
+	local pendingSettings
+	function f.setSettings(t)
+		if type(t) ~= "table" then error("f.setSettings{ key = value, ... }", 2) end
+		local next = {}
+		for k, v in pairs(t) do
+			local c = (cfg.controls or {})[k]
+			if not c then error("f.setSettings: feature.json has no control for \"" .. tostring(k) .. "\"", 2) end
+			local fits
+			if c.kind == "number" then fits = type(v) == "number" and v >= c.min and v <= c.max
+			elseif c.kind == "toggle" then fits = type(v) == "boolean"
+			elseif c.kind == "choice" then fits = false for _, ch in ipairs(c.choices) do if v == ch then fits = true end end
+			elseif c.kind == "text" then fits = type(v) == "string" and #v <= c.maxLength * 4 and not v:find("%c")
+			elseif c.kind == "colour" then fits = type(v) == "string" and v:match("^#%x%x%x%x%x%x$") ~= nil end
+			if not fits then error("f.setSettings: " .. tostring(v) .. " does not fit the control \"" .. k .. "\"", 2) end
+			next[k] = v
+		end
+		pendingSettings = pendingSettings or {}
+		for k, v in pairs(next) do pendingSettings[k] = v end
+	end
+	local function takeSettings()
+		if not pendingSettings then return end
+		local changed = false
+		for k, v in pairs(pendingSettings) do if settings[k] ~= v then settings[k] = v changed = true end end
+		pendingSettings = nil
+		if changed then call("onSettings", settings) end
+	end
 	function f.press(name)
 		if not inputNames[name] then error("f.press: feature.json \"input\" does not name " .. tostring(name), 2) end
 		local was = held[name]
@@ -659,7 +696,7 @@ local function load_feature(opts)
 	end
 	-- a reset, as at the start of a match: what the feature changed goes back,
 	-- its error count and an error switch-off are cleared (a time stop is not)
-	local function doReset() undo() errors = 0 off = stopped ~= nil hookErrors, hookOff = {}, {} call("reset") end
+	local function doReset() undo() errors = 0 off = stopped ~= nil hookErrors, hookOff = {}, {} takeSettings() call("reset") end
 	function f.update(dt, ...)
 		local gated, reset, hk = hookInfo("update")
 		if reset then doReset() end

@@ -8,6 +8,13 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- **Text and colour settings, changed live**: a control can be a text box
+  (`"type": "text"`, `maxLength`) or a colour picker (`"type": "colour"`,
+  `#RRGGBB`). A player can change settings while Cricket 26 runs; the game
+  takes them at the next match, calling `onSettings(settings)` before
+  `reset`. `ctx.colour(hex, a)` gives a colour for canvas. Tests:
+  `f.setSettings`. Needs an Extra Cover with live settings (on an older one
+  the player closes the game to change settings, as before).
 - **`ec-feature find <name>`**: search `game/lua` for a function (its
   definition with the hooks.json `target`, or why it needs a line hook; its
   calls; where it is registered) or an event (who sends it, who listens).

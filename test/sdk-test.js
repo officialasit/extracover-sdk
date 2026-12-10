@@ -703,6 +703,46 @@ try {
       ok(tM.status === 0 && /1 passed, 0 failed/.test(tM.stdout) && /ctx\.match: reads the score/.test(tM.stdout), `ctx.match in tests: nil until f.setMatch, a plain copy each time (${tM.stdout.trim().split('\n').slice(-3).join(' | ')} ${tM.stderr})`);
     }
 
+    // text and colour controls, and a live change (f.setSettings, onSettings)
+    {
+      const pS = path.join(tmp, 'pS');
+      cli('init', 'p-live', pS);
+      const fjS = JSON.parse(fs.readFileSync(path.join(pS, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fjS, settings: { tag: 'EC', tint: '#C82838', size: 1 },
+        controls: { tag: { label: 'Tag', type: 'text', maxLength: 8 }, tint: { label: 'Tint', type: 'colour' }, size: { label: 'Size', min: 0, max: 2 } } }));
+      fs.writeFileSync(path.join(pS, 'src', 'feature.lua'), 'local M = { seen = {} }\nlocal ctx\nfunction M.setup(c) ctx = c end\nfunction M.onSettings(s) M.seen[#M.seen + 1] = s.tag .. ":" .. s.tint end\nfunction M.reset() M.seen[#M.seen + 1] = "reset" end\nfunction M.update() end\nreturn M\n');
+      fs.writeFileSync(path.join(pS, 'test', 'feature_test.lua'), [
+        'test("live settings", function()',
+        '  local f = load_feature{}',
+        '  local c = f.ctx.colour(f.ctx.settings.tint, 0.5)',
+        '  expect(math.abs(c[1] - 200 / 255) < 1e-9 and c[4] == 0.5)',
+        '  expect_eq(f.ctx.colour("red")[1], 1)',
+        '  f.setSettings{ tag = "Kohli 18", tint = "#00FF00" }',
+        '  expect_eq(f.ctx.settings.tag, "EC")',
+        '  f.reset()',
+        '  expect_eq(table.concat(f.module.seen, ","), "Kohli 18:#00FF00,reset")',
+        '  expect_eq(f.ctx.settings.tag, "Kohli 18")',
+        '  f.setSettings{ tag = "Kohli 18" } f.reset()',
+        '  expect_eq(table.concat(f.module.seen, ","), "Kohli 18:#00FF00,reset,reset")',
+        '  expect(not pcall(f.setSettings, { tint = "green" }))',
+        '  expect(not pcall(f.setSettings, { size = 3 }))',
+        '  expect(not pcall(f.setSettings, { other = 1 }))',
+        'end)',
+      ].join('\n'));
+      const tS = cli('test', pS);
+      ok(tS.status === 0 && /1 passed, 0 failed/.test(tS.stdout), `text and colour controls; f.setSettings and onSettings at the next reset (${tS.stdout.trim().split('\n').slice(-3).join(' | ')} ${tS.stderr})`);
+      for (const [controls, settings, why] of [
+        [{ tint: { label: 'Tint', type: 'colour' } }, { tint: 'red' }, /a colour, #RRGGBB/],
+        [{ tag: { label: 'Tag', type: 'text', maxLength: 2 } }, { tag: 'EC1' }, /longer than maxLength/],
+        [{ tag: { label: 'Tag', type: 'text', maxLength: 99 } }, { tag: 'EC' }, /maxLength is a whole number/],
+        [{ size: { label: 'Size', type: 'text' } }, { size: 1 }, /type is "text" or "colour", for a text setting/],
+      ]) {
+        fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fjS, settings, controls }));
+        const c = cli('check', pS);
+        ok(c.status !== 0 && why.test(c.stdout), `check refuses a bad text or colour control (${why})`);
+      }
+    }
+
     // init --ui: a feature made only of UI edits, nothing of Lua to delete
     const pUi = path.join(tmp, 'ui-start');
     const initUi = cli('init', 'ui-start', pUi, '--ui');

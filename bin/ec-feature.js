@@ -602,6 +602,8 @@ const commands = {
         `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
         `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
         `  match = ${r.recipe.match ? 'true' : 'false'},`,
+        // the controls, as Extra Cover checks a live change (f.setSettings)
+        `  controls = { ${Object.entries(r.recipe.controls || {}).map(([k, c]) => `${k} = { kind = ${luaString(typeof r.recipe.settings[k] === 'number' ? 'number' : typeof r.recipe.settings[k] === 'boolean' ? 'toggle' : c.type || 'choice')}${c.min !== undefined ? `, min = ${luaValue(c.min)}, max = ${luaValue(c.max)}` : ''}${c.choices ? `, choices = { ${c.choices.map((v) => luaString(v)).join(', ')} }` : ''}${c.maxLength ? `, maxLength = ${c.maxLength}` : ''} }`).join(', ')} },`,
         `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
         // line hooks by event: whether one of them may answer "return"
         `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,

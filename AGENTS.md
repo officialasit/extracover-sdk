@@ -39,7 +39,7 @@ and [examples/](examples/) has small complete features to copy from.
 | Change what a function returns | a `postfix` hook | steady-hands |
 | Act in the middle of a function, in a `local function`, or flip a flag the game sets | a line hook (`lines` in hooks.json, `line(name, ...)`); `canReturn` only if it must end the function; `check` prints where it landed | extra-reviews |
 | Hooks in more than one game file | `more` in hooks.json | over-pace |
-| Settings the player can change | `controls` in feature.json | steady-hands, boundary-tally |
+| Settings the player can change (live, also text and colour) | `controls` in feature.json; `onSettings` | steady-hands, boundary-tally |
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
 | Play one of the game's own sounds | `"sound": true`, `ctx.sound.play(name)` | pitch-wind-note |

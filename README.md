@@ -46,7 +46,7 @@ safely beside every other mod.
 | React to match moments the game announces (a boundary, a wicket, a delivery) | `events` in `hooks.json`, `onGameEvent` | [boundary-tally](examples/boundary-tally/) |
 | Change what the game does: new arguments, skip a function, replace its result | `prefix` and `postfix` hooks | [steady-hands](examples/steady-hands/) |
 | Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
-| Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
+| Settings players can change in Extra Cover, even while the game runs (slider, switch, list, text, colour) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
 | Read the score and the players | `"match": true`, `ctx.match.get()` | [format](docs/FORMAT.md#the-score-and-the-players) |

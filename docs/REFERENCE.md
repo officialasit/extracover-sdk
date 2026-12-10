@@ -58,7 +58,10 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | number | `label`, `min`, `max` (min < max, default inside), optional `step` (> 0, at most max - min) | slider |
 | boolean | `label` | switch |
 | text | `label`, `choices` (2-12, each once, default among them, each a valid setting text) | list |
+| text | `label`, `type: "text"`, optional `maxLength` (1-64, default 32, the default no longer) | text box |
+| text `#RRGGBB` | `label`, `type: "colour"` | colour picker |
 
+A setting's value may be `#RRGGBB` (a colour).
 Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 `^[A-Za-z0-9 .,'()%&/+?!:-]+$`. No other fields.
 
@@ -145,6 +148,7 @@ game file: a file a HUD pack or another feature changes is refused. Details:
 | `update(dt, ...)` | From an `update` hook. `dt`: seconds since the last update (0 the first time), then the game function's arguments (`self` first for a method). |
 | `onEvent(name, ...)` | From an `event` hook. |
 | `onGameEvent(name, event, ...)` | For each game event in `events`, with what the game passes. |
+| `onSettings(settings)` | The player changed settings in Extra Cover while the game ran: at the next match, before `reset`, with `ctx.settings` already holding them. |
 | `onInput(name)` | Each press of a key or button in `input`, during a match (read once a frame). |
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
 | `postfix(name, results, ...)` | From a `postfix` hook. `results` is a copy with `results.n`. |
@@ -183,6 +187,7 @@ always gives the game's own behaviour.
 | `ctx.sound.play(name)` | Only with `"sound": true`. Asks the game's sound player to play one of its sound names (`^%a[%w_]*$`, up to 48); an unknown name plays nothing. At most 8 a second. Returns `true`, or `false` and a reason. |
 | `ctx.sound.stop(name, fade)` | Stops the copies of `name` your feature started (nil: all of yours), fading over `fade` seconds (0-5, default 0.3). Never the game's own copy. Extra Cover also stops them at a reset, a switch-off and when the feature leaves a match it may run in. |
 | `ctx.sound.isPlaying(name)` | Whether any copy of that sound is playing, the game's included. |
+| `ctx.colour(hex, a)` | `"#RRGGBB"` as `{ r, g, b, a }` (0-1) for canvas; white for anything else. |
 | `ctx.match.get()` | Only with `"match": true`. A fresh table: `innings`, `overs` (completed), `balls` (legal balls this over), `runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`, and `striker`, `nonStriker` (`name`, `runs`, `balls`) and `bowler` (`name`, `overs`, `wickets`, `runs`). `nil` outside a match; any value can be `nil`. Read as the score bar reads it, at most once a frame. |
 | `ctx.input.down(name)` | Only with `input`. Whether that key or button is held, as of the last frame of a match. |
 | `ctx.debug.set(key, value)`, `.clear(key)`, `.note(text)`, `.show(on)`, `.on()` | Only with `"debug": true`. Rows (16, key 24 and value 80 characters) and the last 5 notes in Extra Cover's debug panel, top left, under its own rows (state, errors, time). Drawn only while developer mode is on; otherwise the calls do nothing. |
@@ -312,6 +317,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...}, images = {...} }` as drawn (an image has `texture` (a name) or `picture`, and `x`, `y`, `w`, `h`, `alpha`) (needs `"overlay": true`). |
 | `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |
 | `f.inspected(label)` | What `ctx.debug.inspect` wrote: the latest text for `label`, or with no label every `{ label, text }` in order. |
+| `f.setSettings(values)` | The player saves settings while the game runs: each value must fit its control (an error here; left out in the game). `ctx.settings` changes and `onSettings` runs at the next reset. |
 | `f.setMatch(m)` | What `ctx.match.get()` returns from now on (copied as Extra Cover copies it). |
 | `f.press(name)`, `f.hold(name, on)` | A press of one of the feature's `input` keys (calls `onInput`, with it held meanwhile); hold or let go of one for `ctx.input.down`. |
 | `f.debug()` | What the debug panel would show: `{ shown, rows = { {key, value}, ... }, notes }` (needs `"debug": true`). |

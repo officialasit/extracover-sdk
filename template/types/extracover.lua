@@ -6,7 +6,8 @@
 ---@class ExtraCoverContext
 ---@field id string        The feature id from feature.json.
 ---@field version string   The feature version from feature.json.
----@field settings table<string, number|boolean|string>  feature.json's settings.
+---@field settings table<string, number|boolean|string>  feature.json's settings, with the player's values. A change the player saves while the game runs lands here, in place, at the next match (onSettings).
+---@field colour fun(hex: string, alpha?: number): number[]  "#RRGGBB" (a colour setting) as canvas takes it: { r, g, b, a } from 0 to 1; white for anything else.
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
@@ -150,6 +151,9 @@ use = use
 ---@field draw? fun(canvas: ExtraCoverCanvas, dt: number)
 ---Each press of a key or button feature.json "input" names, during a match.
 ---@field onInput? fun(name: string)
+---The player changed settings in Extra Cover while the game ran: called at
+---the next match, before reset, with ctx.settings already holding them.
+---@field onSettings? fun(settings: table<string, number|boolean|string>)
 
 ---What a feature draws on, in 1920 x 1080 screen pixels (0, 0 top left).
 ---At most 64 boxes and 32 texts a frame; each call returns false past that.

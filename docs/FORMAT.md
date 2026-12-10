@@ -250,6 +250,8 @@ setting's own value is the default.
 | a number | a slider | `label`, `min`, `max`, optional `step`. The default must be inside `min`–`max`. |
 | `true`/`false` | a switch | `label` |
 | text | a list | `label`, `choices`: 2–12 texts, each once, including the default |
+| text | a text box | `label`, `"type": "text"`, optional `maxLength` (1–64, default 32; the default must fit) |
+| `"#RRGGBB"` | a colour picker | `label`, `"type": "colour"` |
 
 Every control may have a `help` line. Labels are up to 40 characters and help
 up to 160, of letters, digits, spaces and `. , ' ( ) % & / + ? ! : -`.
@@ -264,8 +266,23 @@ up to 160, of letters, digits, spaces and `. , ' ( ) % & / + ? ! : -`.
 
 A player's choice reaches your code in `ctx.settings`, like any setting.
 Extra Cover only ever passes a value inside the control (a number in range,
-`true`/`false`, one of the choices), so make sure every value in range is
-safe: the signing review checks it.
+`true`/`false`, one of the choices, text up to `maxLength` with no control or
+line characters, a `#RRGGBB` colour), so make sure every value in range is
+safe: the signing review checks it. Treat a text box's value as text: show
+it, compare it, never build code, a path or a pattern from it.
+
+`ctx.colour(hex, alpha)` turns a colour setting into what canvas takes:
+
+```lua
+canvas.box(40, 40, 200, 8, ctx.colour(ctx.settings.tint, 0.8))
+```
+
+**Changed while the game runs.** A player can change settings without
+closing Cricket 26. The game takes them at the next match: before your
+`reset`, `ctx.settings` already holds the new values and `onSettings(settings)`
+is called (only when something changed). Read `ctx.settings` when you use a
+value rather than copying it once in `setup`, or copy it again in
+`onSettings`. Tests: `f.setSettings{ key = value }`, then `f.reset()`.
 
 ### Files of its own
 
