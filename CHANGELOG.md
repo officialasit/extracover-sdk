@@ -7,6 +7,16 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+## [0.2.0]
+
+The first public SDK. Features can hook up to 12 game files, act at a line
+inside a game function (line hooks), change the game's screens (UI edits and
+props), play the game's sounds, draw on screen, keep data and files, and make
+pictures; `game pull`, `dev`, `doctor`, `check --json` and `submit` cover the
+work from your game's files to a signing request. Features built with it need
+the Extra Cover release after 0.6.0; an older one says "needs a newer Extra
+Cover".
+
 ### Added
 - **Line hooks** (`lines` in hooks.json, `line(name, ...)` in the module):
   a call to the feature at one line inside a game function, including a
@@ -63,13 +73,89 @@ All notable changes to the Extra Cover SDK. The format follows
 - `ec-feature init <id> --ui`: a feature made only of UI edits, with no Lua files to delete.
 - The game index `game pull` makes is shared by every feature folder
   (`%LOCALAPPDATA%\Extra Cover SDK\cache`): a second feature pulls in about a second.
-
 - **`ec-feature doctor`**: what this computer is missing to make features
   (LuaJIT and its version, Extra Cover, the game, developer mode, git, gh,
   `game/`), each with its fix. **`check --json`**: one JSON object, with each
   problem's file and line, for editors and scripts.
 - `examples/wage-floor`: a complete feature with a line hook, and
   `docs/TROUBLESHOOTING.md`: what each message means and what to do.
+- Per-hook `runsIn` in FORMAT.md; anchors may be part of a line.
+- PORTING.md: reaching a class in another file (instead of `_CLASSES`),
+  hooks in menus and the front end, keeping saved data across versions, and
+  a fuller list of what a feature cannot do.
+- FINDING_HOOKS.md: backups that hold a hand-installed mod.
+- [docs/PORTING.md](docs/PORTING.md): porting an existing mod, from the first
+  port: each habit of a hand-installed mod and
+  what replaces it, holding a game step open with `"skip"`, changing one
+  request through a stand-in that forwards every other call as the real
+  object, timing without `dt`, and what a feature cannot do.
+- **Features made only of UI edits**: `feature.json` and `ui.json`, no
+  `hooks.json` or `src/`. No Lua, so nothing to test; `check` does
+  everything. Example: `examples/pitch-report-accent`.
+- **The game's own sounds** (`"sound": true`): `ctx.sound.play(name)` asks
+  the game's sound player to play one of its sound names (at most 8 a
+  second). Tests: `f.sounds()`.
+- **Your values in the game's screens** (`props` in `hooks.json`): adds
+  `Ec…` properties to a game view model class; `ctx.ui.set(vm, name, value)`
+  sets them, typed and checked, and `ui.json` binds them like the game's own.
+  Tests: `f.viewModel(class)`. Example: `examples/pitch-wind-note`.
+  These need an Extra Cover that knows them.
+- **UI edits** (`ui.json`): a feature can change the game's own XAML with
+  literal edits (`replace`, `before`, `after`) that Extra Cover applies to the
+  player's own files at install time. `check` validates them (and applies
+  them to the game's XAML when `EC_GAME_UI` is set), `build` packs them, and
+  `ec-feature ui-diff <file> <stock.xaml> <edited.xaml>` writes them from your
+  edited copy of a game file. Needs an Extra Cover that knows UI edits.
+  The edited file must be well-formed, with no inline code (a `Code`
+  element under any prefix), no `&` other than XML's own entities, and no
+  attribute given twice.
+- `ec-feature submit` sends the request: after `test` passes it checks the
+  commit is pushed, adds `officialasit` as a collaborator and opens (or adds to)
+  a **Signing request** issue on the SDK repository with the GitHub CLI.
+  Without it, it prints a link to the filled-in issue form.
+- The Windows download carries LuaJIT 2.1.0-beta3 (the game's version) in
+  `luajit/`, and `ec-feature` uses it by itself: only Node is needed.
+- `"optional": true` on a hook: left out if a game update removes its
+  function, while the rest of the feature keeps working. Anchors ignore the
+  decompiler's numbered names. `docs/GAME_UPDATES.md`.
+- README: the Extra Cover banner (light and dark), badges, and "What you can
+  build" up front.
+- `overlay` in feature.json: draw boxes and text on screen every frame with
+  `draw(canvas, dt)`; `f.draw(dt)` in tests; the `corner-tally` example.
+- Docs for every capability: `docs/REFERENCE.md` (everything on one page),
+  `docs/FINDING_HOOKS.md` (choosing game files, functions, events and anchors),
+  `llms.txt`, a rewritten `AGENTS.md`, and three worked examples in
+  `examples/` (run by `npm test`, as are the docs' links).
+- `store` in feature.json: `ctx.store` keeps a few values between sessions;
+  `load_feature{ store = ... }` and `f.stored()` in tests.
+- `controls` in feature.json: settings players can change in Extra Cover
+  (slider, switch or list).
+- `events` in hooks.json: hear the game's own match events through
+  `onGameEvent`; `f.gameEvent` in tests.
+- `more` in hooks.json: one feature hooks several game files, sharing one
+  instance of the module (now up to 12, above).
+- `prefix` and `postfix` hooks: change what the game does (new arguments,
+  skip a game function, replace its results). `f.prefix` / `f.postfix` in tests.
+- `runsIn` in `feature.json`: features act only in ordinary offline matches
+  unless they say `"anywhere"`. Offline-only is the default.
+- `ec-feature --version` and `ec-feature --help`.
+- `check` names the LuaJIT it used and warns when it is not LuaJIT
+  2.1.0-beta3, the version the game and Extra Cover use.
+- Editor support in the template: `types/extracover.lua` and `.luarc.json`
+  give autocomplete and type checks for the feature interface in editors that
+  use the Lua Language Server (for example VS Code with the Lua extension).
+- A step-by-step tutorial, a compatibility policy, a resources list, a code of
+  conduct, a security policy, issue and pull-request templates, and automated
+  tests on every push.
+
+### Changed
+- `props`: up to 128 properties per class (8 classes).
+- `ui.json` allows 128 edits, 16 files, 128 KB an edit and 512 KB in all
+  (was 64, 8, 32 KB and 256 KB). Added text may not point outside the
+  game's UI (web or file addresses, network shares, drive paths).
+- The test runner's `type()` now behaves like the game's: a game object
+  (anything whose metatable gives it a `__type`) reads as its class name;
+  `rawtype()` gives the plain answer.
 
 ### Fixed
 - Tests follow Extra Cover's rules more closely: 25 errors switch the
@@ -124,18 +210,9 @@ All notable changes to the Extra Cover SDK. The format follows
   review, `{ io = 1 }` is still refused. Extra Cover's signing agrees.
 - `check` names the lines an anchor was found on when the count is wrong,
   and says when numbered names made two lines match.
-
-### Added (docs)
-- Per-hook `runsIn` in FORMAT.md; anchors may be part of a line.
-- PORTING.md: reaching a class in another file (instead of `_CLASSES`),
-  hooks in menus and the front end, keeping saved data across versions, and
-  a fuller list of what a feature cannot do.
-- FINDING_HOOKS.md: backups that hold a hand-installed mod.
-- [docs/PORTING.md](docs/PORTING.md): porting an existing mod, from the first
-  port: each habit of a hand-installed mod and
-  what replaces it, holding a game step open with `"skip"`, changing one
-  request through a stand-in that forwards every other call as the real
-  object, timing without `dt`, and what a feature cannot do.
+- A `feature.json` with a byte-order mark is read; one that is `null` is a
+  problem, not a crash. `init` accepts ids ending in `-`. A test run that
+  registers no tests fails. No command at all exits non-zero.
 
 ### Security
 - `check` now also refuses blocked names used as fields or `[" "]` keys
@@ -143,82 +220,6 @@ All notable changes to the Extra Cover SDK. The format follows
   tables and functions, and notes keys built at run time for the review.
   The docs now say plainly that the signing review, not the restricted
   environment, is what keeps players safe.
-
-### Added
-- **Features made only of UI edits**: `feature.json` and `ui.json`, no
-  `hooks.json` or `src/`. No Lua, so nothing to test; `check` does
-  everything. Example: `examples/pitch-report-accent`.
-- **The game's own sounds** (`"sound": true`): `ctx.sound.play(name)` asks
-  the game's sound player to play one of its sound names (at most 8 a
-  second). Tests: `f.sounds()`.
-- **Your values in the game's screens** (`props` in `hooks.json`): adds
-  `Ec…` properties to a game view model class; `ctx.ui.set(vm, name, value)`
-  sets them, typed and checked, and `ui.json` binds them like the game's own.
-  Tests: `f.viewModel(class)`. Example: `examples/pitch-wind-note`.
-  These need an Extra Cover that knows them.
-- **UI edits** (`ui.json`): a feature can change the game's own XAML with
-  literal edits (`replace`, `before`, `after`) that Extra Cover applies to the
-  player's own files at install time. `check` validates them (and applies
-  them to the game's XAML when `EC_GAME_UI` is set), `build` packs them, and
-  `ec-feature ui-diff <file> <stock.xaml> <edited.xaml>` writes them from your
-  edited copy of a game file. Needs an Extra Cover that knows UI edits.
-  The edited file must be well-formed, with no inline code (a `Code`
-  element under any prefix), no `&` other than XML's own entities, and no
-  attribute given twice.
-- `ec-feature submit` sends the request: after `test` passes it checks the
-  commit is pushed, adds `officialasit` as a collaborator and opens (or adds to)
-  a **Signing request** issue on the SDK repository with the GitHub CLI.
-  Without it, it prints a link to the filled-in issue form.
-- The Windows download carries LuaJIT 2.1.0-beta3 (the game's version) in
-  `luajit/`, and `ec-feature` uses it by itself: only Node is needed.
-- `"optional": true` on a hook: left out if a game update removes its
-  function, while the rest of the feature keeps working. Anchors ignore the
-  decompiler's numbered names. `docs/GAME_UPDATES.md`.
-- README: the Extra Cover banner (light and dark), badges, and "What you can
-  build" up front.
-- `overlay` in feature.json: draw boxes and text on screen every frame with
-  `draw(canvas, dt)`; `f.draw(dt)` in tests; the `corner-tally` example.
-- Docs for every capability: `docs/REFERENCE.md` (everything on one page),
-  `docs/FINDING_HOOKS.md` (choosing game files, functions, events and anchors),
-  `llms.txt`, a rewritten `AGENTS.md`, and three worked examples in
-  `examples/` (run by `npm test`, as are the docs' links).
-- `store` in feature.json: `ctx.store` keeps a few values between sessions;
-  `load_feature{ store = ... }` and `f.stored()` in tests.
-- `controls` in feature.json: settings players can change in Extra Cover
-  (slider, switch or list).
-- `events` in hooks.json: hear the game's own match events through
-  `onGameEvent`; `f.gameEvent` in tests.
-- `more` in hooks.json: one feature can hook up to four game files, sharing one
-  instance of the module.
-- `prefix` and `postfix` hooks: change what the game does (new arguments,
-  skip a game function, replace its results). `f.prefix` / `f.postfix` in tests.
-- `runsIn` in `feature.json`: features act only in ordinary offline matches
-  unless they say `"anywhere"`. Offline-only is the default.
-- `ec-feature --version` and `ec-feature --help`.
-- `check` names the LuaJIT it used and warns when it is not LuaJIT
-  2.1.0-beta3, the version the game and Extra Cover use.
-- Editor support in the template: `types/extracover.lua` and `.luarc.json`
-  give autocomplete and type checks for the feature interface in editors that
-  use the Lua Language Server (for example VS Code with the Lua extension).
-- A step-by-step tutorial, a compatibility policy, a resources list, a code of
-  conduct, a security policy, issue and pull-request templates, and automated
-  tests on every push.
-
-### Changed
-- `props`: up to 128 properties per class (8 classes).
-- `ui.json` allows 128 edits, 16 files, 128 KB an edit and 512 KB in all
-  (was 64, 8, 32 KB and 256 KB). Added text may not point outside the
-  game's UI (web or file addresses, network shares, drive paths).
-- The test runner's `type()` now behaves like the game's: a game object
-  (anything whose metatable gives it a `__type`) reads as its class name;
-  `rawtype()` gives the plain answer.
-
-### Fixed
-- A `feature.json` with a byte-order mark is read; one that is `null` is a
-  problem, not a crash. `init` accepts ids ending in `-`. A test run that
-  registers no tests fails. No command at all exits non-zero.
-
-### Security
 - `ec-feature test` runs test files in the same restricted environment as the
   feature (an allowed list, not the whole global table), refuses a test file
   that is bytecode, and stops after 60 seconds.
@@ -239,5 +240,6 @@ All notable changes to the Extra Cover SDK. The format follows
 - A template, a mock test runner and `docs/FORMAT.md`.
 - Unsigned developer packs carrying Lua source, for Extra Cover's developer mode.
 
-[Unreleased]: https://github.com/officialasit/extracover-sdk/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/officialasit/extracover-sdk/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/officialasit/extracover-sdk/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/officialasit/extracover-sdk/releases/tag/v0.1.0
