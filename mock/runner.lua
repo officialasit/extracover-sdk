@@ -485,29 +485,47 @@ local function load_feature(opts)
 	local stopped, off = nil, false
 	local function undo() restore() freePictures() own = {} end
 	local function stop(why) if not stopped then stopped = why off = true log[#log + 1] = "switched off for this session: " .. why undo() end end
-	local function fault(what)
+	-- an optional hook's error (hk) counts for that hook alone: 25 switch off
+	-- just that hook until the next reset, as in the game
+	local hookErrors, hookOff = {}, {}
+	local function fault(what, hk)
 		log[#log + 1] = what
+		if hk then
+			hookErrors[hk] = (hookErrors[hk] or 0) + 1
+			if hookErrors[hk] >= MAX_ERRORS and not hookOff[hk] then hookOff[hk] = true log[#log + 1] = "hook " .. hk .. " switched off after " .. MAX_ERRORS .. " errors (it is optional: the rest of the feature keeps running)" end
+			return
+		end
 		errors = errors + 1
 		if errors >= MAX_ERRORS and not off then off = true log[#log + 1] = "switched off after " .. MAX_ERRORS .. " errors" undo() end
 	end
 	function f.stopped() return stopped end
-	function f.off() return off end
-	-- the share of the time it took: past HEAVY over WINDOW seconds, off for the session
-	local cost = { win = os.clock(), used = 0 }
+	-- f.off(): switched off (errors or time); f.off("prefix", name) and the
+	-- like: that optional hook switched off by its own errors
+	function f.off(how, event)
+		if how == nil then return off end
+		return hookOff[how .. ":" .. tostring(event)] == true
+	end
+	-- the share of the time it took: past HEAVY over WINDOW seconds, off for
+	-- the session. The time that passed is the test's own or the game time its
+	-- f.update(dt) calls stand for, whichever is more: a test has no frames
+	-- between calls, so a long loop of quick updates is not "heavy".
+	local cost = { win = os.clock(), sim = 0, used = 0 }
 	local function charge(r)
 		if r.stop then stop(r.stop) return end
 		cost.used = cost.used + (r.took or 0)
 		local t = os.clock()
-		if t - cost.win >= WINDOW then
-			local share = cost.used / (t - cost.win)
-			if share > HEAVY then stop(string.format("it took %d%% of the time for %.0f s (Extra Cover allows at most %d%%)", math.floor(share * 100 + 0.5), t - cost.win, HEAVY * 100)) end
-			cost.win, cost.used = t, 0
+		local passed = math.max(t - cost.win, now - cost.sim)
+		if passed >= WINDOW then
+			local share = cost.used / passed
+			if share > HEAVY then stop(string.format("it took %d%% of the time for %.0f s (Extra Cover allows at most %d%%)", math.floor(share * 100 + 0.5), passed, HEAVY * 100)) end
+			cost.win, cost.sim, cost.used = t, now, 0
 		end
 	end
 	-- Where the feature may act. Tests start in an ordinary offline match;
 	-- f.match{ offline = false } leaves it (a menu, an online or ranked match,
 	-- nets...). Out of one, a call from a hook without runsIn "anywhere" does
-	-- not reach the feature, what it changed goes back at once, and a reset
+	-- not reach the feature, what it changed goes back at its next call (in the
+	-- game, the next frame: Extra Cover does the same), and a reset
 	-- that came meanwhile is delivered before its next allowed call.
 	local inMatch, wasAllowed, resetDue = true, true, false
 	local function allowed() return cfg.runsIn == "anywhere" or inMatch end
@@ -523,52 +541,55 @@ local function load_feature(opts)
 	-- How the hooks calling this way (call, and event if given) run: gated
 	-- unless all of them have runsIn "anywhere", resetting first only if all of
 	-- them have reset: true. No such hook: gated, no reset.
+	-- The third answer is the hook's key when every such hook is optional
+	-- (its errors then count for it alone).
 	local function hookInfo(how, event)
-		local any, gated, reset = false, false, true
+		local any, gated, reset, optional = false, false, true, true
 		for _, h in ipairs(cfg.hooks or {}) do
 			if h.call == how and (event == nil or h.event == event) then
 				any = true
 				if not h.anywhere then gated = true end
 				if not h.reset then reset = false end
+				if not h.optional then optional = false end
 			end
 		end
-		if not any then return true, false end
-		return gated, reset
+		if not any then return true, false, nil end
+		return gated, reset, optional and (how .. ":" .. tostring(event)) or nil
 	end
-	local function run(name, fn, ...)
+	local function run(name, fn, hk, ...)
 		local r = timed(name, fn, ...)
 		charge(r)
-		if not r[1] then fault(name .. ": " .. where(r[2])) end
+		if not r[1] then fault(name .. ": " .. where(r[2]), hk) end
 		return r
 	end
 	local function dueReset()
 		if not resetDue or not allowed() then return end
 		resetDue = false
-		if type(mod.reset) == "function" then run("reset", mod.reset) end
+		if type(mod.reset) == "function" then run("reset", mod.reset, nil) end
 	end
-	local function callH(gated, name, ...)
-		if off then return end
+	local function callH(hk, gated, name, ...)
+		if off or (hk and hookOff[hk]) then return end
 		if gated and name ~= "setup" and not gate() then if name == "reset" then resetDue = true end return end
 		if name == "reset" then resetDue = false elseif name ~= "setup" then dueReset() if off then return end end
 		stepPictures()
 		local fn = mod[name]
 		if type(fn) ~= "function" then return end
-		run(name, fn, ...)
+		run(name, fn, hk, ...)
 	end
-	local function call(name, ...) return callH(true, name, ...) end
+	local function call(name, ...) return callH(nil, true, name, ...) end
 	-- a reset, as at the start of a match: what the feature changed goes back,
 	-- its error count and an error switch-off are cleared (a time stop is not)
-	local function doReset() undo() errors = 0 off = stopped ~= nil call("reset") end
+	local function doReset() undo() errors = 0 off = stopped ~= nil hookErrors, hookOff = {}, {} call("reset") end
 	function f.update(dt, ...)
-		local gated, reset = hookInfo("update")
+		local gated, reset, hk = hookInfo("update")
 		if reset then doReset() end
 		now = now + (tonumber(dt) or 0)
-		callH(gated, "update", dt, ...)
+		callH(hk, gated, "update", dt, ...)
 	end
 	function f.event(name, ...)
-		local gated, reset = hookInfo("event", name)
+		local gated, reset, hk = hookInfo("event", name)
 		if reset then doReset() end
-		callH(gated, "onEvent", name, ...)
+		callH(hk, gated, "onEvent", name, ...)
 	end
 	function f.reset() doReset() end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
@@ -577,20 +598,20 @@ local function load_feature(opts)
 	-- and the values after it, or nil for "the game's own way". An error or a
 	-- verb it does not accept counts as an error and gives nil.
 	local function filter(fname, verbs, name, ...)
-		local gated = hookInfo(fname, name)
-		if off or (gated and not gate()) then return nil end
+		local gated, _, hk = hookInfo(fname, name)
+		if off or (hk and hookOff[hk]) or (gated and not gate()) then return nil end
 		dueReset()
 		if off then return nil end
 		stepPictures()
 		local fn = mod[fname]
 		if type(fn) ~= "function" then return nil end
-		local packed = run(fname, fn, name, ...)   -- called exactly once
+		local packed = run(fname, fn, hk, name, ...)   -- called exactly once
 		if off and stopped then return nil end
 		local count = packed.n
 		local ok, verb = packed[1], packed[2]
 		if not ok then return nil end
 		if verb == nil or verb == false then return nil end
-		if not verbs[verb] then fault(fname .. ": answered " .. tostring(verb)) return nil end
+		if not verbs[verb] then fault(fname .. ": answered " .. tostring(verb), hk) return nil end
 		return unpack(packed, 2, count)
 	end
 	function f.prefix(name, ...) return filter("prefix", { skip = true, args = true }, name, ...) end
@@ -638,7 +659,7 @@ local function load_feature(opts)
 		frame = nil
 		return out
 	end
-	callH(false, "setup", ctx)
+	callH(nil, false, "setup", ctx)
 	return f
 end
 

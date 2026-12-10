@@ -295,8 +295,9 @@ try {
     cli('init', 'p-match', pM);
     const hjM = JSON.parse(fs.readFileSync(path.join(pM, 'hooks.json'), 'utf8'));
     hjM.hooks.push({ target: 'ExampleHud.update', when: 'before', call: 'event', event: 'menu', runsIn: 'anywhere' });
+    hjM.hooks.push({ target: 'ExampleHud.startMatch', when: 'after', call: 'event', event: 'flaky', optional: true });
     fs.writeFileSync(path.join(pM, 'hooks.json'), JSON.stringify(hjM));
-    fs.writeFileSync(path.join(pM, 'src', 'feature.lua'), 'local M = { seen = {}, ups = 0 }\nlocal function note(s) M.seen[#M.seen + 1] = s end\nfunction M.update() M.ups = M.ups + 1 if M.boom then error("boom") end note("update") end\nfunction M.reset() note("reset") end\nfunction M.onEvent(e) note(e) end\nreturn M\n');
+    fs.writeFileSync(path.join(pM, 'src', 'feature.lua'), 'local M = { seen = {}, ups = 0 }\nlocal function note(s) M.seen[#M.seen + 1] = s end\nfunction M.update() M.ups = M.ups + 1 if M.boom then error("boom") end note("update") end\nfunction M.reset() note("reset") end\nfunction M.onEvent(e) if e == "flaky" then error("flaky") end note(e) end\nreturn M\n');
     fs.writeFileSync(path.join(pM, 'test', 'feature_test.lua'), [
       'test("a hook with reset resets first", function()',
       '  local f = load_feature{}',
@@ -320,6 +321,13 @@ try {
       '  f.reset() f.update(0)',
       '  expect(not f.off()) expect_eq(f.errors(), 0) expect_eq(f.module.ups, 26) expect_eq(f.stopped(), nil)',
       'end)',
+      'test("an optional hook\'s errors switch off only that hook", function()',
+      '  local f = load_feature{}',
+      '  for _ = 1, 30 do f.event("flaky") end',
+      '  expect(f.off("event", "flaky")) expect(not f.off()) expect_eq(f.errors(), 0)',
+      '  f.update(0) expect_eq(f.module.ups, 1)',
+      '  f.reset() expect(not f.off("event", "flaky"))',
+      'end)',
       'test("ctx.offline needs a plain offline mode", function()',
       '  local o = load_feature{}.ctx.offline',
       '  expect_eq(o({}), false) expect_eq(o(nil), false) expect_eq(o({ gameMode = "Career" }), true)',
@@ -327,7 +335,7 @@ try {
       'end)',
     ].join('\n') + '\n');
     const tM = cli('test', pM);
-    ok(tM.status === 0 && /4 passed, 0 failed/.test(tM.stdout), `tests follow Extra Cover's switch-off, reset, match and offline rules (${tM.stdout.trim().split('\n').slice(-5).join(' | ')} ${tM.stderr})`);
+    ok(tM.status === 0 && /5 passed, 0 failed/.test(tM.stdout), `tests follow Extra Cover's switch-off, reset, match and offline rules (${tM.stdout.trim().split('\n').slice(-5).join(' | ')} ${tM.stderr})`);
     const fjT = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
     fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: true }));
     const ckT = cli('check', pT);

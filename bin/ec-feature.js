@@ -308,7 +308,7 @@ function checkLines(r, part, text, firstLine, out) {
   const entries = part.lines.map((l, i) => ({ key: `${r.recipe.id}#${firstLine + i}`, hook: l }));
   const placed = Lines.apply(text, entries);
   for (const p of placed.problems) problems.push(`${part.file}: ${p}`);
-  for (const k of placed.dropped) out.push(`line hook ${k.split('#')[1]} (optional) is not in your game's ${part.file}: Extra Cover will leave it out`);
+  for (const k of placed.dropped) out.push(`Note: line hook ${k.split('#')[1]} (optional) is not in your game's ${part.file}: Extra Cover will leave it out`);
   if (problems.length) return problems;
   for (const pl of placed.placed) {
     const n = Number(pl.key.split('#')[1]);
@@ -592,7 +592,7 @@ const commands = {
         `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,
         // how each hook calls the feature, for f.match: where it runs, whether it resets first
         `  runsIn = ${luaString(r.recipe.runsIn || 'offline')},`,
-        `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true} }`).join(', ')} },`,
+        `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true} }`).join(', ')} },`,
         `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
         `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
         '}',
@@ -727,15 +727,23 @@ const commands = {
 function checkJson(folder) {
   out.lines = [];
   let r = null, stopped = null;
-  try { r = commands.check(folder); } catch (err) { if (err instanceof JsonStop) stopped = err.message; else if (err instanceof InputError) stopped = err.message; else throw err; }
-  const lines = out.lines;
-  out.lines = null;
+  // whatever stops the check, one JSON object is still printed
+  let unexpected = null, lines;
+  try { r = commands.check(folder); } catch (err) {
+    stopped = err.message;
+    if (!(err instanceof JsonStop) && !(err instanceof InputError)) unexpected = err;
+  } finally {
+    lines = out.lines;
+    out.lines = null;
+  }
   const where = (text) => {
     const m = /^((?:src|data|test)\/[^:\s]+|[\w./-]+\.(?:json|lua|xaml)):(\d+):\s*([\s\S]*)$/.exec(text);
     return m ? { file: m[1], line: Number(m[2]), message: m[3] } : { message: text };
   };
   const problems = lines.filter((l) => /^\s+- /.test(l) && stopped).map((l) => where(l.replace(/^\s+- /, '')));
-  const notes = lines.filter((l) => /^Note: /.test(l)).map((l) => where(l.slice(6)));
+  // nothing listed (an unreadable file, an unexpected error): the reason is the problem
+  if (stopped && !problems.length) problems.push(where(unexpected ? `ec-feature stopped: ${stopped}` : stopped));
+  const notes = lines.filter((l) => /^\s*Note: /.test(l)).map((l) => where(l.replace(/^\s*Note: /, '')));
   const review = r && r.notes ? r.notes.map(where) : [];
   process.stdout.write(`${JSON.stringify({
     ok: !stopped, tool: 'ec-feature', version: VERSION,

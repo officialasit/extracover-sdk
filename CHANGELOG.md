@@ -103,6 +103,13 @@ All notable changes to the Extra Cover SDK. The format follows
   function and before the `end` that closes it, and a line ending in `...`
   (the varargs) no longer counts as running on.
 - UI edits: an empty comment (`<!---->`) is accepted.
+- `check --json` always prints one JSON object, whatever stops the check,
+  with the reason as a problem, and keeps the notes about line hooks.
+- Tests: an `optional` hook's errors switch off only that hook, as in the
+  game (`f.off("prefix", name)`); a long loop of quick `f.update(dt)` calls
+  is measured against the game time they stand for, so it is not "heavy".
+- `game pull` tries a refused folder rename again for a few seconds (antivirus
+  on Windows) and, if it still fails, leaves no half-made folder behind.
 - A feature whose Lua is just over the size limit before blank lines are
   trimmed is no longer refused early; the limit applies to the built source.
 - UI edits: addresses written with character references, `//server` paths
