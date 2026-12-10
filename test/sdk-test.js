@@ -547,6 +547,50 @@ try {
     fs.rmSync(path.join(pHooks, 'game'), { recursive: true });
     ok(/hooks not checked against your game\. Run ec-feature game pull/.test(cli('check', pHooks).stdout), 'without game/lua, check says how to get it');
 
+    // line hooks against game/lua: placed as Extra Cover places them, compiled, the global check
+    const pLines = path.join(tmp, 'lines-vs-game');
+    cli('init', 'lines-vs-game', pLines);
+    const linesLua = path.join(pLines, 'game', 'lua', 'sim', 'score.lua');
+    fs.mkdirSync(path.dirname(linesLua), { recursive: true });
+    const scoreText = 'Score = {}\r\nfunction Score.add(arg_1_0, arg_1_1)\r\n\tlocal var_1_0 = arg_1_1 * 2\r\n\tlocal var_1_1 = var_1_0 + 1\r\n\treturn var_1_1\r\nend\r\n';
+    fs.writeFileSync(linesLua, scoreText);
+    const lineHook = { at: 'local var_9_0 = arg_9_1 * 2', side: 'after', target: 'Score.add', locals: ['var_9_0', 'arg_9_1'], event: 'doubled', canReturn: true };
+    const writeLines = (lines) => fs.writeFileSync(path.join(pLines, 'hooks.json'), JSON.stringify({ file: 'sim/score.lua', lines }));
+    writeLines([lineHook]);
+    fs.writeFileSync(path.join(pLines, 'src', 'feature.lua'), 'local M = {}\nfunction M.line(name, doubled, x) if x == 1 then return "set", 50 end if x == 2 then return "return", "early" end if x == 3 then return "skip" end end\nreturn M\n');
+    fs.writeFileSync(path.join(pLines, 'test', 'feature_test.lua'), [
+      'test("line answers", function()',
+      '  local f = load_feature()',
+      '  local v, a = f.line("doubled", 2, 1) expect_eq(v, "set") expect_eq(a, 50)',
+      '  local w, b = f.line("doubled", 4, 2) expect_eq(w, "return") expect_eq(b, "early")',
+      '  expect_eq(f.line("doubled", 6, 3), nil, "a verb Extra Cover does not accept gives nil")',
+      '  expect_eq(f.line("doubled", 8, 4), nil)',
+      '  expect_eq(f.errors(), 1)',
+      '  expect_eq(pcall(f.line, "nope"), false, "a name hooks.json does not have is a mistake in the test")',
+      'end)',
+    ].join('\n'));
+    const lc = cli('check', pLines);
+    ok(lc.status === 0 && /line hook 1 \(doubled\): after line 3 of sim\/score\.lua, in Score\.add; var_9_0 is var_1_0 in your game, arg_9_1 is arg_1_1 in your game/.test(lc.stdout), `check places a line hook in the game file and names the game's locals (${lc.stdout.trim().split('\n').slice(-3).join(' | ')}${lc.stderr})`);
+    const lt = cli('test', pLines);
+    ok(lt.status === 0 && /1 passed, 0 failed/.test(lt.stdout), `f.line behaves like Extra Cover (${lt.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    writeLines([{ ...lineHook, canReturn: undefined }]);
+    fs.writeFileSync(path.join(pLines, 'test', 'feature_test.lua'), 'test("no return", function()\n  local f = load_feature()\n  expect_eq(f.line("doubled", 4, 2), nil, "return without canReturn is refused")\nend)\n');
+    ok(cli('test', pLines).status === 0, 'without canReturn, "return" is an answer Extra Cover refuses');
+    writeLines([{ ...lineHook, at: 'local var_9_0 = arg_9_1 * 3' }]);
+    const lgone = cli('check', pLines);
+    ok(lgone.status !== 0 && /line hook lines-vs-game#1: "local var_9_0 = arg_9_1 \* 3" is there 0 time\(s\) inside Score\.add/.test(lgone.stdout), 'a line that is not in the game fails check');
+    writeLines([{ ...lineHook, at: 'local var_9_0 = arg_9_1 * 3', optional: true }]);
+    ok(/line hook 1 \(optional\) is not in your game's sim\/score\.lua/.test(cli('check', pLines).stdout), 'an optional one is noted, not failed');
+    writeLines([{ at: 'local var_9_1 = var_9_0 + 1', side: 'before', target: 'Score.add', locals: ['var_9_1'], event: 'x' }]);
+    ok(/declared on the hooked line/.test(cli('check', pLines).stdout), 'a local the line declares cannot be had before it');
+    writeLines([{ at: 'Score = {}', side: 'after', event: 'x' }]);
+    fs.writeFileSync(linesLua, 'Score = {\r\n}\r\nlocal t = { a = 1,\r\n\tb = 2 }\r\n');
+    writeLines([{ at: 'local t = { a = 1,', side: 'after', event: 'x' }]);
+    const lexpr = cli('check', pLines);
+    ok(lexpr.status !== 0 && /with your line hooks does not compile/.test(lexpr.stdout), `a line hook inside an expression that runs on is caught by compiling (${lexpr.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+    const cfmt = require(path.join(__dirname, '..', 'lib', 'format.js'));
+    ok(cfmt.compose({ id: 'a-b', name: 'A', version: '1.0.0', author: 'Me' }, { file: 'sim/score.lua', lines: [lineHook] }).recipe.needs.includes('lines'), 'a feature with line hooks says it needs "lines"');
+
     // ec-feature dev: build, and (with --no-open) say where the pack is
     const dv = cli('dev', pHooks, '--no-open', '--no-watch');
     ok(dv.status === 0 && fs.existsSync(path.join(pHooks, 'dist', 'hooks-vs-game-0.1.0.c26pack')), `dev builds the pack (${dv.stderr.trim()})`);

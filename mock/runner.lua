@@ -503,6 +503,14 @@ local function load_feature(opts)
 	end
 	function f.prefix(name, ...) return filter("prefix", { skip = true, args = true }, name, ...) end
 	function f.postfix(name, results, ...) return filter("postfix", { replace = true }, name, results, ...) end
+	-- a line hook (hooks.json "lines"), as Extra Cover reads M.line's answer:
+	-- "set", values (new values for its locals, in order) or, only for a line
+	-- hook with canReturn, "return", values. Pass the locals in hooks.json order.
+	function f.line(name, ...)
+		local canReturn = (cfg.lines or {})[name]
+		if canReturn == nil then error("f.line: hooks.json has no line hook with event " .. tostring(name), 2) end
+		return filter("line", canReturn and { set = true, ["return"] = true } or { set = true }, name, ...)
+	end
 	function f.errors() return errors end
 	-- f.draw(dt): calls draw(canvas, dt) as each frame does and returns what it
 	-- drew: { boxes = { {x, y, w, h, colour}, ... }, texts = { {x, y, text, size, align, width, colour}, ... } },

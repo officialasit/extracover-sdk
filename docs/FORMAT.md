@@ -202,8 +202,9 @@ file system and frees every picture at the feature's reset.
 |---|---|---|
 | `file` | yes | One game Lua file, as its path in the game's gameplay scripts: `a-z`, `0-9`, `_` and `/`, ending `.lua`, at most 120 characters. |
 | `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line or part of one, up to 160 characters; it is found anywhere in the file, so a long signature needs only its distinctive start); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
-| `hooks` | yes | 1–48 hooks, below. |
-| `more` | no | Up to 11 further game files (12 in all), each `{ "file", "anchors", "hooks" }` with the same rules. Each file appears once, and all files together hold at most 48 hooks. |
+| `hooks` | yes | 1–48 hooks, below (may be empty, or left out, when the file has line hooks). |
+| `lines` | no | 1–16 line hooks: calls to your code at one line **inside** a game function (see *Line hooks*). |
+| `more` | no | Up to 11 further game files (12 in all), each `{ "file", "anchors", "hooks", "lines" }` with the same rules. Each file appears once, and all files together hold at most 48 hooks and 16 line hooks. |
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
 | `props` | no | Up to 4 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
 
@@ -249,6 +250,64 @@ A hook:
 | `runsIn` | Optional `"anywhere"`: this hook also runs outside an ordinary offline match, in menus, the front end and while a match is set up. If it changes play, ask `ctx.offline(matchInData)` first. It runs in every mode, online included, players are told so, and the review reads it closely. |
 
 The same target can be hooked once `before` and once `after`.
+
+### Line hooks
+
+A hook runs before or after a **whole** game function. When what you need
+happens in the middle of one (a value the game works out and then uses, a
+step in a `local function`, a flag it sets and never shows), hook that
+**line** instead:
+
+```json
+"lines": [
+  {
+    "at": "local var_4_8 = arg_4_2:getOffer()",
+    "side": "after",
+    "target": "CareerOffer.respond",
+    "locals": ["var_4_8", "arg_4_1"],
+    "event": "offer"
+  }
+]
+```
+
+| Field | Rule |
+|---|---|
+| `at` | Text of one line of the game file, as for anchors (numbered names ignored when matching, 1–160 characters, may be part of the line). |
+| `side` | `"before"` or `"after"` that line. |
+| `target` | Optional. The function the line is in, named as for hooks. With it, `at` must be found exactly once **inside that function**; without it, exactly once in the whole file (how a line in a `local function`, which has no name you can target, is reached). |
+| `locals` | Up to 8 numbered names (`var_4_8`, `arg_4_1`, `iter_2_0`) your code gets, in this order. Each must appear in `at`, or be an argument of the `target` (`arg_N_K`: K is its position, 0 first). Nothing else: your code sees only what the line itself uses. |
+| `event` | A name of letters and digits, passed first so one `line` function can serve several line hooks. |
+| `canReturn` | Optional `true`: `line` may also answer `"return"` and end the function there. Needs a `target`. |
+| `optional`, `runsIn` | As for hooks. |
+
+Your module's `line(name, ...)` gets the event and the locals, and answers:
+
+| Return | Effect |
+|---|---|
+| nothing | The game carries on as it would without you. |
+| `"set", v1, v2, ...` | The listed locals get these values, in order (only as many as you give). |
+| `"return", r1, ...` | Only with `canReturn`: the function returns these values now. |
+
+Anything else, an error, a feature switched off, or a match the feature may
+not act in: the game carries on as stock. To flip one flag the game sets,
+hook the line that sets it, `after`, and answer `"set", true`.
+
+What to know:
+
+- `before` a line that declares a local (`local var_4_8 = ...`) is refused
+  for that local: it does not exist yet. Use `after`.
+- The numbers in names change between game builds; Extra Cover finds the
+  line with them ignored and maps your locals by their position on it, so a
+  renumbering alone changes nothing. If the line itself changes, the feature
+  needs an update (or the line hook is left out, if `optional`).
+- A line that is part of a longer expression (a table or a call that runs on
+  over several lines) or comes after a `return` cannot be hooked: the file
+  would not compile. `ec-feature check` compiles your game's file with every
+  line hook in it and tells you, and prints where each one landed and what
+  your locals are called in your game.
+- Extra Cover adds one line of its own code at the hooked line, never yours,
+  and no line moves. The signing review reads every answer `line` gives,
+  most closely `"return"`.
 
 ### Showing your values in the game's UI
 
@@ -395,6 +454,7 @@ updates break your feature. The signing review reads every edit's text.
 | `reset()` | Before a hook marked `reset`. |
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
 | `postfix(name, results, ...)` | From a `postfix` hook, after it. `results` is a copy of what it returned (`results.n` values). |
+| `line(name, ...)` | From a line hook, at its line: its event, then its `locals` (see *Line hooks*). |
 
 `ctx`: `id`, `version`, `settings` (from `feature.json`), `log(text)`.
 `log` writes to `%TEMP%\extracover-feature-<id>.log`: up to 2,000 lines per
@@ -452,7 +512,7 @@ Files in `test/` ending `_test.lua`, run by `ec-feature test`:
 |---|---|
 | `test(name, fn)` | Declare a test. |
 | `expect(cond, msg)`, `expect_eq(actual, expected, msg)`, `expect_near(actual, expected, eps, msg)` | Assertions. |
-| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()`, `f.prefix(name, ...)` and `f.postfix(name, results, ...)` (they return the answer Extra Cover would act on, or nothing), `f.errors()`; with sound, `f.sounds()`; with props, `f.viewModel(class)`. |
+| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()`, `f.prefix(name, ...)`, `f.postfix(name, results, ...)` and `f.line(name, ...)` (they return the answer Extra Cover would act on, or nothing; pass a line hook's locals in `hooks.json` order), `f.errors()`; with sound, `f.sounds()`; with props, `f.viewModel(class)`. |
 
 ## What `build` makes
 

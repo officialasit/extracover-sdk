@@ -8,6 +8,15 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- **Line hooks** (`lines` in hooks.json, `line(name, ...)` in the module):
+  a call to the feature at one line inside a game function, including a
+  `local function`, with up to 8 of the locals on that line (or the
+  function's arguments). The feature answers `"set"` (new values for those
+  locals) or, for a line hook with `canReturn`, `"return"`. Up to 16 per
+  feature. `check` places each line hook in `game/lua` exactly as Extra Cover
+  will, compiles the file and proves every local is one there, and prints
+  where each landed; tests call `f.line`. Capability `lines`; needs an Extra
+  Cover with line hooks.
 - **The library and `ec-feature add <module>`**: reviewed Lua modules a
   feature copies into its own `src/` (`timers`, `saved` for saved data with
   versions and migrations, `bus` for messages between the parts of a large

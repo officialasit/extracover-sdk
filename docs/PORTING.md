@@ -27,6 +27,7 @@ You need three things besides the mod's source:
 |---|---|
 | Several Lua modules loaded with `require` | The same modules in `src/<name>.lua`, loaded with `use("name")` instead of `require`. Each must compile on its own |
 | Replaces a game function by assignment and calls the original | A hook in `hooks.json`: `event`/`update` to react, `prefix`/`postfix` to change what happens |
+| Edits a line in the middle of a game function, or a `local function` | A line hook (`lines` in `hooks.json`): the feature gets the line's locals and answers with new values for them (pattern below) |
 | Writes a field on a game object to change what the game does next | A `prefix` or `postfix` answer (below), the game's own method that sets it, or `ctx.game.set` for a field listed in `writes` (put back at reset) |
 | Adds properties to a view model (`Bindings.Properties`) | `props` in `hooks.json`, set with `ctx.ui.set`. Names start `Ec`: rename the mod's own prefix in its Lua and in its XAML bindings (not its `x:Name`s) |
 | Its own timers from `os.clock()` | `dt` in `update`, or the game's own time argument in other hooks (below) |
@@ -89,6 +90,32 @@ end
 Count the argument positions in the game's own function definition, and
 check each value's type before using it.
 
+### Logic in the middle of a function, or in a local function
+
+The mod changed one step inside a long game function (or inside a `local
+function`, which the decompiler names `var_0_60` and no hook can target).
+Hook the line instead. Find the line in `game/lua`, copy enough of it to be
+unique, and list the locals the feature needs:
+
+```json
+"lines": [{ "at": "local var_4_8 = arg_4_2:getOffer()", "side": "after",
+            "target": "CareerOffer.respond", "locals": ["var_4_8"], "event": "offer" }]
+```
+
+```lua
+function M.line(name, offer)
+  if name == "offer" and offer and offer.wage < 100 then
+    return "set", nil            -- the game carries on as if there were no offer
+  end
+end
+```
+
+For a line in a `local function`, leave out `target`: the line must then be
+unique in the whole file. A mod that flipped one flag becomes a line hook
+`after` the line that sets it, answering `"set", true`. Use `canReturn` only
+when the mod ended the function early. `ec-feature check` prints where each
+line hook landed and fails if the file would not compile with it.
+
 ### Time without `dt`
 
 Only `update` hooks get `dt`. In a `prefix`, `postfix` or `event`, use the
@@ -133,8 +160,8 @@ Say so in your submission rather than working round it:
 
 - Read or write files outside its own folder (`ctx.files`), or call the
   game's file system itself.
-- Hook a local function, or run code in the middle of a game function: a
-  hook runs before or after the whole function.
+- Edit a game line: a line hook (below) calls the feature at a line and acts
+  on its answer, but the game's own lines stay as they are.
 - Replace a whole game file: it hooks functions in it.
 - Change a game module or config table (`tune` reaches only presentation
   data), or anything in the game's data archives.

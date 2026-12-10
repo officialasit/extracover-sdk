@@ -120,6 +120,12 @@ use = use
 ---From a "postfix" hook, after it: return nothing to keep its results, or
 ---"replace", ... to return these instead. results is a copy (results.n values).
 ---@field postfix? fun(name: string, results: table, ...: any): (string|nil), ...
+---From a line hook (hooks.json "lines"), at one line inside a game function:
+---the line hook's event, then its locals in the order hooks.json lists them.
+---Return nothing to let the game carry on, "set", ... to give those locals new
+---values (in order, as many as you give), or, only for a line hook with
+---"canReturn": true, "return", ... to end the game function with these values.
+---@field line? fun(name: string, ...: any): (string|nil), ...
 ---Every frame of a match, with "overlay": true: draw with canvas (it does
 ---nothing outside this call; never keep it). dt: seconds since the last frame.
 ---@field draw? fun(canvas: ExtraCoverCanvas, dt: number)

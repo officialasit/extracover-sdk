@@ -64,7 +64,8 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 | `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
 | `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, or part of one (found anywhere in the file), 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
 | `hooks` | array | 1-48 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
-| `more` | array | Optional, at most 11 further `{ "file", "anchors", "hooks" }` (12 game files in all), same rules. Each file once. 48 hooks in all files together. |
+| `lines` | array | Optional, 1-16 line hooks (below). A file with line hooks may have `hooks: []` or none. |
+| `more` | array | Optional, at most 11 further `{ "file", "anchors", "hooks", "lines" }` (12 game files in all), same rules. Each file once. 48 hooks and 16 line hooks in all files together. |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
 | `writes` | array | Optional, 1-16 game field names `^[A-Za-z_][A-Za-z0-9_]{0,47}$` that `ctx.game.set` may change. Never a name starting `__`, a Lua keyword, a blocked name or `setmetatable`. Gives `ctx.game`. |
 | `tune` | array | Optional, 1-16 `{ "file": "<game data file>.lua", "values": { "Name.field[2].x": value } }`, at most 256 values in all. Each value is set every time the game loads that file, only where the game's own value has the same type (a number stays a number). Values: finite numbers, true/false, or up to 64 letters, digits, spaces, `.`, `_` and `-`. Only presentation data: files under `intermediatelua/visualconfig/` or `intermediatelua/lighting/`, and `design/matchsettingstile_config.lua`; never gameplay config, because it applies in every mode, online included. `check` reads each path in `game/lua` and reports any the file does not have. |
@@ -96,6 +97,22 @@ Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI e
 
 The same target may be hooked once `before` and once `after`, in each file.
 
+### A line hook
+
+| Field | Rule |
+|---|---|
+| `at` | One line of the game file, or part of one, 1-160 characters, matched with numbered names ignored. Found exactly once in `target` (or, with no `target`, in the file). |
+| `side` | `"before"` or `"after"` the line. |
+| `target` | Optional. The function the line is in, as for a hook. Required with `canReturn`. |
+| `locals` | Optional, at most 8 numbered names `^(var\|arg\|iter)_\d+_\d+$`, each once: names in `at`, or `arg_N_K` arguments of `target` (K: position, 0 first). Mapped to your game's names by position. `before` a line, never a name that line declares. |
+| `event` | Required, `^[A-Za-z][A-Za-z0-9]{0,31}$`. |
+| `canReturn` | Optional `true`: `line` may answer `"return"`. |
+| `optional`, `runsIn` | As for a hook. |
+
+The line with Extra Cover's call in it must compile and every local must be a
+local there (`check` proves both against `game/lua`). Details:
+[FORMAT.md → Line hooks](FORMAT.md#line-hooks).
+
 ## ui.json
 
 `{ "edits": [ { file, find, action, text } ] }`, applied in order to the
@@ -125,6 +142,7 @@ game file: a file a HUD pack or another feature changes is refused. Details:
 | `onGameEvent(name, event, ...)` | For each game event in `events`, with what the game passes. |
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
 | `postfix(name, results, ...)` | From a `postfix` hook. `results` is a copy with `results.n`. |
+| `line(name, ...)` | From a line hook: its `event`, then its `locals` in order. |
 | `reset()` | Before a hook marked `reset`, and at each new match for a feature with `events`. |
 | `draw(canvas, dt)` | Every frame of a match, with `"overlay": true`. `dt`: seconds since the last frame. |
 
@@ -132,7 +150,7 @@ With `runsIn` `"offline"` (default), only `setup` runs outside ordinary
 offline matches: nothing else is called online, ranked, co-op, in nets or
 tutorials.
 
-### Answers from prefix and postfix
+### Answers from prefix, postfix and line
 
 | From | Return | Effect |
 |---|---|---|
@@ -141,6 +159,9 @@ tutorials.
 | `prefix` | `"skip", r1, ...` | It does not run; the call returns these. |
 | `postfix` | nothing | Its results stand. |
 | `postfix` | `"replace", r1, ...` | The call returns these. |
+| `line` | nothing | The game carries on. |
+| `line` | `"set", v1, ...` | The line hook's locals get these values, in order (as many as given). |
+| `line` | `"return", r1, ...` | Only with `canReturn`: the function returns these now. |
 
 Any other answer counts as an error; an error, or a feature switched off,
 always gives the game's own behaviour.
@@ -229,7 +250,7 @@ shown. Outside `draw` the canvas does nothing.
   `require`, `package`, `load`, `loadstring`, `loadfile`, `dofile`,
   `getfenv`, `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`,
   `collectgarbage`, `newproxy`, `module`, the game loader's `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`, `import`, `register`, `importGameSpecific`, `loadTemp`, `reloadPackages`, `reloadPackage`, `unloadPackage`, `addPackage`, `loadDataFile`, `registerOnReload`, `createTempLoadedTable`, `destroyTempLoadedTable`, `hasTempLoadedTable`, `popTempClassesTable`, and
-  Extra Cover's own `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites`, `__ecFeatureDebug`.
+  Extra Cover's own `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites`, `__ecFeatureDebug`, `__ecLines`.
 - As fields or `[" "]` keys, `check` also refuses `io`, `os`, `ffi`, `package`,
   `_G`, `_ENV`, `loadstring`, `loadfile`, `dofile`, `getfenv`, `setfenv`,
   `rawset`, `collectgarbage`, `newproxy`, `require`, `getmetatable`,
@@ -274,7 +295,7 @@ shown. Outside `draw` the canvas does nothing.
 |---|---|
 | `f.module`, `f.ctx`, `f.log` | The module, its ctx, the lines it logged. |
 | `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. `f.reset()` also puts back what `ctx.game.set` wrote and frees pictures, as Extra Cover does. |
-| `f.prefix(name, ...)`, `f.postfix(name, results, ...)` | The answer Extra Cover would act on, or nothing. |
+| `f.prefix(name, ...)`, `f.postfix(name, results, ...)`, `f.line(name, ...)` | The answer Extra Cover would act on, or nothing. For `f.line`, pass the locals in `hooks.json` order; `"return"` counts only for a line hook with `canReturn`. |
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...} }` as drawn (needs `"overlay": true`). |
 | `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |

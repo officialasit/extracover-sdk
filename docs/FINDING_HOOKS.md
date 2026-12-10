@@ -66,7 +66,8 @@ Name.fn = function(...)
 
 Up to four parts are allowed (`Name.part.fn`). These **cannot** be hooked:
 
-- `local function helper(...)`: a local is invisible outside its file.
+- `local function helper(...)`: a local is invisible outside its file. Reach
+  a line inside it with a line hook instead ([FORMAT.md → Line hooks](FORMAT.md#line-hooks)).
 - Functions built inside other functions (closures) and callbacks the game
   creates while running.
 

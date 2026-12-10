@@ -35,6 +35,7 @@ const Ui = require('../lib/ui.js');
 const Bundle = require('../lib/bundle.js');
 const Game = require('../lib/game.js');
 const Stock = require('../lib/stock.js');
+const Lines = require('../lib/lines.js');
 const Png = require('../lib/png.js');
 const Wav = require('../lib/wav.js');
 const { spawnSync } = require('child_process');
@@ -242,12 +243,17 @@ function checkHooks(r) {
   const parts = [r.recipe, ...(r.recipe.more || [])];
   const problems = [];
   const checked = [];
+  let lineNo = 1;
+  const placedSay = [];
   for (const part of parts) {
+    const firstLine = lineNo;
+    lineNo += (part.lines || []).length;
     let text;
     try { text = utf8(readInside(root, part.file, 8 * 1024 * 1024), part.file); }
-    catch { if (part.hooks.length || part.anchors.length) problems.push(`${part.file} is not in game/lua: pull it (ec-feature game pull --only ${part.file}), or check the path`); continue; }
+    catch { if (part.hooks.length || part.anchors.length || part.lines) problems.push(`${part.file} is not in game/lua: pull it (ec-feature game pull --only ${part.file}), or check the path`); continue; }
     problems.push(...Stock.checkPart(part, text));
     checked.push(part.file);
+    if (part.lines) problems.push(...checkLines(r, part, text, firstLine, placedSay));
   }
   // tune: each value's path against the game's data file (tunecheck.lua runs
   // the file in a stand-in game, as the signing review does)
@@ -283,7 +289,47 @@ function checkHooks(r) {
   }
   if (problems.length) { problems.forEach((p) => say(`  - ${p}`)); die(`${problems.length} hook problem(s) against your game's files.`); }
   if (checked.length) say(`Hooks fit your game's files (${checked.join(', ')}).`);
+  placedSay.forEach((l) => say(`  ${l}`));
   if (tuned.length) say(`Tuned values are in your game's files (${tuned.join(', ')}).`);
+}
+
+// Line hooks against the game's file, exactly as Extra Cover places them
+// (lib/lines.js is Extra Cover's own file): each found once, its locals
+// mapped, and the file with every snippet compiles and names no local that is
+// not one where it sits. Problems as text; where each landed goes in `out`.
+function checkLines(r, part, text, firstLine, out) {
+  const problems = [];
+  const entries = part.lines.map((l, i) => ({ key: `${r.recipe.id}#${firstLine + i}`, hook: l }));
+  const placed = Lines.apply(text, entries);
+  for (const p of placed.problems) problems.push(`${part.file}: ${p}`);
+  for (const k of placed.dropped) out.push(`line hook ${k.split('#')[1]} (optional) is not in your game's ${part.file}: Extra Cover will leave it out`);
+  if (problems.length) return problems;
+  for (const pl of placed.placed) {
+    const n = Number(pl.key.split('#')[1]);
+    const l = part.lines[n - firstLine];
+    out.push(`line hook ${n} (${l.event}): ${l.side} line ${pl.line} of ${part.file}${l.target ? `, in ${l.target}` : ''}${l.locals.length ? `; ${l.locals.map((x, k) => (x === pl.names[k] ? x : `${x} is ${pl.names[k]} in your game`)).join(', ')}` : ''}`);
+  }
+  const lua = findLua({ untrusted: [r.dir] });
+  if (!lua) { out.push(`Note: ${part.file} with your line hooks was not compiled (LuaJIT not found).`); return problems; }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-lines-'));
+  try {
+    // compiled and listed, never run
+    const listing = (name, t) => {
+      const src = path.join(tmp, `${name}.lua`), lst = path.join(tmp, `${name}.txt`);
+      fs.writeFileSync(src, t);
+      const res = runLua(lua, ['-bl', src, lst]);
+      return res.status === 0 ? { text: fs.readFileSync(lst, 'utf8') } : { error: (res.stderr || '').trim().replace(/^.*?\.lua:/, 'line ').slice(0, 200) };
+    };
+    const a = listing('stock', plainLua(text, `game/lua/${part.file}`));
+    if (a.error) { out.push(`Note: ${part.file} could not be compiled here (${a.error}): line hooks not compiled.`); return problems; }
+    const b = listing('lines', placed.text);
+    if (b.error) problems.push(`${part.file} with your line hooks does not compile (${b.error}): a line hook is inside an expression that goes on to the next line, or after a return; hook another line`);
+    else {
+      const added = Lines.addedGlobals(a.text, b.text);
+      if (added.length) problems.push(`${part.file}: a line hook names ${added.join(', ')}, which is not a local where the line hook sits`);
+    }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  return problems;
 }
 
 // game/ from an older game build: hooks and anchors may have moved.
@@ -534,6 +580,8 @@ const commands = {
         `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
         `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
         `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
+        // line hooks by event: whether one of them may answer "return"
+        `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,
         `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
         `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
         '}',

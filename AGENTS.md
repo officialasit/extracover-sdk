@@ -12,7 +12,7 @@ and [examples/](examples/) has small complete features to copy from.
 1. `ec-feature init <id>` (or work in the existing feature folder).
 2. Work out with the person what the feature should do, then pick the
    capabilities it needs (table below). Ask before using `prefix`/`postfix`,
-   `runsIn: "anywhere"` or `store`: each gets a closer signing review.
+   line hooks, `runsIn: "anywhere"` or `store`: each gets a closer signing review.
 3. Get **their** game files with `ec-feature game pull` (Extra Cover and the
    game on their PC; it fills `game/lua` and `game/xaml`, never committed).
    Find the functions to hook there (docs/FINDING_HOOKS.md). Copy anchor lines
@@ -36,6 +36,7 @@ and [examples/](examples/) has small complete features to copy from.
 | React to a match moment the game announces | `events` in hooks.json, `onGameEvent` | boundary-tally |
 | Change a function's arguments or skip it | a `prefix` hook | steady-hands |
 | Change what a function returns | a `postfix` hook | steady-hands |
+| Act in the middle of a function, in a `local function`, or flip a flag the game sets | a line hook (`lines` in hooks.json, `line(name, ...)`); `canReturn` only if it must end the function; `check` prints where it landed | FORMAT.md → Line hooks |
 | Hooks in more than one game file | `more` in hooks.json | over-pace |
 | Settings the player can change | `controls` in feature.json | steady-hands, boundary-tally |
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
@@ -53,8 +54,8 @@ and [examples/](examples/) has small complete features to copy from.
 | Use a game module the hooked files do not import | `imports` in hooks.json (never call `import` yourself) | REFERENCE.md |
 
 It **cannot** bring more than 3 sounds of its own, change sound banks,
-native engine code or game data archives, hook local functions or the middle
-of a function, replace a whole game file, or reach files outside its own
+native engine code or game data archives, edit game lines (a line hook only
+calls the feature and acts on its answer), replace a whole game file, or reach files outside its own
 folder (the full list: docs/PORTING.md). Say so rather than
 attempting a workaround. Pictures it makes from pixels (`ctx.pictures`) are
 the way to show its own art.
@@ -64,7 +65,7 @@ the way to show its own art.
 - Never use `io`, `os`, `ffi`, `debug`, `require`, `package`, `load*`,
   `dofile`, `getfenv`, `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`,
   `collectgarbage`, `newproxy`, `module`, the game loader's `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`, `import`, `register`, `importGameSpecific`, `loadTemp`, `reloadPackages`, `reloadPackage`, `unloadPackage`, `addPackage`, `loadDataFile`, `registerOnReload`, `createTempLoadedTable`, `destroyTempLoadedTable`, `hasTempLoadedTable`, `popTempClassesTable`,
-  `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites` or `__ecFeatureDebug`, and never try to reach them
+  `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites`, `__ecFeatureDebug` or `__ecLines`, and never try to reach them
   another way: not as fields (`x.io`, `x["os"]`), not through game modules,
   metatables or names built from strings. Log with `ctx.log`.
 - The restricted environment catches mistakes; the signing review is the
