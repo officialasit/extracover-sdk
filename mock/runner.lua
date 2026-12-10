@@ -8,6 +8,21 @@
 
 local cfg = dofile(arg[1])
 
+-- ctx.debug.inspect's writer, Extra Cover's own (lib/inspect.js)
+local inspectWrite = dofile(cfg.inspect)
+
+-- test/fixtures.lua (ec-feature fixture writes it): plain values, read with
+-- nothing else in reach, as the global `fixtures` in every test file
+local fixtures = {}
+if cfg.fixtures then
+	local chunk, err = loadfile(cfg.fixtures)
+	if not chunk then print("FAIL test/fixtures.lua: " .. tostring(err)) os.exit(1) end
+	setfenv(chunk, {})
+	local ran, t = pcall(chunk)
+	if not ran or type(t) ~= "table" then print("FAIL test/fixtures.lua: " .. (ran and "it must return a table" or tostring(t))) os.exit(1) end
+	fixtures = t
+end
+
 local BLOCKED = {}
 for _, name in ipairs(cfg.blocked) do BLOCKED[name] = true end
 
@@ -178,7 +193,7 @@ local function load_feature(opts)
 	-- ctx.debug, with Extra Cover's limits (16 rows, keys 24 and values 80
 	-- characters, the last 5 notes). In the game the panel shows only in
 	-- developer mode; here f.debug() returns what it would show.
-	local dbg = { rows = {}, order = {}, notes = {}, shown = true }
+	local dbg = { rows = {}, order = {}, notes = {}, shown = true, last = {}, labels = 0, inspected = {} }
 	if cfg.debug then
 		local function txt(v, n) return (tostring(v == nil and "" or v):gsub("%c", " "):sub(1, n)) end
 		ctx.debug = {
@@ -207,6 +222,22 @@ local function load_feature(opts)
 			end,
 			show = function(on) dbg.shown = on ~= false return true end,
 			on = function() return true end,
+			-- the value as Lua text, as Extra Cover writes it to the log (in
+			-- developer mode, once while it is unchanged); f.inspected() reads it
+			inspect = function(value, label)
+				if label == nil then label = "value" end
+				if type(label) ~= "string" or #label > 40 or not label:match("^[%w_.%-]+$") then return false, "debug.inspect(value, label): the label is 1-40 letters, digits, _ . or -" end
+				local text = inspectWrite(value, getmetatable)
+				if dbg.last[label] == text then return true end
+				if dbg.last[label] == nil then
+					if dbg.labels >= 64 then return false, "at most 64 inspect labels" end
+					dbg.labels = dbg.labels + 1
+				end
+				dbg.last[label] = text
+				dbg.inspected[#dbg.inspected + 1] = { label, text }
+				ctx.debug.note("inspect " .. label .. " = " .. text)
+				return true
+			end,
 		}
 	end
 
@@ -464,6 +495,14 @@ local function load_feature(opts)
 		for i, n in ipairs(dbg.notes) do notes[i] = n end
 		return { shown = dbg.shown, rows = rows, notes = notes }
 	end
+	-- what ctx.debug.inspect wrote: f.inspected("label") is the latest text for
+	-- that label (or nil), f.inspected() every { label, text } in order
+	function f.inspected(label)
+		if label ~= nil then return dbg.last[label] end
+		local out = {}
+		for i, v in ipairs(dbg.inspected) do out[i] = { v[1], v[2] } end
+		return out
+	end
 	function f.playing() local out = {} for i, v in ipairs(own) do out[i] = v end return out end
 	function f.stops() local out = {} for i, v in ipairs(stops) do out[i] = v end return out end
 	function f.finishSound(name) local keep = {} for _, n in ipairs(own) do if n ~= name then keep[#keep + 1] = n end end own = keep end
@@ -686,7 +725,7 @@ local function game_value(fields, name)
 	return v
 end
 
-local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value }
+local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value, fixtures = fixtures }
 for _, file in ipairs(cfg.tests) do
 	local chunk, err = loadfile(file)
 	if not chunk then print("FAIL " .. file .. ": " .. tostring(err)) os.exit(1) end

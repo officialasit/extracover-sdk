@@ -419,6 +419,51 @@ try {
     const cd = cli('check', pD);
     ok(cd.status === 0 && /debug: a debug panel Extra Cover draws while developer mode is on/.test(cd.stdout), 'check accepts "debug": true, with a note for the review');
 
+    // ctx.debug.inspect in tests, and ec-feature fixture from a log
+    fs.writeFileSync(path.join(pD, 'test', 'inspect_test.lua'), [
+      'test("inspect writes Lua text, once while unchanged", function()',
+      '  local f = load_feature{}',
+      '  f.update(0.1)',
+      '  local d = f.module.api()',
+      '  expect_eq(d.inspect({ runs = 4, name = "VK", [1] = true }, "batter"), true)',
+      '  d.inspect({ runs = 4, name = "VK", [1] = true }, "batter")',
+      '  expect_eq(f.inspected("batter"), \'{ true, name = "VK", runs = 4 }\')',
+      '  expect_eq(#f.inspected(), 1)',
+      '  d.inspect(0.1) expect_eq(f.inspected("value"), "0.1")',
+      '  expect_eq(d.inspect(1, "two words"), false)',
+      'end)',
+    ].join('\n'));
+    const ti = cli('test', pD);
+    ok(ti.status === 0 && /2 passed, 0 failed/.test(ti.stdout), `ctx.debug.inspect in tests (${ti.stdout.trim().split('\n').slice(-3).join(' | ')} ${ti.stderr})`);
+    const logF = path.join(tmp, 'p-dbg.log');
+    fs.writeFileSync(logF, [
+      '12:00:00 setup', '12:00:01 inspect batter = { name = "VK", runs = 4 }',
+      '12:00:02 inspect big [1/2] { 1, 2,', '12:00:02 inspect big [2/2]  3 }',
+      '12:00:03 inspect lost [1/3] { 1,',
+      '12:00:04 inspect evil = (function() while true do end end)()',
+      '12:00:05 inspect batter = { name = "VK", runs = 5 }', '',
+    ].join('\r\n'));
+    const fx = cli('fixture', '--from', logF, pD);
+    const fxText = fs.readFileSync(path.join(pD, 'test', 'fixtures.lua'), 'utf8');
+    ok(fx.status === 0 && /Wrote test\/fixtures\.lua: batter, big/.test(fx.stdout) && /1 value\(s\) that are not plain data/.test(fx.stdout) && /1 value\(s\) whose parts/.test(fx.stdout)
+      && /\t\["batter"\] = \{ name = "VK", runs = 5 \},/.test(fxText) && /\t\["big"\] = \{ 1, 2, 3 \},/.test(fxText) && !/evil|lost/.test(fxText), `fixture: the last value per label, long ones joined, broken and non-data ones left out (${fx.stdout} ${fx.stderr})`);
+    fs.writeFileSync(path.join(pD, 'test', 'fixtures_test.lua'), 'test("fixtures", function() expect_eq(fixtures.batter.runs, 5) expect_eq(#fixtures.big, 3) end)\n');
+    const tf = cli('test', pD);
+    ok(tf.status === 0 && /3 passed, 0 failed/.test(tf.stdout), `tests read test/fixtures.lua as fixtures (${tf.stdout.trim().split('\n').slice(-2).join(' | ')} ${tf.stderr})`);
+    fs.writeFileSync(path.join(tmp, 'p-dbg-2.log'), '12:00:00 inspect bowler = "Bumrah"\n');
+    const fx2 = cli('fixture', '--from', path.join(tmp, 'p-dbg-2.log'), '--all', pD);
+    const fx2Text = fs.readFileSync(path.join(pD, 'test', 'fixtures.lua'), 'utf8');
+    ok(fx2.status === 0 && /kept batter, big/.test(fx2.stdout) && /\["bowler"\] = \{ "Bumrah" \},/.test(fx2Text) && /\["batter"\] = \{ name = "VK", runs = 5 \},/.test(fx2Text), `fixture keeps labels not in the log; --all keeps every value (${fx2.stdout})`);
+    fs.writeFileSync(path.join(pD, 'test', 'fixtures.lua'), 'return { mine = 1 }\n');
+    const fx3 = cli('fixture', '--from', logF, pD);
+    ok(fx3.status !== 0 && /not written by ec-feature fixture/.test(fx3.stderr) && fs.readFileSync(path.join(pD, 'test', 'fixtures.lua'), 'utf8') === 'return { mine = 1 }\n', 'fixture never replaces a test/fixtures.lua you wrote yourself');
+    fs.writeFileSync(path.join(pD, 'test', 'fixtures.lua'), 'return { x = os.exit(3) }\n');
+    const tbad = cli('test', pD);
+    ok(tbad.status !== 0 && /FAIL test\/fixtures\.lua/.test(tbad.stdout), `test/fixtures.lua is read with nothing in reach (${tbad.stdout.trim().split('\n').slice(-1)})`);
+    fs.unlinkSync(path.join(pD, 'test', 'fixtures.lua'));
+    fs.unlinkSync(path.join(pD, 'test', 'fixtures_test.lua'));
+    ok(cli('fixture', '--from', path.join(tmp, 'none.log'), pD).status !== 0, 'fixture with no log says so');
+
     // pictures in data/: a PNG reaches tests as pixels (ctx.data.image), and
     // check refuses one Extra Cover could not read
     const pP = path.join(tmp, 'pP');

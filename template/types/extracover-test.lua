@@ -34,6 +34,11 @@ function expect_near(a, b, eps, msg) end
 ---@return userdata
 function game_value(fields, name) end
 
+---Values from test/fixtures.lua (written by `ec-feature fixture` from what
+---ctx.debug.inspect logged in the game), by label. Empty without the file.
+---@type table<string, any>
+fixtures = {}
+
 ---@class ExtraCoverLoadOptions
 ---@field settings? table<string, number|boolean|string>  Values instead of feature.json's defaults.
 ---@field game? table  Pretend game globals (classes, tables, functions) the feature reads.
@@ -76,6 +81,7 @@ function load_feature(opts) end
 ---@field finishSound fun(name: string)  End one of your sounds, as the game would.
 ---@field gameSound fun(name: string, on: boolean)  Pretend the game is (or is not) playing one of its own, for isPlaying.
 ---@field debug fun(): { shown: boolean, rows: { [1]: string, [2]: any }[], notes: string[] }  What the debug panel would show (needs "debug": true).
+---@field inspected fun(label?: string): string|{ [1]: string, [2]: string }[]|nil  What ctx.debug.inspect wrote: the latest text for a label, or every { label, text }.
 ---@field engine fun(): table  A pretend game engine, for ctx.pictures.
 ---@field texture fun(w: integer, h: integer, pixels: string): table  A pretend game texture (w x h x 4 bytes), for ctx.pictures.
 ---@field pictures fun(): { alive: integer, working: integer }  Pictures turn ready at the next hook call.

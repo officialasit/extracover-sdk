@@ -12,6 +12,12 @@ All notable changes to the Extra Cover SDK. The format follows
   definition with the hooks.json `target`, or why it needs a line hook; its
   calls; where it is registered) or an event (who sends it, who listens).
   `--events` lists every event name, `--text` searches plain text.
+- **`ctx.debug.inspect(value, label)` and `ec-feature fixture`**: in
+  developer mode a feature writes a value the game passed it to its log as
+  Lua text (tables, class names, exact numbers), and `fixture` turns the
+  log into `test/fixtures.lua`, which tests read as `fixtures`. Tests see
+  what was written with `f.inspected(label)`. Needs an Extra Cover with
+  inspect (on an older one `ctx.debug.inspect` is nil).
 
 ### Fixed
 - Commands piped into a program that stops reading (`| head`) end quietly

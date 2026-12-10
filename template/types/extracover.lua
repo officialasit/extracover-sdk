@@ -75,6 +75,7 @@ use = use
 ---@field note fun(text: any): boolean  A line in the last 5.
 ---@field show fun(on: boolean): boolean
 ---@field on fun(): boolean  Whether the panel is built in (developer mode).
+---@field inspect fun(value: any, label?: string): boolean, string?  The value as Lua text in the feature's log (label 1-40 of letters, digits, _ . -; default "value"), written again only when it changes; `ec-feature fixture` makes test data of it. Developer mode only.
 
 ---@class ExtraCoverSound
 ---@field play fun(name: string): boolean, string?  false and a reason if it did not ask (bad name, too many, the player not running yet).

@@ -50,6 +50,7 @@ safely beside every other mod.
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
 | Show a debug panel while you work (developer mode only) | `"debug": true`, `ctx.debug.set(key, value)` | [reference](docs/REFERENCE.md#ctx) |
+| Test on what the game really passes | `ctx.debug.inspect(value, label)`, then `ec-feature fixture` | [format](docs/FORMAT.md#from-the-game-into-your-tests-inspect-and-fixture) |
 | Play your own sounds (WAV, in matches) | `"sounds"` in feature.json, `ctx.sound.play(name)` | [reference](docs/REFERENCE.md#ctx) |
 | Play, stop and check the game's own sounds | `"sound": true`, `ctx.sound.play(name)`, `stop`, `isPlaying` | [pitch-wind-note](examples/pitch-wind-note/) |
 | Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json` | [pitch-wind-note](examples/pitch-wind-note/) |
@@ -170,6 +171,7 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | `ec-feature submit [folder]` | `test`, then open a signing request on GitHub (see above). |
 | `ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]` | Write `ui.json` edits that turn the game's XAML file into your edited copy. |
 | `ec-feature game pull [folder]` | Your game's Lua (decompiled) and XAML into `game/`, read by the Extra Cover you have installed. `check` then tests hooks and UI edits against them. |
+| `ec-feature fixture [folder]` | Turn the values `ctx.debug.inspect` wrote to the log while you played into `test/fixtures.lua`, so tests run on what the game really passed. `--all` keeps every value, `--only <labels>`, `--from <log>` reads a log you were sent. |
 | `ec-feature find <name> [folder]` | Search `game/lua` for a function (where it is defined, called and registered, with the `target` to hook it) or an event (where it is sent and who listens). `--events` lists every event name, `--text` searches plain text, `--all` prints every match. |
 | `ec-feature dev [folder]` | Build, hand the pack to Extra Cover (as a double-click would), and show the feature's log as it grows. |
 | `ec-feature log [folder]` | Follow the feature's log live while you play: the last lines first, then new ones as the game writes them, with Extra Cover's own lines about the feature (installs, refusals) merged in. Errors are red, warnings yellow and cost lines dim, a new session is marked, and Ctrl+C prints a summary. `--lines N`, `--grep text`, `--id <id>` (from any folder), `--no-app`. |

@@ -122,6 +122,37 @@ is built only while developer mode is on in Extra Cover: players never see
 it, and `ctx.debug` does nothing for them, so you can leave the calls in. Several
 features' panels stack. In tests, `f.debug()` returns its rows and notes.
 
+#### From the game into your tests: inspect and fixture
+
+`ctx.debug.inspect(value, label)` writes a value to the feature's log as Lua
+text, tables and all (6 levels deep, 100 entries a table, 6000 characters),
+with a game class's name as a comment. It writes again only when the value
+changes, so it can sit in `update`:
+
+```lua
+function M.postfix(name, args)
+  ctx.debug.inspect(args[1], "batter")     -- what the game passed, as Lua
+end
+```
+
+Play a match in developer mode, then run `ec-feature fixture`: it reads the
+log and writes `test/fixtures.lua`, the last value of each label (`--all`:
+every distinct value). Tests read it as `fixtures`:
+
+```lua
+test("works on a real batter", function()
+  local f = load_feature{}
+  expect_eq(f.prefix("getScale", { fixtures.batter }), "skip")
+end)
+```
+
+Functions and the game's own objects (userdata) cannot be written down: they
+are `nil` there, with a comment saying what was. Inspect a field of such an
+object (`obj.runs`) instead. Running `fixture` again refreshes the labels in
+the log and keeps the others; it never replaces a `test/fixtures.lua` you
+wrote yourself. Like the rest of `ctx.debug`, inspect writes nothing for
+players. In tests, `f.inspected("batter")` is the text it wrote.
+
 ### Your own sounds
 
 A feature can bring up to 3 sounds of its own: WAV files in `data/`, named in

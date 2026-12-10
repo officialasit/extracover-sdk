@@ -37,13 +37,15 @@ const Game = require('../lib/game.js');
 const Stock = require('../lib/stock.js');
 const Lines = require('../lib/lines.js');
 const Find = require('../lib/find.js');
+const Inspect = require('../lib/inspect.js');
+const Fixture = require('../lib/fixture.js');
 const Png = require('../lib/png.js');
 const Wav = require('../lib/wav.js');
 const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
-const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024 };
+const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024, fixtures: 4 * 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
 
@@ -564,12 +566,18 @@ const commands = {
     try { if (fs.lstatSync(testDir).isDirectory()) names = fs.readdirSync(testDir).filter((f) => /^[A-Za-z0-9._-]+_test\.lua$/.test(f)).sort(); } catch { /* none */ }
     if (!names.length) die('No tests: add test/<something>_test.lua.');
     // Each test file: a plain file inside the folder, plain Lua text.
-    try { for (const n of names) plainLua(utf8(readInside(dir, `test/${n}`, LIMITS.test), `test/${n}`), `test/${n}`); }
-    catch (err) { die(`  - ${err.message}`); }
+    let fixtures = false;
+    try {
+      for (const n of names) plainLua(utf8(readInside(dir, `test/${n}`, LIMITS.test), `test/${n}`), `test/${n}`);
+      const fx = readInside(dir, 'test/fixtures.lua', LIMITS.fixtures, { optional: true });
+      if (fx) { plainLua(utf8(fx, 'test/fixtures.lua'), 'test/fixtures.lua'); fixtures = true; }
+    } catch (err) { die(`  - ${err.message}`); }
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
     try {
       const cfg = path.join(work, 'config.lua');
       // the source as Extra Cover compiles it (with its modules), and a map back to src/
+      const inspectFile = path.join(work, 'inspect.lua');
+      fs.writeFileSync(inspectFile, Inspect.SOURCE);
       const featureFile = path.join(work, 'feature.lua');
       fs.writeFileSync(featureFile, r.source);
       fs.writeFileSync(cfg, [
@@ -598,6 +606,8 @@ const commands = {
         `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true} }`).join(', ')} },`,
         `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
         `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
+        `  inspect = ${luaString(inspectFile)},`,
+        `  fixtures = ${fixtures ? luaString(path.join(dir, 'test', 'fixtures.lua')) : 'nil'},`,
         '}',
       ].join('\n'));
       const run = runLua(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { stdio: 'inherit', timeout: TEST_TIMEOUT_MS });
@@ -671,6 +681,72 @@ const commands = {
   },
 
   doctor(folder) { return doctor(folder); },
+
+  // test/fixtures.lua from the values ctx.debug.inspect wrote to the
+  // feature's log in the game (developer mode): tests read fixtures["label"].
+  fixture(...rest) {
+    const all = flag(rest, '--all');
+    const from = option(rest, '--from');
+    const onlyOpt = option(rest, '--only');
+    const dir = path.resolve(rest[0] || '.');
+    if (!fs.existsSync(path.join(dir, 'feature.json'))) die(`${dir} has no feature.json: run this in your feature's folder.`);
+    const f = readJson(dir, 'feature.json');
+    if (f.error) die(f.error);
+    const id = f.value.id;
+    if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('feature.json has no valid id.');
+    const only = onlyOpt ? onlyOpt.split(',').map((x) => x.trim()).filter(Boolean) : null;
+    if (only && only.some((l) => !Fixture.LABEL.test(l))) die('--only takes labels (1-40 of letters, digits, _ . and -), separated by commas.');
+    // the log as the game wrote it (the older .old first), or a copy you were sent
+    const files = from ? [path.resolve(from)] : (() => { const l = Game.logPath(id); return l ? [`${l}.old`, l] : []; })();
+    if (!files.length) die('No TEMP folder: the game writes no feature log here. Use --from <log file>.');
+    let text = '', found = 0;
+    for (const file of files) {
+      try {
+        const st = fs.statSync(file);
+        if (!st.isFile() || st.size > 8 * 1024 * 1024) die(`${file} is not a feature log.`);
+        text += fs.readFileSync(file, 'utf8') + '\n';
+        found += 1;
+      } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    }
+    if (!found) die(`No log at ${files[files.length - 1]}: play with the feature installed in developer mode first (ctx.debug.inspect writes only then).`);
+    const { values, broken } = Fixture.parseLog(text);
+    const good = values.filter((v) => Fixture.dataOnly(v.text));
+    if (good.length < values.length) say(`Left out ${values.length - good.length} value(s) that are not plain data.`);
+    if (broken) say(`Left out ${broken} value(s) whose parts are not all in the log (it stops at 2000 lines a session).`);
+    if (!good.length) die('The log has no ctx.debug.inspect values. In the feature: ctx.debug.inspect(value, "label") (needs "debug": true in feature.json), then play in developer mode.');
+    const testDir = path.join(dir, 'test');
+    try { const st = fs.lstatSync(testDir); if (st.isSymbolicLink() || !st.isDirectory()) die('test must be a plain folder, not a link.'); }
+    catch (err) { if (err.code === 'ENOENT') fs.mkdirSync(testDir); else throw err; }
+    let existing;
+    try {
+      const old = readInside(dir, 'test/fixtures.lua', LIMITS.fixtures, { optional: true });
+      existing = Fixture.readExisting(old ? utf8(old, 'test/fixtures.lua') : null);
+    } catch (err) { die(err.message); }
+    const r = Fixture.render(existing, good, { all, only });
+    if (!r.updated.length) die(`None of ${only.join(', ')} is in the log.`);
+    const lua = findLua({ untrusted: [dir] });
+    if (lua) {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-fixture-'));
+      try {
+        const tmp = path.join(tmpDir, 'fixtures.lua');
+        fs.writeFileSync(tmp, r.text);
+        const res = runLua(lua, ['-e', 'local f, e = loadfile(os.getenv("EC_FIXTURES")) if not f then io.stderr:write(e) os.exit(1) end setfenv(f, {}) local ok, t = pcall(f) if not ok or type(t) ~= "table" then io.stderr:write(tostring(t)) os.exit(1) end'], { env: { EC_FIXTURES: tmp } });
+        if (res.status !== 0) die(`The values do not read back as Lua: ${(res.stderr || '').trim()}`);
+      } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
+    }
+    const out = path.join(testDir, 'fixtures.lua');
+    const tmp = path.join(testDir, `.ec-fixture-${process.pid}.tmp`);
+    try {
+      fs.writeFileSync(tmp, r.text, { flag: 'wx' });
+      try { if (fs.lstatSync(out).isSymbolicLink()) fs.unlinkSync(out); } catch { /* not there */ }
+      fs.renameSync(tmp, out);
+    } catch (err) {
+      try { fs.unlinkSync(tmp); } catch { /* never written */ }
+      die(`Could not write ${out}: ${err.message}`);
+    }
+    say(`Wrote test/fixtures.lua: ${r.updated.join(', ')}${r.kept.length ? ` (kept ${r.kept.join(', ')})` : ''}.`);
+    say('In a test: local batter = fixtures["batter"]');
+  },
 
   // Where a name is in game/lua: definitions (and whether a hook can name
   // them), calls and registrations; an event's senders and listeners.
@@ -845,6 +921,7 @@ function help() {
   say('                       --no-open, --no-watch');
   say('  find <Name.fn | fn | SomethingEvent> [folder]');
   say('                       where it is in game/lua: defined, called, sent or heard (--all, --events, --text <text>)');
+  say('  fixture [folder]     test/fixtures.lua from the values ctx.debug.inspect wrote in the game (--all, --only <labels>, --from <log>)');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
   say('Docs: README.md, docs/TUTORIAL.md, docs/FORMAT.md');
