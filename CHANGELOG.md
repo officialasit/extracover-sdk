@@ -8,6 +8,21 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- **The library and `ec-feature add <module>`**: reviewed Lua modules a
+  feature copies into its own `src/` (`timers`, `saved` for saved data with
+  versions and migrations, `bus` for messages between the parts of a large
+  feature). They are the feature's own source, so Extra Cover needs nothing
+  new. `check` notes a copy that differs from the library's.
+- A capability request issue form, and CONTRIBUTING.md says what a pull
+  request can add (SDK, docs, library modules) and how a new capability is
+  proposed.
+- A feature can hook up to 12 game files (`more`: 11) and 48 hooks in all
+  (was 4 and 16), so a large product is one feature: one install, shared
+  code and state. Needs an Extra Cover with these limits.
+- An `optional` hook counts its own errors: 25 switch off only that hook
+  until the next reset, while the rest of the feature keeps running. Any
+  other hook's errors still count for the whole feature. Extra Cover's debug
+  panel shows how many hooks are off.
 - Hooks on a function of the file itself (`"target": "setupWeather"`).
 - `runsIn: "anywhere"` on one hook, and `ctx.offline(matchInData)`.
 - `tune` in hooks.json: values in the game's data files, checked against `game/lua` by `check`.

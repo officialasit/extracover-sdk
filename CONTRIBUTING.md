@@ -3,12 +3,39 @@
 Thanks for helping. This repository is the SDK only: the command-line tool,
 the template, the test runner and the docs.
 
-- **Good fits:** clearer error messages, docs, test helpers, platform fixes,
-  bugs where `check` disagrees with what Extra Cover accepts.
+## What a pull request can add
+
+- **The SDK itself:** clearer error messages, docs, test helpers, platform
+  fixes, bugs where `check` disagrees with what Extra Cover accepts.
+- **Library modules** (`library/`): small Lua modules many features need,
+  which `ec-feature add` copies into a feature's own source. The rules are in
+  [library/README.md](library/README.md).
+- **Examples** (`examples/`): a small complete feature that shows a
+  capability no example covers yet, with tests.
+
+## A new capability
+
+Something features cannot do yet (a new kind of hook, a new `ctx` call, a
+new kind of value) needs code inside Extra Cover as well as here, and every
+capability is part of what keeps players safe. So it starts as a
+**capability request** issue, not a pull request:
+
+1. Open a capability request: what your feature needs, what you tried with
+   the SDK as it is, and the shape you would like (fields, calls, answers).
+   A feature or port that shows the need helps most.
+2. If it is agreed, the issue records the format. You may then open a pull
+   request for the SDK side (format checks, the test runner's stand-in,
+   types, docs, tests); Extra Cover's side is written by the maintainer.
+3. It ships when an Extra Cover that runs it is out.
+
+## Always
+
 - **Not here:** game files, decompiled game code or lists of the game's
   functions and events. Each feature brings its own `hooks.json`; the SDK stays
   generic.
 - **No dependencies.** The SDK runs on plain Node 18+ and LuaJIT.
+- **Signing stays with the maintainer.** Contributions never sign features or
+  change who does; every feature is read before it is signed.
 
 Before a pull request:
 
