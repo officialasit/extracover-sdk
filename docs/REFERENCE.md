@@ -18,7 +18,8 @@ test/*_test.lua     tests, run by `ec-feature test`
 cover.png           optional cover picture (at most 768 KB)
 ```
 
-Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of UI edits), `add <module> [folder]` (copies a module of the SDK's [library](../library/) into `src/<module>.lua`, as your own source; `--list`), `check`, `test`, `build`, `submit`,
+Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of UI edits), `add <module> [folder]` (copies a module of the SDK's [library](../library/) into `src/<module>.lua`, as your own source; `--list`), `check [folder] [--json]` (`--json`: one JSON object, each problem with its file and line), `test`, `build`, `submit`,
+`doctor [folder]` (what this computer is missing: LuaJIT and its version, Extra Cover, the game, developer mode, git, gh, `game/`; each with its fix),
 `ui-diff <file> <stock.xaml> <edited.xaml> [folder]`,
 `game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]` (your game's Lua, decompiled, into `game/lua` and its XAML into `game/xaml`, through the Extra Cover you have installed; `EC_APP` names its folder, `EC_GAME` the game's, if they are elsewhere),
 `dev [folder] [--no-open] [--no-watch]` (build, hand the pack to Extra Cover as a double-click would, then follow the feature's log live),
@@ -320,4 +321,8 @@ most updates need nothing from you; see [GAME_UPDATES.md](GAME_UPDATES.md).
 
 [examples/](../examples/): events, saved data and a setting
 (`boundary-tally`); prefix/postfix with a slider (`steady-hands`); two game
-files (`over-pace`); drawing on screen (`corner-tally`).
+files (`over-pace`); drawing on screen (`corner-tally`); modules, data files
+and a folder of its own (`pitch-tips`); a game sound and a value in a game
+screen (`pitch-wind-note`); UI edits only (`pitch-report-accent`); a line
+hook (`wage-floor`). What each message means:
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md).

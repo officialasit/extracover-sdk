@@ -7,9 +7,11 @@ command is run from a terminal.
 ## 1. Install the tools
 
 - [Node.js](https://nodejs.org) 18 or newer.
-- [LuaJIT](https://luajit.org). The game uses **LuaJIT 2.1.0-beta3**; use that
-  version if you can (see [COMPATIBILITY.md](COMPATIBILITY.md)). Put it on your
-  `PATH`, or set `EC_LUAJIT` to the full path of `luajit.exe`.
+- LuaJIT **2.1.0-beta3**, the game's version. The SDK's Windows download
+  already has it (in `luajit/`), so skip this if you use that. Otherwise get
+  it from [luajit.org](https://luajit.org) and put it on your `PATH`, or set
+  `EC_LUAJIT` to the full path of `luajit.exe` (see
+  [COMPATIBILITY.md](COMPATIBILITY.md)).
 - [Extra Cover](https://github.com/officialasit/extracover-releases) and Cricket 26.
 - Optional: VS Code with the **Lua** extension (Lua Language Server). The
   template's `types/` folder then gives you autocomplete for the feature API.
@@ -17,9 +19,12 @@ command is run from a terminal.
 Get the SDK and check it runs:
 
 ```sh
-git clone <this repository> extracover-sdk
+git clone https://github.com/officialasit/extracover-sdk.git
 node extracover-sdk/bin/ec-feature.js --version
+node extracover-sdk/bin/ec-feature.js doctor
 ```
+
+`doctor` lists anything this computer is missing, each with its fix.
 
 ## 2. Start a feature
 
@@ -168,7 +173,11 @@ The timer only watches. A feature can also:
 - offer settings players change in Extra Cover;
 - remember things between sessions;
 - draw on screen;
-- work across several game files.
+- work across several game files;
+- act at one line inside a game function (a line hook);
+- change the game's screens, show its own values in them, and play the
+  game's sounds.
 
 Each has a small complete example in [examples/](../examples/), and every
-field and limit is in [REFERENCE.md](REFERENCE.md).
+field and limit is in [REFERENCE.md](REFERENCE.md). Stuck on a message?
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md).
