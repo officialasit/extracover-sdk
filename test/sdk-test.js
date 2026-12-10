@@ -72,8 +72,11 @@ try {
   const cm = compose(F, MORE);
   ok(!cm.problems.length && cm.recipe.more[0].file === 'c/d.lua' && cm.recipe.more[0].hooks[0].reset === true, 'a feature can hook more game files');
   ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], file: H.file }] }).problems.some((p) => /appears once/.test(p)), 'each file once');
-  ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: Array(16).fill(0).map((_, i) => ({ target: `C.f${i}`, when: 'after', call: 'update' })) }] }).problems.some((p) => /16 hooks in all/.test(p)), 'sixteen hooks across all the files');
-  ok(compose(F, { ...MORE, more: Array(4).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.some((p) => /at most 3/.test(p)), 'at most three more files');
+  const hooksN = (n, cls) => Array(n).fill(0).map((_, i) => ({ target: `${cls}.f${i}`, when: 'after', call: 'update' }));
+  ok(!compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(47, 'C') }] }).problems.length, 'forty-eight hooks across all the files');
+  ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(48, 'C') }] }).problems.some((p) => /48 hooks in all/.test(p)), 'but not forty-nine');
+  ok(!compose(F, { ...MORE, more: Array(11).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.length, 'twelve game files in all');
+  ok(compose(F, { ...MORE, more: Array(12).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.some((p) => /at most 11/.test(p)), 'at most eleven more files');
   const { EVENT_FILE } = require('../lib/format.js');
   const EV = { file: EVENT_FILE, hooks: [], events: ['BowlingStartEvent', 'BoundaryCrossEvent'] };
   ok(!compose(F, EV).problems.length && compose(F, EV).recipe.events.length === 2, 'an events-only feature composes');
@@ -568,6 +571,53 @@ try {
       const t = cli('test', path.join(EX, name));
       const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json'));
       ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+    }
+  }
+
+  // ---------------------------------------------------------------- the library (ec-feature add)
+  {
+    const LIBDIR = path.join(__dirname, '..', 'library');
+    const mods = fs.readdirSync(LIBDIR).filter((f) => f.endsWith('.lua')).map((f) => f.slice(0, -4));
+    ok(mods.length >= 3 && mods.every((m) => fs.existsSync(path.join(LIBDIR, 'test', `${m}_test.lua`))), 'every library module has its tests');
+    for (const m of mods) {
+      const src = fs.readFileSync(path.join(LIBDIR, `${m}.lua`), 'utf8');
+      ok(!lint(src).length, `library ${m} keeps the code rules (${lint(src).map((p) => p.text).join('; ')})`);
+    }
+    const lp = path.join(tmp, 'lib-feature');
+    cli('init', 'lib-feature', lp);
+    const listed = cli('add', '--list');
+    ok(listed.status === 0 && mods.every((m) => listed.stdout.includes(m)), 'add --list names every module');
+    ok(cli('add', 'nonesuch', lp).status !== 0, 'add refuses a module the library does not have');
+    ok(cli('add', 'timers', path.join(tmp, 'nowhere')).status !== 0, 'add refuses a folder with no feature.json');
+    ok(cli('add', 'timers', lp).status === 0 && fs.readFileSync(path.join(lp, 'src', 'timers.lua'), 'utf8').startsWith('-- ec-feature library: timers'), 'add copies the module into src/, marked as the library\'s');
+    fs.appendFileSync(path.join(lp, 'src', 'timers.lua'), '-- changed\n');
+    ok(/Note: src\/timers\.lua is not the SDK's library/.test(cli('check', lp).stdout), 'check notes a copy that differs from the library');
+    ok(cli('add', 'timers', lp).status === 0 && !/Note: src\/timers/.test(cli('check', lp).stdout), 'add again updates it');
+    fs.writeFileSync(path.join(lp, 'src', 'bus.lua'), 'return {}\n');
+    ok(cli('add', 'bus', lp).status !== 0 && fs.readFileSync(path.join(lp, 'src', 'bus.lua'), 'utf8') === 'return {}\n', 'add never overwrites the author\'s own file of that name');
+    const ulp = path.join(tmp, 'lib-ui');
+    cli('init', 'lib-ui', ulp, '--ui');
+    ok(cli('add', 'timers', ulp).status !== 0 && !fs.existsSync(path.join(ulp, 'src')), 'add refuses a feature made only of UI edits');
+    const linked = path.join(tmp, 'lib-linked');
+    cli('init', 'lib-linked', linked);
+    fs.rmSync(path.join(linked, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, 'lib-elsewhere'));
+    fs.symlinkSync(path.join(tmp, 'lib-elsewhere'), path.join(linked, 'src'), 'junction');
+    ok(cli('add', 'timers', linked).status !== 0 && !fs.readdirSync(path.join(tmp, 'lib-elsewhere')).length, 'add never writes through a link planted in the folder');
+    // each module's own tests, in a feature that uses it
+    if (lua) {
+      for (const m of mods) {
+        const fp = path.join(tmp, `lib-${m}`);
+        cli('init', `lib-${m}`, fp);
+        cli('add', m, fp);
+        fs.writeFileSync(path.join(fp, 'src', 'feature.lua'), `return { lib = use("${m}") }\n`);
+        const fj = JSON.parse(fs.readFileSync(path.join(fp, 'feature.json'), 'utf8'));
+        fs.writeFileSync(path.join(fp, 'feature.json'), JSON.stringify({ ...fj, store: true }));
+        for (const t of fs.readdirSync(path.join(fp, 'test'))) fs.rmSync(path.join(fp, 'test', t));
+        fs.copyFileSync(path.join(LIBDIR, 'test', `${m}_test.lua`), path.join(fp, 'test', `${m}_test.lua`));
+        const r = cli('test', fp);
+        ok(r.status === 0 && / 0 failed/.test(r.stdout), `library ${m}: its tests pass in a feature (${(r.stdout + r.stderr).trim().split('\n').slice(-4).join(' / ')})`);
+      }
     }
   }
 

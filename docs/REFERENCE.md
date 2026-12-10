@@ -18,7 +18,7 @@ test/*_test.lua     tests, run by `ec-feature test`
 cover.png           optional cover picture (at most 768 KB)
 ```
 
-Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of UI edits), `check`, `test`, `build`, `submit`,
+Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of UI edits), `add <module> [folder]` (copies a module of the SDK's [library](../library/) into `src/<module>.lua`, as your own source; `--list`), `check`, `test`, `build`, `submit`,
 `ui-diff <file> <stock.xaml> <edited.xaml> [folder]`,
 `game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]` (your game's Lua, decompiled, into `game/lua` and its XAML into `game/xaml`, through the Extra Cover you have installed; `EC_APP` names its folder, `EC_GAME` the game's, if they are elsewhere),
 `dev [folder] [--no-open] [--no-watch]` (build, hand the pack to Extra Cover as a double-click would, then follow the feature's log live),
@@ -63,8 +63,8 @@ Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 |---|---|---|
 | `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
 | `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, or part of one (found anywhere in the file), 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
-| `hooks` | array | 1-16 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
-| `more` | array | Optional, at most 3 further `{ "file", "anchors", "hooks" }`, same rules. Each file once. 16 hooks in all files together. |
+| `hooks` | array | 1-48 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
+| `more` | array | Optional, at most 11 further `{ "file", "anchors", "hooks" }` (12 game files in all), same rules. Each file once. 48 hooks in all files together. |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
 | `writes` | array | Optional, 1-16 game field names `^[A-Za-z_][A-Za-z0-9_]{0,47}$` that `ctx.game.set` may change. Never a name starting `__`, a Lua keyword, a blocked name or `setmetatable`. Gives `ctx.game`. |
 | `tune` | array | Optional, 1-16 `{ "file": "<game data file>.lua", "values": { "Name.field[2].x": value } }`, at most 256 values in all. Each value is set every time the game loads that file, only where the game's own value has the same type (a number stays a number). Values: finite numbers, true/false, or up to 64 letters, digits, spaces, `.`, `_` and `-`. Only presentation data: files under `intermediatelua/visualconfig/` or `intermediatelua/lighting/`, and `design/matchsettingstile_config.lua`; never gameplay config, because it applies in every mode, online included. `check` reads each path in `game/lua` and reports any the file does not have. |
@@ -91,7 +91,7 @@ Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI e
 | `call` | `"update"`, `"event"`, `"prefix"` (needs `before`) or `"postfix"` (needs `after`). |
 | `event` | Required for `event`, `prefix`, `postfix`; absent for `update`. `^[A-Za-z][A-Za-z0-9]{0,31}$`. |
 | `reset` | Optional `true`: call `reset()` before this hook. |
-| `optional` | Optional `true`: if the game no longer has the function, the hook is left out and the feature still installs. |
+| `optional` | Optional `true`: the feature works without this hook. If the game no longer has the function, the hook is left out and the feature still installs; and 25 errors from this hook switch off only this hook until the next reset. |
 | `runsIn` | Optional `"anywhere"`: this hook also runs outside an ordinary offline match, in menus and while a match is set up (before Extra Cover knows what kind of match it is). If the hook changes play, ask `ctx.offline(matchInData)` first. Such a hook runs in every mode, online, ranked and co-op included, and players are told so. |
 
 The same target may be hooked once `before` and once `after`, in each file.
@@ -243,7 +243,8 @@ shown. Outside `draw` the canvas does nothing.
   a feature read-only: their values and functions work, writes fail.
 - Lua 5.1 plus LuaJIT's `bit` library. No newer LuaJIT syntax.
 - One plain text file: no `#!` line, no byte 27 (write `"\27"`).
-- 25 errors switch the feature off until the next reset.
+- 25 errors switch the feature off until the next reset. An `optional`
+  hook's errors are its own: 25 switch off only that hook.
 - **Time.** Every call into your feature is timed. One call running past
   1 second is stopped, and the feature is off for the rest of the session
   (a reset does not bring it back). Using more than half of the game's time

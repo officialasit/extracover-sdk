@@ -202,8 +202,8 @@ file system and frees every picture at the feature's reset.
 |---|---|---|
 | `file` | yes | One game Lua file, as its path in the game's gameplay scripts: `a-z`, `0-9`, `_` and `/`, ending `.lua`, at most 120 characters. |
 | `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line or part of one, up to 160 characters; it is found anywhere in the file, so a long signature needs only its distinctive start); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
-| `hooks` | yes | 1–16 hooks, below. |
-| `more` | no | Up to 3 further game files, each `{ "file", "anchors", "hooks" }` with the same rules. Each file appears once, and all files together hold at most 16 hooks. |
+| `hooks` | yes | 1–48 hooks, below. |
+| `more` | no | Up to 11 further game files (12 in all), each `{ "file", "anchors", "hooks" }` with the same rules. Each file appears once, and all files together hold at most 48 hooks. |
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
 | `props` | no | Up to 4 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
 
@@ -245,7 +245,7 @@ A hook:
 | `call` | `"update"`: calls `update(dt, ...)`. `"event"`: calls `onEvent(event, ...)`. `"prefix"` (with `when: "before"`): calls `prefix(event, ...)`, which may change the call. `"postfix"` (with `when: "after"`): calls `postfix(event, results, ...)`, which may change the results. See *Changing what the game does* below. |
 | `event` | For `event`, `prefix` and `postfix` hooks: a name of letters and digits, passed to your function so one function can serve several hooks. |
 | `reset` | Optional `true`: call `reset()` first (put it on the hook that starts a match). |
-| `optional` | Optional `true`: if a game update removes this function, leave this hook out and keep the rest of the feature working, instead of the whole feature needing an update. |
+| `optional` | Optional `true`: the feature works without this hook. If a game update removes its function, the hook is left out and the rest of the feature keeps working, instead of the whole feature needing an update. Its errors are its own: 25 switch off only this hook until the next match, where any other hook's errors count for the whole feature. |
 | `runsIn` | Optional `"anywhere"`: this hook also runs outside an ordinary offline match, in menus, the front end and while a match is set up. If it changes play, ask `ctx.offline(matchInData)` first. It runs in every mode, online included, players are told so, and the review reads it closely. |
 
 The same target can be hooked once `before` and once `after`.
@@ -437,7 +437,8 @@ closely, so keep them small and explain them in your description.
 - **State per match.** Keep it in your own tables and clear it in `reset()`.
   Never hold a game object after its match.
 - **Errors switch you off.** Each call runs protected. After 25 errors the
-  feature is off until the next `reset`. A feature that fails to load leaves
+  feature is off until the next `reset`. A hook marked `optional` counts its
+  own errors instead: 25 switch off only that hook, and the rest keeps running. A feature that fails to load leaves
   the game file as it was.
 - **Plain Lua text.** One file, at most 1 MB, no `#` first line and no byte 27
   (ESC: write `"\27"` in a string). Extra Cover compiles it with the game's
