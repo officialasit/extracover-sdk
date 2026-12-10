@@ -682,30 +682,49 @@ try {
       const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json'));
       ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
     }
+    // every example against the real game's Lua, when a decompiled copy is at
+    // hand (EC_GAME_LUA: a folder of game Lua at its game paths; the
+    // maintainer's, never in this repository)
+    const realLua = process.env.EC_GAME_LUA;
+    if (realLua && fs.existsSync(realLua)) {
+      for (const name of fs.readdirSync(EX).filter((n) => fs.existsSync(path.join(EX, n, 'hooks.json')))) {
+        const at = path.join(tmp, `real-${name}`);
+        fs.cpSync(path.join(EX, name), at, { recursive: true });
+        const h = JSON.parse(fs.readFileSync(path.join(at, 'hooks.json'), 'utf8'));
+        for (const part of [h, ...(h.more || [])]) {
+          const src = path.join(realLua, ...part.file.split('/'));
+          if (!fs.existsSync(src)) continue;   // check then names the missing file
+          fs.mkdirSync(path.dirname(path.join(at, 'game', 'lua', ...part.file.split('/'))), { recursive: true });
+          fs.copyFileSync(src, path.join(at, 'game', 'lua', ...part.file.split('/')));
+        }
+        const rc = cli('check', at);
+        ok(rc.status === 0 && /Hooks fit your game's files/.test(rc.stdout), `example ${name} fits the real game (${(rc.stdout + rc.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+      }
+    } else console.log('  (EC_GAME_LUA not set: examples not checked against the real game)');
     // check --json: one object, problems with file and line; doctor says what is ready
-    const cj = cli('check', '--json', path.join(EX, 'wage-floor'));
+    const cj = cli('check', '--json', path.join(EX, 'extra-reviews'));
     const cjo = JSON.parse(cj.stdout);
-    ok(cj.status === 0 && cjo.ok === true && cjo.feature.id === 'wage-floor' && Array.isArray(cjo.problems) && !cjo.problems.length && /^OK: /.test(cjo.summary), 'check --json prints one object for a good feature');
+    ok(cj.status === 0 && cjo.ok === true && cjo.feature.id === 'extra-reviews' && Array.isArray(cjo.problems) && !cjo.problems.length && /^OK: /.test(cjo.summary), 'check --json prints one object for a good feature');
     const badJ = path.join(tmp, 'bad-json');
-    fs.cpSync(path.join(EX, 'wage-floor'), badJ, { recursive: true });
+    fs.cpSync(path.join(EX, 'extra-reviews'), badJ, { recursive: true });
     fs.writeFileSync(path.join(badJ, 'src', 'feature.lua'), 'local M = {}\nfunction M.update() return os.time() end\nreturn M\n');
     const bj = cli('check', '--json', badJ);
     const bjo = JSON.parse(bj.stdout);
     ok(bj.status === 1 && bjo.ok === false && bjo.problems.some((p) => p.file === 'src/feature.lua' && p.line === 2 && /"os"/.test(p.message)), `check --json gives each problem's file and line (${bj.stdout.slice(0, 200)})`);
-    const doc = spawnSync(process.execPath, [CLI, 'doctor', path.join(EX, 'wage-floor')], { encoding: 'utf8', env: { ...process.env, EC_LUAJIT: lua } });
+    const doc = spawnSync(process.execPath, [CLI, 'doctor', path.join(EX, 'extra-reviews')], { encoding: 'utf8', env: { ...process.env, EC_LUAJIT: lua } });
     ok(/LuaJIT/.test(doc.stdout) && /Node\.js/.test(doc.stdout) && /game\/\s+not pulled/.test(doc.stdout) && doc.status === 0, `doctor lists what is ready (${doc.stdout.trim().split('\n').pop()})`);
     const docNo = spawnSync(process.execPath, [CLI, 'doctor'], { encoding: 'utf8', cwd: tmp, env: { ...process.env, EC_LUAJIT: 'relative-luajit', PATH: '' } });
     ok(docNo.status === 1 && /FIX\s+LuaJIT/.test(docNo.stdout), 'and says what to fix when LuaJIT is missing');
 
     // the line hook example placed in a stand-in game file, as check does with game/ pulled
-    const wf = path.join(tmp, 'wage-floor');
-    fs.cpSync(path.join(EX, 'wage-floor'), wf, { recursive: true });
-    fs.mkdirSync(path.join(wf, 'game', 'lua', 'career'), { recursive: true });
-    fs.writeFileSync(path.join(wf, 'game', 'lua', 'career', 'example_offer.lua'), [
-      'ExampleOffer = {}', 'function ExampleOffer.make(arg_7_0, arg_7_1)', '\tlocal var_7_2 = arg_7_0.multiplier or 1',
-      '\tlocal var_7_4 = arg_7_1:baseWage() * var_7_2', '\treturn { wage = var_7_4 }', 'end', 'return ExampleOffer', ''].join('\r\n'));
+    const wf = path.join(tmp, 'extra-reviews');
+    fs.cpSync(path.join(EX, 'extra-reviews'), wf, { recursive: true });
+    fs.mkdirSync(path.join(wf, 'game', 'lua', 'rules', 'challenge'), { recursive: true });
+    fs.writeFileSync(path.join(wf, 'game', 'lua', 'rules', 'challenge', 'challengehelper.lua'), [
+      'local x = 1', 'function getRemainingChallenges(arg_4_0, arg_4_1, arg_4_2)', '\tlocal var_4_0 = 0',
+      '\tlocal var_4_1 = arg_4_2:getMatchType().decisionReviewsPerInnings', '\treturn var_4_1 - var_4_0', 'end', ''].join('\r\n'));
     const wc = cli('check', wf);
-    ok(wc.status === 0 && /1 line hook\(s\) in career\/example_offer\.lua/.test(wc.stdout) && /Hooks fit your game's files/.test(wc.stdout) && /line 4/.test(wc.stdout),
+    ok(wc.status === 0 && /1 line hook\(s\) in rules\/challenge\/challengehelper\.lua/.test(wc.stdout) && /Hooks fit your game's files/.test(wc.stdout) && /line 4/.test(wc.stdout),
       `the line hook example lands in a game file with other numbers (${(wc.stdout + wc.stderr).trim().split('\n').slice(-4).join(' | ')})`);
   }
 

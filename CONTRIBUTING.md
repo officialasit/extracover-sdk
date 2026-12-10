@@ -40,7 +40,8 @@ capability is part of what keeps players safe. So it starts as a
 Before a pull request:
 
 ```sh
-npm test          # set EC_LUAJIT if LuaJIT is not on PATH
+npm test          # set EC_LUAJIT if LuaJIT is not on PATH; EC_GAME_LUA (your
+                  # decompiled game Lua) also checks every example against the game
 ```
 
 Keep changes small, add a test for what you fix, add a line under **Unreleased**

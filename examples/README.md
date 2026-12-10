@@ -6,19 +6,24 @@ Small, complete features. Each passes `ec-feature check` and
 | Example | Shows |
 |---|---|
 | [boundary-tally](boundary-tally/) | Game events (`events`, `onGameEvent`), saved data (`store`), a switch (`controls`) |
-| [steady-hands](steady-hands/) | Changing what the game does (`prefix`, `postfix`), a slider (`controls`) |
-| [over-pace](over-pace/) | One feature over two game files (`more`) |
+| [steady-hands](steady-hands/) | Changing what the game does (`prefix` with `"skip"`, `postfix` with `"replace"`): a bigger catching circle; a slider and a switch (`controls`) |
+| [over-pace](over-pace/) | One feature over two game files (`more`): the over rules and the score bar |
 | [corner-tally](corner-tally/) | Drawing on screen (`overlay`, `draw`) from game events |
 | [pitch-report-accent](pitch-report-accent/) | A feature made only of UI edits (`ui.json`, no Lua) |
 | [pitch-wind-note](pitch-wind-note/) | Your own value in a game screen (`props`, `ctx.ui.set`, `ui.json`) and the game's own sounds (`sound`) |
 | [pitch-tips](pitch-tips/) | Modules (`src/<name>.lua`, `use`), data files (`data/`, `ctx.data`) and a folder of its own (`files`) |
-| [wage-floor](wage-floor/) | Changing one value in the middle of a game function (`lines`, `line(name, ...)`) |
+| [extra-reviews](extra-reviews/) | Changing one value in the middle of a game function (`lines`, `line(name, ...)`): DRS reviews per innings, on a function of the file itself |
+| [chant-control](chant-control/) | Changing game fields (`writes`, `ctx.game.set`), an `optional` hook, the debug panel (`debug`), a list (`controls`) |
+| [boundary-bells](boundary-bells/) | Your own sounds (`sounds`), replacing a game sound (`prefix` with `"skip"`), an `optional` hook in a second file |
 
-Game file and function names in the examples are placeholders, except the
-game event names, which the game really uses, and the pitch examples
-(pitch-report-accent, pitch-wind-note and pitch-tips): their game file, class,
-function, XAML file and the text their edits find are the game's own. Find real targets in your own
-game files: [docs/FINDING_HOOKS.md](../docs/FINDING_HOOKS.md).
+Every game file, function, field, event and XAML text in the examples is the
+game's own: after `ec-feature game pull`, `check` proves each example fits
+your game, and the SDK is checked against each new game version. Each
+example's README says what it hooks and why. To find your own targets:
+[docs/FINDING_HOOKS.md](../docs/FINDING_HOOKS.md).
+
+The SDK's own tests run without the game, so try an example in developer
+mode before you rely on its approach.
 
 Copy one to start: `cp -r examples/steady-hands my-feature`, then change its
 `id`.

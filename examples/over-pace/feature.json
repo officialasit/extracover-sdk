@@ -1,9 +1,9 @@
 {
   "id": "over-pace",
   "name": "Over Pace",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "Extra Cover SDK example",
-  "description": "Logs how long each over takes, using one hook in a match file and one in a HUD file.",
+  "description": "Logs how long each over takes: the game's over rules say when an over ends, the score bar's update gives the passing time.",
   "runsIn": "anywhere",
   "settings": { "slowOver": 240 }
 }

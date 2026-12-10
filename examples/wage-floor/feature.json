@@ -1,9 +1,0 @@
-{
-  "id": "wage-floor",
-  "name": "Wage Floor",
-  "version": "1.0.0",
-  "author": "Extra Cover SDK example",
-  "description": "No career contract offer below a wage you choose, by changing one value in the middle of the game's offer function.",
-  "settings": { "floor": 500 },
-  "controls": { "floor": { "label": "Lowest wage offered", "min": 0, "max": 5000, "step": 50 } }
-}

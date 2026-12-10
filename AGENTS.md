@@ -36,12 +36,14 @@ and [examples/](examples/) has small complete features to copy from.
 | React to a match moment the game announces | `events` in hooks.json, `onGameEvent` | boundary-tally |
 | Change a function's arguments or skip it | a `prefix` hook | steady-hands |
 | Change what a function returns | a `postfix` hook | steady-hands |
-| Act in the middle of a function, in a `local function`, or flip a flag the game sets | a line hook (`lines` in hooks.json, `line(name, ...)`); `canReturn` only if it must end the function; `check` prints where it landed | wage-floor |
+| Act in the middle of a function, in a `local function`, or flip a flag the game sets | a line hook (`lines` in hooks.json, `line(name, ...)`); `canReturn` only if it must end the function; `check` prints where it landed | extra-reviews |
 | Hooks in more than one game file | `more` in hooks.json | over-pace |
 | Settings the player can change | `controls` in feature.json | steady-hands, boundary-tally |
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
 | Play one of the game's own sounds | `"sound": true`, `ctx.sound.play(name)` | pitch-wind-note |
+| Play sounds of its own, or replace one of the game's | `sounds` in feature.json (WAVs in `data/`), `ctx.sound.play(name)`; a `prefix` answering `"skip"` on the function that plays the game's | boundary-bells |
+| See what it is doing while you play | `"debug": true`, `ctx.debug` rows and notes (developer mode only) | chant-control |
 | Show a value in one of the game's screens | `props` in hooks.json + `ctx.ui.set(vm, name, value)` + a `{Binding EcName}` in ui.json | pitch-wind-note |
 | Act online, ranked or co-op | `"runsIn": "anywhere"`, only if it cannot change play | boundary-tally |
 | Change the game's interface (XAML) | `ui.json` edits from `ec-feature ui-diff` (never a whole game file); no hooks.json or src/ if that is all | pitch-report-accent |
@@ -50,7 +52,7 @@ and [examples/](examples/) has small complete features to copy from.
 | Ship data with the feature (tables, text) | files in `data/`, read with `ctx.data.read(name)` | pitch-tips |
 | Keep files on the player's PC (records, caches, files the player edits) | `"files": true`, `ctx.files` (its own folder only) | pitch-tips |
 | Make a picture from pixels, or read a texture's pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | REFERENCE.md |
-| Set a field on a game object | `writes` in hooks.json + `ctx.game.set(obj, field, value)`; put back at reset | REFERENCE.md |
+| Set a field on a game object | `writes` in hooks.json + `ctx.game.set(obj, field, value)`; put back at reset | chant-control |
 | Use a game module the hooked files do not import | `imports` in hooks.json (never call `import` yourself) | REFERENCE.md |
 
 It **cannot** bring more than 3 sounds of its own, change sound banks,

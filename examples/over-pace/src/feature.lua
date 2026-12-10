@@ -1,34 +1,34 @@
 -- Over Pace: one feature over two game files ("more" in hooks.json).
 --
--- The match file says when an over starts; the HUD file's update gives the
--- passing time. Both files share ONE copy of this module: the same tables,
--- one setup(), one settings table, one log. The file and function names are
--- PLACEHOLDERS: find real ones in your own game files.
+-- rules/overs/overcompleted_rulestate.lua: the game enters this rule state
+-- when an over is complete ("overEnd"). sim/hud/mainscore_hud.lua: the score
+-- bar is set up for each match ("matchStart", with a reset) and updates every
+-- frame, which gives the passing time. Both files share ONE copy of this
+-- module: the same tables, one setup(), one settings table, one log.
 
 ---@type ExtraCoverFeature
 local M = {}
 
 local settings, log
-local match = { overs = 0, clock = 0, started = nil, times = {} }
+local match = { overs = 0, clock = 0, started = 0, times = {} }
 
 ---@param ctx ExtraCoverContext
 function M.setup(ctx) settings, log = ctx.settings, ctx.log end
 
-function M.reset() match = { overs = 0, clock = 0, started = nil, times = {} } end
+function M.reset() match = { overs = 0, clock = 0, started = 0, times = {} } end
 
 function M.update(dt)
-	match.clock = match.clock + dt
+	if type(dt) == "number" and dt > 0 then match.clock = match.clock + dt end
 end
 
 function M.onEvent(name)
-	if name ~= "overStart" then return end
-	if match.started then
-		local took = match.clock - match.started
-		match.times[#match.times + 1] = took
-		if took > settings.slowOver then log(string.format("over %d took %.0f s", match.overs, took)) end
-	end
+	if name ~= "overEnd" then return end
+	local took = match.clock - match.started
 	match.overs = match.overs + 1
+	match.times[#match.times + 1] = took
 	match.started = match.clock
+	local slow = tonumber(settings.slowOver) or 240
+	if took > slow then log(string.format("over %d took %.0f s", match.overs, took)) end
 end
 
 -- For the tests.

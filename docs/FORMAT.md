@@ -312,7 +312,7 @@ What to know:
   most closely `"return"`.
 
 A complete feature with a line hook and its tests:
-[examples/wage-floor](../examples/wage-floor/). When `check` refuses a line
+[examples/extra-reviews](../examples/extra-reviews/). When `check` refuses a line
 hook, [TROUBLESHOOTING.md](TROUBLESHOOTING.md) says what each reason means.
 
 ### Showing your values in the game's UI

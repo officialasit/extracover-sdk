@@ -1,0 +1,15 @@
+{
+  "file": "listeners/vibration/vibration_listener.lua",
+  "anchors": [],
+  "hooks": [],
+  "events": ["BowlingStartEvent", "BoundaryCrossEvent", "FallOfWicketEvent"],
+  "more": [
+    {
+      "file": "simlisteners/sound/listeners/soundlistener_sfx.lua",
+      "anchors": [{ "line": "function SoundListenerSfx.onBatStrikeEvent(", "count": 1 }],
+      "hooks": [
+        { "target": "SoundListenerSfx.onBatStrikeEvent", "when": "before", "call": "prefix", "event": "batStrike", "optional": true }
+      ]
+    }
+  ]
+}

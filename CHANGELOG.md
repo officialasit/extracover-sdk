@@ -77,10 +77,17 @@ Cover".
   (LuaJIT and its version, Extra Cover, the game, developer mode, git, gh,
   `game/`), each with its fix. **`check --json`**: one JSON object, with each
   problem's file and line, for editors and scripts.
+- Examples on the game's real files: `steady-hands` (a bigger catching
+  circle, through the Safe Hands perk's function), `over-pace` (the over
+  rules and the score bar) and `extra-reviews` (a line hook setting DRS
+  reviews per innings; was `wage-floor`) replace placeholder game names. New:
+  `chant-control` (`writes`, `ctx.game.set`, an `optional` hook, the debug
+  panel) and `boundary-bells` (sounds of its own, replacing the bat sound).
+  With `EC_GAME_LUA` set, `npm test` checks every example against the game.
 - Editor types for tests: `types/extracover-test.lua` in the template gives
   `test`, `expect…`, `game_value`, `load_feature` and every `f.` helper
   autocomplete and checks (copy it into an older feature's `types/`).
-- `examples/wage-floor`: a complete feature with a line hook, and
+- `examples/extra-reviews`: a complete feature with a line hook, and
   `docs/TROUBLESHOOTING.md`: what each message means and what to do.
 - Per-hook `runsIn` in FORMAT.md; anchors may be part of a line.
 - PORTING.md: reaching a class in another file (instead of `_CLASSES`),

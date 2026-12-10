@@ -1,0 +1,9 @@
+{
+  "id": "extra-reviews",
+  "name": "Extra Reviews",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Choose how many unsuccessful DRS reviews each side has per innings, by changing one value in the middle of the game's own count.",
+  "settings": { "reviews": 3 },
+  "controls": { "reviews": { "label": "DRS reviews per innings", "min": 1, "max": 9, "step": 1, "help": "Unsuccessful reviews a side may make before it has none left" } }
+}

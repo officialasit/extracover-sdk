@@ -1,0 +1,9 @@
+{
+  "file": "simlisteners/sound/listeners/soundlistener_crowd.lua",
+  "anchors": [{ "line": "function SoundListenerCrowd.update(", "count": 1 }],
+  "hooks": [
+    { "target": "SoundListenerCrowd.update", "when": "before", "call": "update" },
+    { "target": "SoundListenerCrowd.chantOnBallIsDead", "when": "before", "call": "event", "event": "ballDead", "optional": true }
+  ],
+  "writes": ["chantsEnabled", "ballsSinceLastAmbientChant"]
+}

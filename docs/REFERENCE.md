@@ -324,5 +324,7 @@ most updates need nothing from you; see [GAME_UPDATES.md](GAME_UPDATES.md).
 files (`over-pace`); drawing on screen (`corner-tally`); modules, data files
 and a folder of its own (`pitch-tips`); a game sound and a value in a game
 screen (`pitch-wind-note`); UI edits only (`pitch-report-accent`); a line
-hook (`wage-floor`). What each message means:
+hook (`extra-reviews`); game fields, an optional hook and the debug panel
+(`chant-control`); sounds of its own and replacing a game sound
+(`boundary-bells`). What each message means:
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

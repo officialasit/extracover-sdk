@@ -1,6 +1,6 @@
 # Extra Cover SDK
 
-> Build, test and package Lua "features" for Extra Cover, the Cricket 26 mod manager. A feature is one Lua module plus two JSON files (feature.json, hooks.json); Extra Cover runs it inside the game from hooks on named game functions and from the game's own match events. Zero dependencies: Node.js 18+ and LuaJIT (`ec-feature doctor` checks both).
+> Build, test and package Lua "features" for Extra Cover, the Cricket 26 mod manager. A feature is one Lua module plus two JSON files (feature.json, hooks.json); Extra Cover runs it inside the game from hooks on named game functions and from the game's own match events. Every example uses the game's real files and functions. Zero dependencies: Node.js 18+ and LuaJIT (`ec-feature doctor` checks both).
 
 Start with the one-page reference; read AGENTS.md before writing code for someone.
 
@@ -19,13 +19,15 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 ## Examples
 
 - [boundary-tally](examples/boundary-tally/): game events, saved data, a switch
-- [steady-hands](examples/steady-hands/): prefix and postfix hooks, a slider
-- [over-pace](examples/over-pace/): one feature over two game files
+- [steady-hands](examples/steady-hands/): prefix and postfix hooks (a bigger catching circle), a slider and a switch
+- [over-pace](examples/over-pace/): one feature over two game files (the over rules and the score bar)
 - [corner-tally](examples/corner-tally/): drawing on screen from game events
 - [pitch-tips](examples/pitch-tips/): modules, data files, a folder of its own
 - [pitch-wind-note](examples/pitch-wind-note/): a game sound, a value shown in a game screen
 - [pitch-report-accent](examples/pitch-report-accent/): an interface (XAML) edit only
-- [wage-floor](examples/wage-floor/): a line hook inside a game function, with a slider
+- [extra-reviews](examples/extra-reviews/): a line hook inside a game function (DRS reviews per innings), with a slider
+- [chant-control](examples/chant-control/): game fields with ctx.game.set, an optional hook, the debug panel, a list setting
+- [boundary-bells](examples/boundary-bells/): sounds of its own, replacing the game's bat sound, an optional hook
 - [template](template/): what `ec-feature init` creates
 - [library](library/): reviewed modules `ec-feature add` copies into a feature (timers, versioned saved data, messages between parts)
 

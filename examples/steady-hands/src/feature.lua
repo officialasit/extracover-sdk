@@ -1,8 +1,9 @@
 -- Steady Hands: changing what the game does, with prefix and postfix hooks.
 --
--- The game file and function are PLACEHOLDERS (ExampleCatching.chance(self,
--- difficulty) returning a chance from 0 to 1): find a real one in your own
--- game files (docs/FINDING_HOOKS.md).
+-- When you take a catch, the game sizes the catching circle from the fielding
+-- difficulty times getCatchingHudScale(player) in game/skills/perkhelper.lua:
+-- 1 for most fielders, more with the Safe Hands perk. A bigger circle is an
+-- easier catch. This feature hooks that one function.
 --
 -- prefix(name, ...) runs before the game function with its arguments:
 --   return nothing          -> the game function runs as called
@@ -22,21 +23,27 @@ local settings
 ---@param ctx ExtraCoverContext
 function M.setup(ctx) settings = ctx.settings end
 
--- Before: ease the difficulty the game is about to judge. self comes first
--- because the game calls it as a method (ExampleCatching:chance(difficulty)).
-function M.prefix(name, self, difficulty)
-	if name ~= "chance" or type(difficulty) ~= "number" then return end
-	if settings.help <= 0 then return end
-	return "args", self, difficulty * (1 - settings.help)
+local function bigger()
+	local b = tonumber(settings.bigger) or 0
+	if b < 0 then return 0 end
+	if b > 1 then return 1 end
+	return b
 end
 
--- After: never let the result drop below a small floor, and keep it a chance.
+-- Before: with "everyone" on, skip the game's own function (and so the perk)
+-- and answer the plain circle, made bigger.
+function M.prefix(name)
+	if name ~= "circle" or settings.everyone ~= true then return end
+	return "skip", 1 + bigger()
+end
+
+-- After: make the game's answer bigger. Not when the prefix already answered.
 function M.postfix(name, results)
-	if name ~= "chance" then return end
-	local p = results[1]
-	if type(p) ~= "number" then return end
-	if p < settings.floor then return "replace", settings.floor end
-	if p > 1 then return "replace", 1 end
+	if name ~= "circle" or settings.everyone == true then return end
+	local scale = results[1]
+	if type(scale) ~= "number" or scale <= 0 then return end  -- not what we expect: leave it
+	if bigger() == 0 then return end
+	return "replace", scale * (1 + bigger())
 end
 
 return M
