@@ -272,7 +272,7 @@ step in a `local function`, a flag it sets and never shows), hook that
 
 | Field | Rule |
 |---|---|
-| `at` | Text of one line of the game file (1–160 characters, may be part of the line). The numbers in numbered names are ignored when matching, their kind is not: `var_4_8` matches any `var_N_M`, never an `arg_`. A name written twice must be the same local both times. |
+| `at` | Text of one line of the game file (1–160 characters, may be part of the line). The numbers in numbered names are ignored when matching, their kind is not: `var_4_8` matches any `var_N_M`, never an `arg_`. A name written twice must be the same local both times. It matches whole words at its ends: `score = 1` is not found in `highscore = 10`. |
 | `side` | `"before"` or `"after"` that line. |
 | `target` | Optional. The function the line is in, named as for hooks. With it, `at` must be found exactly once **inside that function**; without it, exactly once in the whole file (how a line in a `local function`, which has no name you can target, is reached). |
 | `locals` | Up to 8 numbered names (`var_4_8`, `arg_4_1`, `iter_2_0`) your code gets, in this order. Each must appear in `at`, or be an argument of the `target` (`arg_N_K`: K is its position, 0 first). Nothing else: your code sees only what the line itself uses. |

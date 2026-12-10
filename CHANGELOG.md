@@ -87,6 +87,10 @@ All notable changes to the Extra Cover SDK. The format follows
 - The live log shows a feature's control characters as symbols instead of
   sending them to the terminal, and never splits a character between reads.
 - A module ending in a very long run of blank lines no longer hangs `check`.
+- The lint refuses `rawget(t, "os")` and the like (a blocked name as a plain
+  string), as it refuses `t.os`.
+- Line hooks: `at` matches whole words at its ends, so `score = 1` is never
+  found inside `highscore = 10`.
 - Line hooks: `at` keeps the kind of a numbered name (`var_` never matches
   `arg_`), a name written twice must be the same local, a line hook cannot
   sit after a `return` or inside a statement that runs on to the next line,
