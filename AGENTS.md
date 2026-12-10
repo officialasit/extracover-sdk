@@ -26,7 +26,10 @@ and [examples/](examples/) has small complete features to copy from.
 5. Loop until clean: `ec-feature check` (or `check --json`: `problems` carry `file` and `line`), then `ec-feature test`. `ec-feature doctor` says what this computer is missing; docs/TROUBLESHOOTING.md explains each message.
 6. `ec-feature dev` (or `build`), and tell the person to confirm it in Extra
    Cover (developer mode on), play, and report what they saw; `dev` shows the
-   feature's log (`%TEMP%\extracover-feature-<id>.log`) as it grows.
+   feature's log (`%TEMP%\extracover-feature-<id>.log`) as it grows. While it
+   runs, saves to `src/` reach the game live (`ec-feature dev --push` sends
+   once): iterate without restarting the game. feature.json or hooks.json
+   changes need `dev` again.
 
 ## Which capability
 

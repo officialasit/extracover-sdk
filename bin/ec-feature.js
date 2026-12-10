@@ -10,7 +10,7 @@
 //   ec-feature submit [folder]      test, then open a signing request (GitHub issue)
 //   ec-feature game pull [folder] [--only <path,...>] [--lua-only|--xaml-only]
 //                                   your game's Lua (decompiled) and XAML into game/, through Extra Cover
-//   ec-feature dev [folder] [--no-open] [--no-watch]
+//   ec-feature dev [folder] [--no-open] [--no-watch] [--no-reload] [--push]
 //                                   build, hand the pack to Extra Cover, show the feature's log
 //   ec-feature log [folder | --id <id>] [--lines N] [--grep text] [--no-app]
 //                                   follow the feature's log live, with Extra Cover's lines about it
@@ -398,6 +398,51 @@ function liveLog(id, { lines = 20, grep = null, app = true } = {}) {
 }
 const option = (rest, name) => { const i = rest.indexOf(name); if (i < 0) return null; const v = rest[i + 1]; rest.splice(i, 2); return v || null; };
 
+// Live reload: src/, bundled as the pack bundles it, written where Extra
+// Cover's stub of an unsigned feature (developer mode) looks for a newer
+// source: %APPDATA%\Extra Cover\feature-dev\<id>.lua. The game loads it within
+// a second of the feature's next hook call and runs setup again. Only after
+// the same checks as `check` (the stub runs it without Extra Cover's lint).
+// Changes to feature.json or hooks.json need a build and Update in Extra Cover.
+function devSourceFile(id) {
+  if (!process.env.APPDATA) return null;
+  return path.join(process.env.APPDATA, 'Extra Cover', 'feature-dev', `${id}.lua`);
+}
+function pushSource(dir, base) {
+  let r;
+  try { r = inspect(dir); } catch (err) { return { ok: false, why: err.message }; }
+  if (r.problems.length) return { ok: false, why: `${r.problems.length} problem(s), not reloaded:\n${r.problems.map((p) => `  - ${p}`).join('\n')}` };
+  if (r.uiOnly) return { ok: false, why: 'A feature made only of UI edits has no Lua to reload.' };
+  if (base && r.recipe.id !== base.recipe.id) return { ok: false, why: `The id changed (${base.recipe.id} → ${r.recipe.id}): build and install it again.` };
+  const file = devSourceFile(r.recipe.id);
+  if (!file) return { ok: false, why: 'No APPDATA folder: live reload works on the Windows PC where the game runs.' };
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    try { if (fs.lstatSync(file).isSymbolicLink()) fs.unlinkSync(file); } catch { /* not there */ }
+    fs.writeFileSync(tmp, r.source);
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try { fs.unlinkSync(tmp); } catch { /* never written */ }
+    return { ok: false, why: `Could not write ${file}: ${err.message}` };
+  }
+  const recipeChanged = base && JSON.stringify(base.recipe) !== JSON.stringify(r.recipe);
+  return { ok: true, file, said: `Reloading: the game takes src/ at the feature's next call (developer mode, an unsigned build installed).${recipeChanged ? ' feature.json or hooks.json changed too: those need ec-feature dev again (Update in Extra Cover).' : ''}` };
+}
+function watchSource(dir, built) {
+  if (!devSourceFile(built.recipe.id)) { say('Live reload: not on this computer (no APPDATA). Edits to src/ need ec-feature dev again.'); return; }
+  say('Live reload: save a file in src/ and the game takes it at the feature\'s next call (--no-reload to switch off).');
+  let timer = null;
+  const run = () => {
+    timer = null;
+    const p = pushSource(dir, built);
+    say(p.ok ? p.said : `Live reload: ${p.why}`);
+  };
+  try {
+    fs.watch(path.join(dir, 'src'), { persistent: true }, () => { if (timer) clearTimeout(timer); timer = setTimeout(run, 300); });
+  } catch (err) { say(`Live reload: cannot watch src/ (${err.message}).`); }
+}
+
 const commands = {
   game(sub, ...rest) {
     if (sub !== 'pull') die('Usage: ec-feature game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]');
@@ -424,8 +469,15 @@ const commands = {
   },
 
   dev(...rest) {
-    const noOpen = flag(rest, '--no-open'), noWatch = flag(rest, '--no-watch');
+    const noOpen = flag(rest, '--no-open'), noWatch = flag(rest, '--no-watch'), noReload = flag(rest, '--no-reload'), push = flag(rest, '--push');
     const dir = path.resolve(rest[0] || '.');
+    // --push: src/ to the game once (live reload), nothing built or handed over
+    if (push) {
+      const p = pushSource(dir, null);
+      if (!p.ok) die(p.why);
+      say(p.said);
+      return;
+    }
     const r = commands.build(dir);
     const pack = path.join(dir, 'dist', `${r.recipe.id}-${r.recipe.version}.c26pack`);
     if (!noOpen) {
@@ -434,6 +486,7 @@ const commands = {
       else say(`${o.why}: ${pack}`);
     }
     if (r.uiOnly || noWatch) return;
+    if (!noReload) watchSource(dir, r);
     liveLog(r.recipe.id, { lines: 5 });
   },
 
@@ -923,8 +976,9 @@ function help() {
   say('  game pull [folder]   your game\'s Lua (decompiled) and XAML into game/, through Extra Cover');
   say('                       --only <path,...>, --lua-only, --xaml-only');
   say('  dev [folder]         build, hand the pack to Extra Cover, show the feature\'s log');
+  say('                       --no-open, --no-watch, --no-reload; saves to src/ reach the game live (developer mode)');
+  say('                       --push: send src/ to the game once (live reload), nothing built');
   say('  log [folder]         follow the feature\'s log live (--lines N, --grep text, --id <id>, --no-app)');
-  say('                       --no-open, --no-watch');
   say('  find <Name.fn | fn | SomethingEvent> [folder]');
   say('                       where it is in game/lua: defined, called, sent or heard (--all, --events, --text <text>)');
   say('  fixture [folder]     test/fixtures.lua from the values ctx.debug.inspect wrote in the game (--all, --only <labels>, --from <log>)');

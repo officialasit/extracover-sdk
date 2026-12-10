@@ -175,7 +175,7 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | `ec-feature game pull [folder]` | Your game's Lua (decompiled) and XAML into `game/`, read by the Extra Cover you have installed. `check` then tests hooks and UI edits against them. |
 | `ec-feature fixture [folder]` | Turn the values `ctx.debug.inspect` wrote to the log while you played into `test/fixtures.lua`, so tests run on what the game really passed. `--all` keeps every value, `--only <labels>`, `--from <log>` reads a log you were sent. |
 | `ec-feature find <name> [folder]` | Search `game/lua` for a function (where it is defined, called and registered, with the `target` to hook it) or an event (where it is sent and who listens). `--events` lists every event name, `--text` searches plain text, `--all` prints every match. |
-| `ec-feature dev [folder]` | Build, hand the pack to Extra Cover (as a double-click would), and show the feature's log as it grows. |
+| `ec-feature dev [folder]` | Build, hand the pack to Extra Cover (as a double-click would), and show the feature's log as it grows. While it runs, a save in `src/` reaches the game live (developer mode); `--push` sends `src/` once. |
 | `ec-feature log [folder]` | Follow the feature's log live while you play: the last lines first, then new ones as the game writes them, with Extra Cover's own lines about the feature (installs, refusals) merged in. Errors are red, warnings yellow and cost lines dim, a new session is marked, and Ctrl+C prints a summary. `--lines N`, `--grep text`, `--id <id>` (from any folder), `--no-app`. |
 
 Every command exits non-zero on a problem, so they slot straight into CI.

@@ -152,9 +152,18 @@ node ../extracover-sdk/bin/ec-feature.js test
 3. Play a short match. `dev` shows the feature's log
    (`%TEMP%\extracover-feature-match-timer.log`) as it grows; Ctrl+C stops it.
 
+4. Change the code while the game runs: leave `dev` running and save a file
+   in `src/`. `dev` checks it and sends it to the game, which loads it within
+   a second of your feature's next call, puts back what the old code changed,
+   and runs `setup` again. The log says `reloaded from feature-dev\...` (or why
+   not: a code that does not pass `check` is never sent). This covers `src/`
+   only: a change to `feature.json` or `hooks.json` needs `dev` again and
+   **Update** in Extra Cover. Needs an Extra Cover with live reload.
+
 Nothing in the log at all? The game never loaded your file: go back to step 3.
-An error in the log? Fix it, raise `version` in `feature.json`, build, and in
-Extra Cover disable the old one before installing the new one.
+An error in the log? Save the fix in `src/` (step 4), or raise `version` in
+`feature.json`, build, and in Extra Cover disable the old one before
+installing the new one.
 
 ## 7. Share it
 

@@ -8,6 +8,13 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- **Live reload**: while `ec-feature dev` runs, each save in `src/` that
+  passes `check` goes to the game, which loads it within a second of the
+  feature's next call, puts back what the old code changed and runs `setup`
+  again. No game restart. `--push` sends `src/` once; `--no-reload` turns it
+  off. Unsigned builds in developer mode only (never signed features);
+  `src/` only (feature.json and hooks.json need a build). Needs an Extra
+  Cover with live reload.
 - **Text and colour settings, changed live**: a control can be a text box
   (`"type": "text"`, `maxLength`) or a colour picker (`"type": "colour"`,
   `#RRGGBB`). A player can change settings while Cricket 26 runs; the game

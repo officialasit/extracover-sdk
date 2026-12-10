@@ -827,6 +827,25 @@ try {
     const dv = cli('dev', pHooks, '--no-open', '--no-watch');
     ok(dv.status === 0 && fs.existsSync(path.join(pHooks, 'dist', 'hooks-vs-game-0.1.0.c26pack')), `dev builds the pack (${dv.stderr.trim()})`);
 
+    // ec-feature dev --push: src/ where Extra Cover's unsigned stub looks for a newer source (live reload)
+    {
+      const cliEnv = (env, ...a) => spawnSync(process.execPath, [CLI, ...a], { encoding: 'utf8', env: { ...process.env, ...env } });
+      const appdata = path.join(tmp, 'appdata-reload');
+      const devFile = path.join(appdata, 'Extra Cover', 'feature-dev', 'hooks-vs-game.lua');
+      const srcMain = path.join(pHooks, 'src', 'feature.lua');
+      const pu = cliEnv({ APPDATA: appdata }, 'dev', pHooks, '--push');
+      ok(pu.status === 0 && /Reloading/.test(pu.stdout) && fs.readFileSync(devFile, 'utf8') === fs.readFileSync(srcMain, 'utf8') && !fs.readdirSync(path.dirname(devFile)).some((f) => f.endsWith('.tmp')),
+        `dev --push writes the bundled source for live reload (${pu.stdout.trim()} ${pu.stderr.trim()})`);
+      const before = fs.readFileSync(srcMain, 'utf8');
+      fs.writeFileSync(srcMain, 'local M = {\n');
+      const bad = cliEnv({ APPDATA: appdata }, 'dev', pHooks, '--push');
+      ok(bad.status !== 0 && /not reloaded/.test(bad.stdout + bad.stderr) && fs.readFileSync(devFile, 'utf8') === before, 'a source that does not pass check is never sent to the game');
+      fs.writeFileSync(srcMain, before);
+      const env = { ...process.env }; delete env.APPDATA;
+      const none = spawnSync(process.execPath, [CLI, 'dev', pHooks, '--push'], { encoding: 'utf8', env });
+      ok(none.status !== 0 && /No APPDATA folder/.test(none.stdout + none.stderr), 'without APPDATA it says live reload is for the Windows PC');
+    }
+
     // A copy of LuaJIT planted in a feature folder is never the one run.
     const exe = path.basename(lua);
     fs.copyFileSync(lua, path.join(p2, exe));
