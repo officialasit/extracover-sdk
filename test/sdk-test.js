@@ -148,7 +148,8 @@ try {
   const proj = path.join(tmp, 'radar-ping');
   ok(cli('init', 'radar-ping', proj).status === 0 && fs.existsSync(path.join(proj, '.gitignore')), 'init makes a project');
   ok(JSON.parse(fs.readFileSync(path.join(proj, 'feature.json'), 'utf8')).name === 'Radar Ping', 'with its id and name filled in');
-  ok(fs.existsSync(path.join(proj, '.luarc.json')) && fs.readFileSync(path.join(proj, 'types', 'extracover.lua'), 'utf8').startsWith('---@meta'), 'the template brings editor types (a meta file and .luarc.json)');
+  ok(fs.existsSync(path.join(proj, '.luarc.json')) && fs.readFileSync(path.join(proj, 'types', 'extracover.lua'), 'utf8').startsWith('---@meta')
+    && /function load_feature\(opts\)/.test(fs.readFileSync(path.join(proj, 'types', 'extracover-test.lua'), 'utf8')), 'the template brings editor types (the feature API, the test helpers, and .luarc.json)');
   ok(JSON.parse(fs.readFileSync(path.join(proj, '.luarc.json'), 'utf8'))['runtime.version'] === 'LuaJIT', 'set to LuaJIT');
   ok(cli('--version').stdout.trim() === require('../package.json').version && /init <id>/.test(cli('--help').stdout), '--version and --help');
   ok(cli('init', 'radar-ping', proj).status !== 0, 'init refuses a folder that is not empty');

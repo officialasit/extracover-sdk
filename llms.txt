@@ -32,5 +32,5 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 ## Optional
 
 - [Resources](docs/RESOURCES.md): Lua, LuaJIT and XAML references
-- [Types](template/types/extracover.lua): Lua Language Server definitions of the API
+- [Types](template/types/extracover.lua): Lua Language Server definitions of the API; [test types](template/types/extracover-test.lua) for the test helpers
 - [Changelog](CHANGELOG.md)

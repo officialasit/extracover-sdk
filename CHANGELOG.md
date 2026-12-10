@@ -77,6 +77,9 @@ Cover".
   (LuaJIT and its version, Extra Cover, the game, developer mode, git, gh,
   `game/`), each with its fix. **`check --json`**: one JSON object, with each
   problem's file and line, for editors and scripts.
+- Editor types for tests: `types/extracover-test.lua` in the template gives
+  `test`, `expect…`, `game_value`, `load_feature` and every `f.` helper
+  autocomplete and checks (copy it into an older feature's `types/`).
 - `examples/wage-floor`: a complete feature with a line hook, and
   `docs/TROUBLESHOOTING.md`: what each message means and what to do.
 - Per-hook `runsIn` in FORMAT.md; anchors may be part of a line.

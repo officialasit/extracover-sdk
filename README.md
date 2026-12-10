@@ -95,7 +95,7 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 |---|---|
 | [Node.js](https://nodejs.org) 18 or newer | runs the `ec-feature` command |
 | [LuaJIT](https://luajit.org) on `PATH`, or `EC_LUAJIT` set to its full path (the Windows download already has it, in `luajit/`) | runs your tests and checks your code compiles. The game uses **2.1.0-beta3**: newer builds accept syntax it refuses, and `check` warns when it runs on another version ([details](docs/COMPATIBILITY.md#luajit-version)) |
-| Optional: VS Code with the Lua extension | autocomplete for the feature API, from the template's `types/` folder |
+| Optional: VS Code with the Lua extension | autocomplete for the feature API and the test helpers, from the template's `types/` folder |
 | Cricket 26 and [Extra Cover](https://github.com/officialasit/extracover-releases) | to try your feature in the game |
 
 ## Quick start

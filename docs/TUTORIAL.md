@@ -14,7 +14,7 @@ command is run from a terminal.
   [COMPATIBILITY.md](COMPATIBILITY.md)).
 - [Extra Cover](https://github.com/officialasit/extracover-releases) and Cricket 26.
 - Optional: VS Code with the **Lua** extension (Lua Language Server). The
-  template's `types/` folder then gives you autocomplete for the feature API.
+  template's `types/` folder then gives you autocomplete for the feature API and your tests.
 
 Get the SDK and check it runs:
 
