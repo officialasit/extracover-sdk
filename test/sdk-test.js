@@ -118,6 +118,13 @@ try {
   ok(lint(`local s = "abc${BS}\r\n" io.popen("x")\nreturn {}`).length === 1, 'a CRLF string continuation does not hide code after it (review #3)');
   ok(lint(`local s = "a${BS}\r\nio b"\nreturn {}`).length === 0, 'and a name inside a continued string is not flagged');
   ok(lint('local x = "a"..os.getenv("H")\nreturn {}').length === 1, 'concatenation does not hide a blocked name (review #4)');
+  // a table-constructor key is a field of the feature's own table, judged like one
+  ok(lint('local t = { debug = true }\nreturn t').length === 0 && lintNotes('local t = { debug = true }').length === 1, '{ debug = true } is allowed (a table key), but noted like .debug');
+  ok(lint('local t = {\n  a = 1;\n  jit = 2,\n  load = 3, f(a, b), module = 4 }\nreturn t').length === 0, 'keys after , or ; inside { } are keys too; load and module are ordinary names there');
+  ok(lint('local t = { io = 1 }\nreturn t').length === 1 && lint('local t = { loadPackage = 1 }\nreturn t').length === 1, 'a key refused as a field (io, loadPackage) is refused as a table key');
+  for (const src of ['debug = 1', 'local a, debug = 1, 2', 'local t = { debug }', 'local t = { debug == 1 }', 'local t = { [debug] = 1 }', 'local t = { x = debug }', 'f(a, debug = 1)']) {
+    ok(lint(src + '\nreturn t').length > 0, `still the global: ${src}`);
+  }
 
   // ---------------------------------------------------------------- zip
   const z = zip([{ name: 'b.txt', data: Buffer.from('bee') }, { name: 'a.txt', data: Buffer.from('ay') }]);
@@ -717,6 +724,14 @@ try {
     const refused = (q) => { try { G.noLinks(out, q); return false; } catch (err) { return /is a link|outside/.test(err.message); } };
     ok(refused(path.join(out, 'lua', 'sim', 'x.lua')) && refused(path.join(out, 'lua')), 'game pull never writes or removes through a link planted in game/');
     ok(!refused(path.join(out, 'xaml', 'views', 'x.xaml')) && !refused(path.join(out, 'pull.json')) && refused(path.join(out, '..', 'x')), 'plain folders and files under game/ are fine; nothing outside it');
+    const w = path.win32;
+    ok(!G.inside('C:\\Users\\me\\AppData\\Local\\Extra Cover SDK\\cache', 'D:\\mods\\f\\game', w) && G.inside('D:\\mods\\f\\game\\.cache', 'D:\\mods\\f\\game', w)
+      && !G.inside('D:\\mods\\f\\x', 'D:\\mods\\f\\game', w), 'a cache on another drive is outside game/ (not a link to check), one in game/.cache is inside');
+    const S = require('../lib/stock.js');
+    const st = 'a\nlocal var_1_2 = x.accepted\nb\nlocal var_9_9 = x.accepted\n' + 'z\n'.repeat(12);
+    const [dup, many, none] = S.checkPart({ file: 'f.lua', hooks: [], anchors: [{ line: 'local var_4_8 = x.accepted', count: 1 }, { line: 'z', count: 1 }, { line: 'nope', count: 1 }] }, st);
+    ok(/2 time\(s\) \(lines 2, 4\)/.test(dup) && /Numbered names/.test(dup), 'an anchor found too often names the lines, and says numbered names are ignored');
+    ok(/\(lines 5, 6, 7, 8, 9, 10, 11, 12, \.\.\.\)/.test(many) && /0 time\(s\), hooks/.test(none), 'at most 8 lines are named; an anchor not found names none');
     const lua2 = findLua();
     if (lua2) {
       const dir = path.join(tmp, 'tunecheck');

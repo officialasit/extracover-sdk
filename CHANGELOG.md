@@ -43,8 +43,20 @@ All notable changes to the Extra Cover SDK. The format follows
 ### Fixed
 - The mock's `f.viewModel` started `bool` properties at `0`; they start
   `false`, as in Extra Cover.
+- `game pull` works with the shared cache on another drive (a feature folder
+  on `D:` refused a cache on `C:` as "outside").
+- A key in a table the feature builds (`{ debug = true }`) is judged like a
+  field, not refused as the global: `{ debug = true }` is noted for the
+  review, `{ io = 1 }` is still refused. Extra Cover's signing agrees.
+- `check` names the lines an anchor was found on when the count is wrong,
+  and says when numbered names made two lines match.
 
 ### Added (docs)
+- Per-hook `runsIn` in FORMAT.md; anchors may be part of a line.
+- PORTING.md: reaching a class in another file (instead of `_CLASSES`),
+  hooks in menus and the front end, keeping saved data across versions, and
+  a fuller list of what a feature cannot do.
+- FINDING_HOOKS.md: backups that hold a hand-installed mod.
 - [docs/PORTING.md](docs/PORTING.md): porting an existing mod, from the first
   port (Match Center & Playing XI): each habit of a hand-installed mod and
   what replaces it, holding a game step open with `"skip"`, changing one
