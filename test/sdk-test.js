@@ -469,7 +469,22 @@ try {
     ok(fx3.status !== 0 && /not written by ec-feature fixture/.test(fx3.stderr) && fs.readFileSync(path.join(pD, 'test', 'fixtures.lua'), 'utf8') === 'return { mine = 1 }\n', 'fixture never replaces a test/fixtures.lua you wrote yourself');
     fs.writeFileSync(path.join(pD, 'test', 'fixtures.lua'), 'return { x = os.exit(3) }\n');
     const tbad = cli('test', pD);
-    ok(tbad.status !== 0 && /FAIL test\/fixtures\.lua/.test(tbad.stdout), `test/fixtures.lua is read with nothing in reach (${tbad.stdout.trim().split('\n').slice(-1)})`);
+    ok(tbad.status !== 0 && /not written by ec-feature fixture/.test(tbad.stdout + tbad.stderr), `test refuses a test/fixtures.lua that is not plain data before any test reads it (${(tbad.stdout + tbad.stderr).trim().split('\n').slice(-1)})`);
+    {
+      const Fx = require(path.join(__dirname, '..', 'lib', 'fixture.js'));
+      const HEADER = `${Fx.HEAD}: values the game gave`;
+      ok(!Fx.luaData('{ a = [==[ " ]==] , b = (function() while true do end end)() , c = [==[ " ]==] , d = "" }') && !Fx.luaData('{ a = [==[ " ]==] , b = ([[x]]):rep(2^20) }') && !Fx.luaData('{ x = 1 } inspect b = { y = 2 }'),
+        'plain data is checked by grammar: long brackets, calls and joined values are refused');
+      ok(Fx.luaData('{ --[[BatsmanEntity]] name = "VK", [1] = true, ["a b"] = 0/0, [2.5] = -1/0, x = { 1, 2 }, y = {} }') && Fx.luaData('nil --[[cycle]]'), 'everything inspect writes is plain data');
+      const planted = [HEADER, 'return {', '\t["old"] = ([[x]]):rep(2^20),', '}', ''].join('\n');
+      let threw = false; try { Fx.readExisting(planted); } catch { threw = true; }
+      ok(threw, 'an entry already in test/fixtures.lua is checked too, not kept as it is');
+      threw = false; try { Fx.readExisting([`${HEADER} and then some`, 'return {', '}'].join('\n')); } catch { threw = true; }
+      ok(threw, 'the header must be exactly the one fixture writes');
+      fs.writeFileSync(path.join(pD, 'test', 'fixtures.lua'), planted);
+      const tPlant = cli('test', pD);
+      ok(tPlant.status !== 0 && /not a plain value/.test(tPlant.stdout + tPlant.stderr), 'test refuses a fixtures file with a planted entry');
+    }
     fs.unlinkSync(path.join(pD, 'test', 'fixtures.lua'));
     fs.unlinkSync(path.join(pD, 'test', 'fixtures_test.lua'));
     ok(cli('fixture', '--from', path.join(tmp, 'none.log'), pD).status !== 0, 'fixture with no log says so');

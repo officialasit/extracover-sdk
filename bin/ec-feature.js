@@ -629,7 +629,8 @@ const commands = {
     try {
       for (const n of names) plainLua(utf8(readInside(dir, `test/${n}`, LIMITS.test), `test/${n}`), `test/${n}`);
       const fx = readInside(dir, 'test/fixtures.lua', LIMITS.fixtures, { optional: true });
-      if (fx) { plainLua(utf8(fx, 'test/fixtures.lua'), 'test/fixtures.lua'); fixtures = true; }
+      // plain data only, as ec-feature fixture writes it: reading it runs nothing
+      if (fx) { Fixture.checkFile(utf8(fx, 'test/fixtures.lua')); fixtures = true; }
     } catch (err) { die(`  - ${err.message}`); }
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
     try {
@@ -763,17 +764,21 @@ const commands = {
     // the log as the game wrote it (the older .old first), or a copy you were sent
     const files = from ? [path.resolve(from)] : (() => { const l = Game.logPath(id); return l ? [`${l}.old`, l] : []; })();
     if (!files.length) die('No TEMP folder: the game writes no feature log here. Use --from <log file>.');
-    let text = '', found = 0;
+    // each file on its own: a value cut off at the end of .old never joins
+    // parts in the current log
+    const values = [];
+    let broken = 0, found = 0;
     for (const file of files) {
       try {
         const st = fs.statSync(file);
         if (!st.isFile() || st.size > 8 * 1024 * 1024) die(`${file} is not a feature log.`);
-        text += fs.readFileSync(file, 'utf8') + '\n';
+        const p = Fixture.parseLog(fs.readFileSync(file, 'utf8'));
+        values.push(...p.values);
+        broken += p.broken;
         found += 1;
       } catch (err) { if (err.code !== 'ENOENT') throw err; }
     }
     if (!found) die(`No log at ${files[files.length - 1]}: play with the feature installed in developer mode first (ctx.debug.inspect writes only then).`);
-    const { values, broken } = Fixture.parseLog(text);
     const good = values.filter((v) => Fixture.dataOnly(v.text));
     if (good.length < values.length) say(`Left out ${values.length - good.length} value(s) that are not plain data.`);
     if (broken) say(`Left out ${broken} value(s) whose parts are not all in the log (it stops at 2000 lines a session).`);
