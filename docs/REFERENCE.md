@@ -22,6 +22,7 @@ Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of
 `doctor [folder]` (what this computer is missing: LuaJIT and its version, Extra Cover, the game, developer mode, git, gh, `game/`; each with its fix),
 `ui-diff <file> <stock.xaml> <edited.xaml> [folder]`,
 `fixture [folder]` (`test/fixtures.lua` from the values `ctx.debug.inspect` wrote in the game; `--all`, `--only <labels>`, `--from <log>`),
+`trace [folder] [--name <name>] [--old] [--from <file>]` (`traces/<name>.trace` from the trace Extra Cover kept while you played in developer mode: each call that reached the feature, what the game passed and what it answered; `test` replays every trace in `traces/`, at most 20, and fails on an answer or error that differs),
 `screens [name] [folder]` (the game's screens and their view models: what each offers to bind, its controls, and bindings that name nothing; `--all`),
 `find <name> [folder]` (search `game/lua`: a function's definition with the `target` to hook it, its calls and registrations, or an event's senders and listeners; `--events`, `--text`, `--all`),
 `game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]` (your game's Lua, decompiled, into `game/lua` and its XAML into `game/xaml`, through the Extra Cover you have installed; `EC_APP` names its folder, `EC_GAME` the game's, if they are elsewhere),
@@ -304,6 +305,7 @@ shown. Outside `draw` the canvas does nothing.
 | `test(name, fn)` | A test. |
 | `expect(cond, msg)`, `expect_eq(a, b, msg)`, `expect_near(a, b, eps, msg)` | Checks. |
 | `fixtures` | The values in `test/fixtures.lua` (written by `ec-feature fixture`), by label; empty without the file. |
+| (traces) | Each `traces/*.trace` (written by `ec-feature trace`) is one more test, `replay traces/<name>.trace`: the calls the game made, in order, each answer and error compared with the game's. |
 | `game_value(fields, name)` | A stand-in for a value the game makes (an enum value, a vector): userdata reading `fields`. |
 | `load_feature{ settings, game, store, files, images }` | Loads the feature as Extra Cover does. `game`: pretend game globals; `store`: starting values (needs `"store": true`); `files`: files a player put in its folder (needs `"files": true`); `images = true`: `canvas.image` draws (held off by default, as in Extra Cover today). |
 
@@ -330,6 +332,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.files()` | A copy of the files the feature wrote (needs `"files": true`; start with `load_feature{ files = {...} }` for files a player put there). |
 | `f.viewModel(class)` | A pretend view model of a `props` class, its properties at their defaults (needs `props`). |
 | `f.errors()` | Errors so far. 25 switch the feature off until the next reset. |
+| `f.faults()` | Every error so far, optional hooks' included and never cleared, and the last one's message. |
 | `f.off()` | Whether the feature is switched off (after 25 errors, or for taking too long). An `optional` hook's errors count for it alone: `f.off("prefix", name)` (or `"postfix"`, `"line"`, `"event"`, and `f.off("update")`) says whether 25 of them switched off just that hook until the next reset. |
 | `f.stopped()` | Why the feature was switched off for taking too long (a call past 1 s, or more than half the time over 5 s), or nil. After that no call reaches it, a reset included, as in the game. |
 

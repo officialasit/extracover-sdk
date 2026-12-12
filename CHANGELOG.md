@@ -8,6 +8,13 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- **Traces**: while developer mode is on, Extra Cover keeps a trace of a
+  feature you built: each call that reached it, what the game passed and
+  what it answered. `ec-feature trace` saves it in `traces/`, and
+  `ec-feature test` replays every trace there, failing on an answer or error
+  that differs from the game's. A match you played becomes a test. Needs an
+  Extra Cover that keeps traces.
+- Tests: `f.faults()`, every error so far and the last one's message.
 - **`ec-feature screens`**: which of the game's screens (XAML) shows which
   view model, read from your `game/lua`: every property you can bind, with
   its type and nested view models, and the classes `props` can add to, with
@@ -60,6 +67,9 @@ All notable changes to the Extra Cover SDK. The format follows
   Capability `input`.
 
 ### Fixed
+- `fixture` (and traces) took a value cut at 100 entries (`{ 1, 2, --[[5 more]] }`)
+  for code: a table may end with a separator, as in Lua.
+- A failing test's message no longer names `src/src/feature.lua`.
 - FORMAT.md's ui.json example named the file `hud/prematchhud.xaml`; the
   path is `views/hud/prematchhud.xaml`, as the examples have it.
 - Commands piped into a program that stops reading (`| head`) end quietly

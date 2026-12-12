@@ -47,6 +47,9 @@ to fix each piece.
 | `ctx.offline(...)` is false in a test | Give the table a `gameMode` that is a plain offline mode, such as `{ gameMode = "Career" }`. |
 | `update took 1.20 s` / `took 60% of the time` | The feature is too slow: Extra Cover switches it off for the session. Move work out of `update`, or do it every few frames. |
 | `Tests stopped after N s` | A loop never ends. The 1-second limit covers calls into your feature; this covers the test file itself. |
+| `FAIL replay traces/…: N of M calls differ from the game` | Your feature now answers or fails differently on calls it got in the game. If you changed it on purpose, delete that trace and take a new one (`ec-feature trace`). `an error now` on `obj:method()`: a trace holds values, not the game's functions (FORMAT.md, "Traces"). |
+| `traces/x.trace is a trace of other-id` / `is not plain data` / `not a trace Extra Cover wrote` | Only traces Extra Cover wrote for this feature go in `traces/`. Take them with `ec-feature trace`, never by hand. |
+| `No trace at …` | Build with `ec-feature dev`, confirm it in Extra Cover with developer mode on, and play until the feature is called. Signed features are never traced. |
 
 ## `build`, `dev` and `submit`
 

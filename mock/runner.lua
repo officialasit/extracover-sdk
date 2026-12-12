@@ -62,7 +62,7 @@ end
 -- An error message from the joined source (src/feature.lua and its modules)
 -- names the file and line it came from.
 local function where(msg)
-	return (tostring(msg):gsub("feature%.lua:(%d+):", function(n)
+	return (tostring(msg):gsub("%f[%w/]feature%.lua:(%d+):", function(n)
 		n = tonumber(n)
 		for _, m in ipairs(cfg.map or {}) do if n >= m.from and n <= m.to then return m.file .. ":" .. (n - m.from + 1) .. ":" end end
 		return "feature.lua:" .. n .. ":"
@@ -578,8 +578,10 @@ local function load_feature(opts)
 	-- an optional hook's error (hk) counts for that hook alone: 25 switch off
 	-- just that hook until the next reset, as in the game
 	local hookErrors, hookOff = {}, {}
+	local faults, lastFault = 0, nil
 	local function fault(what, hk)
 		log[#log + 1] = what
+		faults, lastFault = faults + 1, what
 		if hk then
 			hookErrors[hk] = (hookErrors[hk] or 0) + 1
 			if hookErrors[hk] >= MAX_ERRORS and not hookOff[hk] then hookOff[hk] = true log[#log + 1] = "hook " .. hk .. " switched off after " .. MAX_ERRORS .. " errors (it is optional: the rest of the feature keeps running)" end
@@ -589,6 +591,8 @@ local function load_feature(opts)
 		if errors >= MAX_ERRORS and not off then off = true log[#log + 1] = "switched off after " .. MAX_ERRORS .. " errors" undo() end
 	end
 	function f.stopped() return stopped end
+	-- every error so far (optional hooks' too, never cleared) and the last one
+	function f.faults() return faults, lastFault end
 	-- f.off(): switched off (errors or time); f.off("prefix", name) and the
 	-- like: that optional hook switched off by its own errors
 	function f.off(how, event)
@@ -726,15 +730,18 @@ local function load_feature(opts)
 	-- a reset, as at the start of a match: what the feature changed goes back,
 	-- its error count and an error switch-off are cleared (a time stop is not)
 	local function doReset() undo() errors = 0 off = stopped ~= nil hookErrors, hookOff = {}, {} takeSettings() call("reset") end
+	-- load_feature{ replay = true } (a trace's replay): the trace holds every
+	-- reset the game made, so a hook with reset: true does not add one
+	local autoReset = opts.replay ~= true
 	function f.update(dt, ...)
 		local gated, reset, hk = hookInfo("update")
-		if reset then doReset() end
+		if reset and autoReset then doReset() end
 		now = now + (tonumber(dt) or 0)
 		callH(hk, gated, "update", dt, ...)
 	end
 	function f.event(name, ...)
 		local gated, reset, hk = hookInfo("event", name)
-		if reset then doReset() end
+		if reset and autoReset then doReset() end
 		callH(hk, gated, "onEvent", name, ...)
 	end
 	function f.reset() doReset() end
@@ -867,6 +874,68 @@ for _, file in ipairs(cfg.tests) do
 	if not ran then print("FAIL " .. file .. ": " .. tostring(why)) os.exit(1) end
 end
 if #tests == 0 then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
+
+-- traces/*.trace (ec-feature trace): the calls that reached the feature in
+-- the game, replayed in order with what the game passed. Each answer and
+-- error must be as it was. What the feature reads by itself (ctx.match, the
+-- store, time, update) is the test's, not the game's.
+local function replay(list)
+	local recs = {}
+	for i = 2, #list do recs[#recs + 1] = list[i] end
+	local first = recs[1]
+	local settings = first and first.call == "setup" and type(first.args) == "table" and type(first.args[1]) == "table" and first.args[1] or nil
+	local start = {}
+	for k, v in pairs(settings or {}) do if cfg.settings[k] ~= nil and type(v) == type(cfg.settings[k]) then start[k] = v end end
+	local f = load_feature{ settings = start, replay = true }
+	local shown, count = {}, 0
+	local function differs(r, what)
+		count = count + 1
+		if #shown < 8 then shown[#shown + 1] = string.format("  #%d %s%s: %s", tonumber(r.seq) or 0, tostring(r.call), r.name ~= nil and (" " .. tostring(r.name)) or "", what) end
+	end
+	local function text(v) local t = inspectWrite(v, nil) if #t > 160 then t = t:sub(1, 157) .. "..." end return t end
+	for _, r in ipairs(recs) do
+		local args = type(r.args) == "table" and r.args or { n = 0 }
+		local n = tonumber(args.n) or #args
+		local before = f.faults()
+		local got, why = nil, nil
+		local ok, err = pcall(function()
+			if r.call == "reset" then
+				if type(args[1]) == "table" then
+					local change = {}
+					for k, v in pairs(args[1]) do if (cfg.controls or {})[k] and settings and v ~= f.ctx.settings[k] then change[k] = v end end
+					if next(change) then pcall(f.setSettings, change) end
+				end
+				f.reset()
+			elseif r.call == "event" then f.event(r.name, unpack(args, 1, n))
+			elseif r.call == "gameEvent" then f.gameEvent(r.name, unpack(args, 1, n))
+			elseif r.call == "input" then f.press(r.name)
+			elseif r.call == "prefix" or r.call == "postfix" or r.call == "line" then
+				local res = { n = 0 }
+				local function keep(...) res = { n = select("#", ...), ... } end
+				keep(f[r.call](r.name, unpack(args, 1, n)))
+				if res.n == 0 or res[1] == nil or res[1] == false then got = false else got = res end
+			end
+		end)
+		local after, last = f.faults()
+		if not ok then why = tostring(err) elseif after > before then why = last end
+		if r.call ~= "setup" then
+			if why and r.error == nil then differs(r, "an error now, none in the game: " .. tostring(why))
+			elseif not why and r.error ~= nil then differs(r, "no error now; in the game: " .. tostring(r.error))
+			elseif not why and r.answer ~= nil and got ~= nil and text(got) ~= text(r.answer) then differs(r, "answered " .. text(got) .. ", in the game " .. text(r.answer)) end
+		end
+	end
+	if count > 0 then
+		error(string.format("%d of %d calls differ from the game:\n%s%s\n  (a trace holds values, not the game's functions: a call to one, obj:method(), fails in a replay. What the feature reads by itself, ctx.match, the store and time, is the test's.)", count, #recs, table.concat(shown, "\n"), count > #shown and string.format("\n  (%d more)", count - #shown) or ""), 0)
+	end
+end
+for _, tr in ipairs(cfg.traces or {}) do
+	local chunk, err = loadfile(tr.file)
+	if not chunk then print("FAIL " .. tr.name .. ": " .. tostring(err)) os.exit(1) end
+	setfenv(chunk, {})
+	local ran, list = pcall(chunk)
+	if not ran or type(list) ~= "table" then print("FAIL " .. tr.name .. ": not a trace") os.exit(1) end
+	test(string.format("replay %s (%d calls%s)", tr.name, #list - 1, tr.cut > 0 and string.format(", %d with values cut short", tr.cut) or ""), function() replay(list) end)
+end
 
 local passed, failed = 0, 0
 for _, t in ipairs(tests) do

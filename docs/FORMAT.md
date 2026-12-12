@@ -222,6 +222,43 @@ the log and keeps the others; it never replaces a `test/fixtures.lua` you
 wrote yourself. Like the rest of `ctx.debug`, inspect writes nothing for
 players. In tests, `f.inspected("batter")` is the text it wrote.
 
+#### Traces: replay a match in your tests
+
+While developer mode is on, Extra Cover keeps a trace of a feature you built
+yourself (never a signed one): each call that reached it, with what the game
+passed and what the feature answered. That covers setup, resets, events,
+game events, input, prefix, postfix and line calls, but not `update` or
+`draw`. It keeps 25 calls of each kind a match and starts a fresh trace
+each session. Nothing in the feature changes for it.
+
+After a match, run `ec-feature trace`. It copies the trace into
+`traces/<date and time>.trace` (`--name first-test` names it, `--old` takes
+the session before). From then on `ec-feature test` replays every trace in
+`traces/`: the same calls, in order, with the same arguments. It fails when
+an answer or an error differs from the game's:
+
+```
+  FAIL replay traces/first-test.trace (212 calls): 2 of 212 calls differ from the game:
+  #41 prefix getScale: answered { "skip", 0.8, n = 2 }, in the game false
+  #97 event ballBowled: an error now, none in the game: onEvent: src/feature.lua:30: ...
+```
+
+So a match you played becomes a test. A change that makes the feature act
+differently on what the game really passed shows up before you play again.
+Keep a trace once the feature behaves as you want. After you change its
+behaviour on purpose, take a new one.
+
+What a trace holds, and what it does not:
+- Values, as `ctx.debug.inspect` writes them: tables 6 levels deep, 100
+  entries a table, 6000 characters. Functions and the game's own objects
+  are `nil`, so code that calls a method of a game object (`obj:method()`)
+  fails in a replay. Read fields where you can (they replay), or test that
+  code with plain tables.
+- Only the calls. What the feature reads by itself (`ctx.match`, the store,
+  files, time) is the test's, not the game's.
+- What the game passed, such as team and player names. Keep the traces in
+  your repository only if you are happy to share that.
+
 ### Your own sounds
 
 A feature can bring up to 3 sounds of its own: WAV files in `data/`, named in

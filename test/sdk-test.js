@@ -475,7 +475,8 @@ try {
       const HEADER = `${Fx.HEAD}: values the game gave`;
       ok(!Fx.luaData('{ a = [==[ " ]==] , b = (function() while true do end end)() , c = [==[ " ]==] , d = "" }') && !Fx.luaData('{ a = [==[ " ]==] , b = ([[x]]):rep(2^20) }') && !Fx.luaData('{ x = 1 } inspect b = { y = 2 }'),
         'plain data is checked by grammar: long brackets, calls and joined values are refused');
-      ok(Fx.luaData('{ --[[BatsmanEntity]] name = "VK", [1] = true, ["a b"] = 0/0, [2.5] = -1/0, x = { 1, 2 }, y = {} }') && Fx.luaData('nil --[[cycle]]'), 'everything inspect writes is plain data');
+      ok(Fx.luaData('{ --[[BatsmanEntity]] name = "VK", [1] = true, ["a b"] = 0/0, [2.5] = -1/0, x = { 1, 2 }, y = {} }') && Fx.luaData('nil --[[cycle]]')
+        && Fx.luaData('{ 1, 2, --[[5 more]] }') && Fx.luaData('{ a = 1, --[[more, not counted]] }') && Fx.luaData('{ --[[7 more]] }') && !Fx.luaData('{ , }') && !Fx.luaData('{ 1,, }') && !Fx.luaData('{ 1, , 2 }'), 'everything inspect writes is plain data (a table past its limits ends with a separator and a note)');
       const planted = [HEADER, 'return {', '\t["old"] = ([[x]]):rep(2^20),', '}', ''].join('\n');
       let threw = false; try { Fx.readExisting(planted); } catch { threw = true; }
       ok(threw, 'an entry already in test/fixtures.lua is checked too, not kept as it is');
@@ -488,6 +489,69 @@ try {
     fs.unlinkSync(path.join(pD, 'test', 'fixtures.lua'));
     fs.unlinkSync(path.join(pD, 'test', 'fixtures_test.lua'));
     ok(cli('fixture', '--from', path.join(tmp, 'none.log'), pD).status !== 0, 'fixture with no log says so');
+
+    // ec-feature trace, and test replaying traces/
+    {
+      const pT = path.join(tmp, 'pTrace');
+      cli('init', 'p-trace', pT);
+      fs.writeFileSync(path.join(pT, 'hooks.json'), JSON.stringify({ file: 'sim/hud/example_hud.lua', hooks: [
+        { target: 'ExampleHud.startMatch', when: 'before', call: 'event', event: 'matchStart', reset: true },
+        { target: 'ExampleHud.ping', when: 'before', call: 'prefix', event: 'ping' }] }));
+      const src = path.join(pT, 'src', 'feature.lua');
+      const good = [
+        'local M = { n = 0, resets = 0 }',
+        'function M.setup(ctx) M.ctx = ctx end',
+        'function M.reset() M.n = 0 M.resets = M.resets + 1 end',
+        'function M.onEvent(name, self, v) M.n = M.n + 1 if v == 99 then error("boom") end end',
+        'function M.prefix(name, who) if type(who) == "table" and who.runs and who.runs > 10 then return "skip", who.runs, M.n, M.resets end return nil end',
+        'return M', ''].join('\n');
+      fs.writeFileSync(src, good);
+      fs.writeFileSync(path.join(pT, 'test', 'feature_test.lua'), 'test("loads", function() load_feature{} end)\n');
+      // as Extra Cover writes it (the host's own test proves its side)
+      const T = [
+        '{ trace = 1, id = "p-trace", version = "0.1.0" }',
+        '{ seq = 1, t = 0.010, call = "setup", args = { { enabled = true, strength = 0.5 }, n = 1 } }',
+        '{ seq = 2, t = 1.000, call = "reset", args = { { enabled = true, strength = 0.5 }, n = 1 } }',
+        '{ seq = 3, t = 1.000, call = "event", name = "matchStart", args = { { --[[ExampleHud]] name = "hud", update = nil --[[function]] }, 7, n = 2 } }',
+        '{ seq = 4, t = 2.500, call = "prefix", name = "ping", args = { { --[[Batter]] name = "VK", runs = 4, bio = "long" --[[cut]] }, n = 1 }, answer = false }',
+        '{ seq = 5, t = 3.000, call = "prefix", name = "ping", args = { { --[[Batter]] name = "VK", runs = 12 }, n = 1 }, answer = { "skip", 12, 1, 1, n = 4 } }',
+        '{ seq = 6, t = 4.000, call = "event", name = "matchStart", args = { { name = "hud" }, 99, n = 2 }, error = "feature.lua:4: boom" }',
+        '-- more prefix calls of ping this match are not recorded',
+        ''].join('\n');
+      const tf = path.join(tmp, 'p-trace.trace');
+      fs.writeFileSync(tf, T);
+      const tr = cli('trace', pT, '--from', tf, '--name', 'first-match');
+      ok(tr.status === 0 && /Wrote traces\/first-match\.trace: 6 calls \(reset 1, event 2, prefix 2\) to version 0\.1\.0/.test(tr.stdout) && /more prefix calls of ping/.test(tr.stdout) && /values too big for the trace/.test(tr.stdout),
+        `trace copies the game's trace into traces/ (${tr.stdout} ${tr.stderr})`);
+      ok(cli('trace', pT, '--from', tf, '--name', 'first-match').status !== 0, 'trace never replaces a trace already there');
+      const t1 = cli('test', pT);
+      ok(t1.status === 0 && /ok\s+replay traces\/first-match\.trace \(6 calls, 1 with values cut short\)/.test(t1.stdout) && /2 passed, 0 failed/.test(t1.stdout), `test replays the trace: same answers, same errors (${t1.stdout.trim().split('\n').slice(-3).join(' | ')} ${t1.stderr})`);
+      // a change that answers differently, and one that errors where the game did not
+      fs.writeFileSync(src, good.replace('who.runs > 10', 'who.runs > 2').replace('if v == 99 then error("boom") end', 'if v == 7 then error("new") end'));
+      const t2 = cli('test', pT);
+      ok(t2.status !== 0 && /3 of 6 calls differ from the game/.test(t2.stdout) && /#3 event matchStart: an error now, none in the game: onEvent: src\/feature\.lua:4: new/.test(t2.stdout)
+        && /#4 prefix ping: answered \{ "skip", 4, 1, 1, n = 4 \}, in the game false/.test(t2.stdout) && /#6 event matchStart: no error now; in the game: src\/feature\.lua:4: boom/.test(t2.stdout),
+        `a replay that differs fails, call by call (${t2.stdout.trim().split('\n').slice(-8).join(' | ')})`);
+      fs.writeFileSync(src, good);
+      // only Extra Cover's traces, only this feature's, only plain data
+      const bad = (name, text, re, msg) => {
+        fs.writeFileSync(path.join(pT, 'traces', name), text);
+        const r = cli('test', pT);
+        fs.unlinkSync(path.join(pT, 'traces', name));
+        ok(r.status !== 0 && re.test(r.stdout + r.stderr), `${msg} (${(r.stdout + r.stderr).trim().split('\n').slice(-1)})`);
+      };
+      bad('other.trace', T.replace('"p-trace"', '"someone-else"'), /a trace of someone-else, not of p-trace/, 'test refuses a trace of another feature');
+      bad('code.trace', T.replace('answer = false', 'answer = os.exit(3)'), /line 5 is not plain data/, 'test refuses a trace with code in it, before anything reads it');
+      bad('order.trace', T.replace('seq = 5', 'seq = 3'), /out of order/, 'records must be in order');
+      bad('head.trace', T.replace('{ trace = 1,', '{ trace = 2,'), /not a trace Extra Cover wrote/, 'the header must be Extra Cover\'s');
+      bad('kind.trace', T.replace('call = "reset"', 'call = "update"'), /line 3 is not a record/, 'only the calls Extra Cover traces');
+      bad('bad name.trace', T, /a trace's name is/, 'trace file names are plain');
+      ok(cli('trace', pT, '--from', path.join(tmp, 'none.trace')).status !== 0 && /No trace at/.test(cli('trace', pT, '--from', path.join(tmp, 'none.trace')).stderr), 'trace with no file says how to get one');
+      fs.writeFileSync(path.join(tmp, 'only-setup.trace'), T.split('\n').slice(0, 2).join('\n'));
+      ok(/no calls past setup/.test(cli('trace', pT, '--from', path.join(tmp, 'only-setup.trace')).stderr), 'a trace with nothing past setup is not saved');
+      const Tr = require(path.join(__dirname, '..', 'lib', 'trace.js'));
+      ok(Tr.parse(T).cut === 1 && Tr.parse(T.replace(' --[[cut]]', '')).cut === 0 && Tr.parse(T.replace('runs = 12 }', 'runs = 12, --[[3 more]] }')).cut === 2 && Tr.parse(T).records.length === 6 && Tr.parse(T).notes.length === 1 && /^return \{\n\{ trace = 1/.test(Tr.toLua(Tr.parse(T))), 'trace.js: records, notes, values not held whole, and the replay chunk');
+    }
 
     // pictures in data/: a PNG reaches tests as pixels (ctx.data.image), and
     // check refuses one Extra Cover could not read
