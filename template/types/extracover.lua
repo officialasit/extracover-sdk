@@ -7,7 +7,7 @@
 ---@field id string        The feature id from feature.json.
 ---@field version string   The feature version from feature.json.
 ---@field settings table<string, number|boolean|string>  feature.json's settings, with the player's values. A change the player saves while the game runs lands here, in place, at the next match (onSettings).
----@field colour fun(hex: string, alpha?: number): number[]  "#RRGGBB" (a colour setting) as canvas takes it: { r, g, b, a } from 0 to 1; white for anything else.
+---@field colour? fun(hex: string, alpha?: number): number[]  Only with a colour control. "#RRGGBB" (a colour setting) as canvas takes it: { r, g, b, a } from 0 to 1; white for anything else.
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.

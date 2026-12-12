@@ -19,7 +19,9 @@ All notable changes to the Extra Cover SDK. The format follows
   (`"type": "text"`, `maxLength`) or a colour picker (`"type": "colour"`,
   `#RRGGBB`). A player can change settings while Cricket 26 runs; the game
   takes them at the next match, calling `onSettings(settings)` before
-  `reset`. `ctx.colour(hex, a)` gives a colour for canvas. Tests:
+  `reset`. `ctx.colour(hex, a)` gives a colour for canvas (with a colour
+  control). A text or colour control makes the recipe need `text-controls`,
+  so an older Extra Cover asks the player to update. Tests:
   `f.setSettings`. Needs an Extra Cover with live settings (on an older one
   the player closes the game to change settings, as before).
 - **`ec-feature find <name>`**: search `game/lua` for a function (its
@@ -36,6 +38,7 @@ All notable changes to the Extra Cover SDK. The format follows
   of the game's own UI textures by name or a picture made with
   `ctx.pictures`; 16 a frame. Held in Extra Cover until it has been seen in
   game (until then it returns false, "not switched on"); tests draw it.
+  Needs `"images": true` in feature.json (capability `images`).
 - **`ctx.match.get()`** (`"match": true`): a plain copy of the score and
   the players (innings, overs, runs, wickets, teams, striker, non-striker,
   bowler), as the score bar reads it; tests set it with `f.setMatch`.

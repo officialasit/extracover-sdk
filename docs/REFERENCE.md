@@ -42,6 +42,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `controls` | object | Optional, 1-16. Key = a setting's name. See Controls. |
 | `store` | boolean | `true` gives `ctx.store`. |
 | `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
+| `images` | boolean | `true`: `canvas.image` in `draw` (needs `overlay`). Without it `canvas.image` returns `false`. |
 | `sound` | boolean | `true` gives `ctx.sound`. |
 | `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
 | `pictures` | boolean | `true` gives `ctx.pictures`. |
@@ -187,11 +188,11 @@ always gives the game's own behaviour.
 | `ctx.sound.play(name)` | Only with `"sound": true`. Asks the game's sound player to play one of its sound names (`^%a[%w_]*$`, up to 48); an unknown name plays nothing. At most 8 a second. Returns `true`, or `false` and a reason. |
 | `ctx.sound.stop(name, fade)` | Stops the copies of `name` your feature started (nil: all of yours), fading over `fade` seconds (0-5, default 0.3). Never the game's own copy. Extra Cover also stops them at a reset, a switch-off and when the feature leaves a match it may run in. |
 | `ctx.sound.isPlaying(name)` | Whether any copy of that sound is playing, the game's included. |
-| `ctx.colour(hex, a)` | `"#RRGGBB"` as `{ r, g, b, a }` (0-1) for canvas; white for anything else. |
+| `ctx.colour(hex, a)` | Only with a colour control. `"#RRGGBB"` as `{ r, g, b, a }` (0-1) for canvas; white for anything else. |
 | `ctx.match.get()` | Only with `"match": true`. A fresh table: `innings`, `overs` (completed), `balls` (legal balls this over), `runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`, and `striker`, `nonStriker` (`name`, `runs`, `balls`) and `bowler` (`name`, `overs`, `wickets`, `runs`). `nil` outside a match; any value can be `nil`. Read as the score bar reads it, at most once a frame. |
 | `ctx.input.down(name)` | Only with `input`. Whether that key or button is held, as of the last frame of a match. |
 | `ctx.debug.set(key, value)`, `.clear(key)`, `.note(text)`, `.show(on)`, `.on()` | Only with `"debug": true`. Rows (16, key 24 and value 80 characters) and the last 5 notes in Extra Cover's debug panel, top left, under its own rows (state, errors, time). Drawn only while developer mode is on; otherwise the calls do nothing. |
-| `ctx.debug.inspect(value, label)` | Only with `"debug": true`, in developer mode. The value as Lua text in the feature's log (6 levels, 100 entries a table, 6000 characters; functions and game objects as `nil` with a comment), under `label` (1-40 of letters, digits, `_ . -`; default `value`, at most 64 labels). Written again only when it changes. `ec-feature fixture` turns it into `test/fixtures.lua`. Returns false and a reason when not written. |
+| `ctx.debug.inspect(value, label)` | Only with `"debug": true`, in developer mode, and nil on an Extra Cover older than inspect (guard it: `if ctx.debug.inspect then ... end`). The value as Lua text in the feature's log (6 levels, 100 entries a table, 6000 characters; functions and game objects as `nil` with a comment), under `label` (1-40 of letters, digits, `_ . -`; default `value`, at most 64 labels). Written again only when it changes. `ec-feature fixture` turns it into `test/fixtures.lua`. Returns false and a reason when not written. |
 | Own sounds | With `sounds` in feature.json, `play`, `stop` and `isPlaying` take your own names too. They play in matches, in place of the local multiplayer side-swap sounds; at most 3 in the game across all features. Without `"sound": true`, the game's own names are refused. |
 | `ctx.now()` | Seconds (a real-time clock), for timing where a hook gives no `dt`. |
 | `ctx.offline(matchInData)` | true for an ordinary offline match (not online, co-op, ranked, nets, a tutorial or training), by the same test Extra Cover uses for every offline feature. For a hook with `runsIn: "anywhere"` handed the match data. In tests too: it needs a `gameMode` that is one of the plain offline modes (its name, such as `"Career"` or `"Casual"`). |

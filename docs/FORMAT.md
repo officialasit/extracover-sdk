@@ -24,6 +24,7 @@ code, [examples/](../examples/).
 | `controls` | no | Up to 16 settings players may change in Extra Cover (see *Settings players can change*). |
 | `store` | no | `true` gives your code `ctx.store`, a few values kept between sessions (see *Remembering things*). |
 | `overlay` | no | `true` lets your code draw on screen (see *Drawing on screen*). |
+| `images` | no | `true` lets `draw` show pictures with `canvas.image` (needs `overlay`). |
 | `sound` | no | `true` gives your code `ctx.sound`, to play the game's own sounds (see *Playing the game's sounds*). |
 
 ### Drawing on screen
@@ -48,7 +49,8 @@ keep `canvas`. A feature that only draws needs no hooks: set `file` to
 `sim/hud/emotesdisplay_hud.lua` and `hooks` to `[]`. In tests, `f.draw(dt)`
 runs one frame and returns what was drawn.
 
-Pictures too, 16 a frame: one of the game's own UI textures by its name in the
+With `"images": true` in feature.json (beside `"overlay": true`), pictures
+too, 16 a frame: one of the game's own UI textures by its name in the
 game's `uitextures` table (`intermediatelua/convant/uitextures.lua` in
 `game/lua`, the names before `= { texture = ... }`), or a picture your
 feature made with `ctx.pictures`:
@@ -62,6 +64,7 @@ canvas.image(logo, 40, 100, 64, 64, { alpha = 0.8 })              -- your pictur
 drawn in the same place. **Held:** Extra Cover leaves `canvas.image` switched
 off until it has been seen working in game; until then it returns `false` and
 "not switched on" (draw so that the feature still reads well without it).
+Without `"images": true` it returns `false` and says so.
 
 ### Remembering things
 
@@ -191,9 +194,13 @@ changes, so it can sit in `update`:
 
 ```lua
 function M.postfix(name, args)
-  ctx.debug.inspect(args[1], "batter")     -- what the game passed, as Lua
+  if ctx.debug.inspect then                -- nil on an older Extra Cover
+    ctx.debug.inspect(args[1], "batter")   -- what the game passed, as Lua
+  end
 end
 ```
+
+`check` notes a call that is not guarded like this.
 
 Play a match in developer mode, then run `ec-feature fixture`: it reads the
 log and writes `test/fixtures.lua`, the last value of each label (`--all`:
@@ -271,7 +278,8 @@ line characters, a `#RRGGBB` colour), so make sure every value in range is
 safe: the signing review checks it. Treat a text box's value as text: show
 it, compare it, never build code, a path or a pattern from it.
 
-`ctx.colour(hex, alpha)` turns a colour setting into what canvas takes:
+`ctx.colour(hex, alpha)` (there only when the feature has a colour control)
+turns a colour setting into what canvas takes:
 
 ```lua
 canvas.box(40, 40, 200, 8, ctx.colour(ctx.settings.tint, 0.8))

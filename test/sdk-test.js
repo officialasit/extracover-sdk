@@ -435,6 +435,16 @@ try {
     ].join('\n'));
     const ti = cli('test', pD);
     ok(ti.status === 0 && /2 passed, 0 failed/.test(ti.stdout), `ctx.debug.inspect in tests (${ti.stdout.trim().split('\n').slice(-3).join(' | ')} ${ti.stderr})`);
+    {
+      const srcD = path.join(pD, 'src', 'feature.lua');
+      const keep = fs.readFileSync(srcD, 'utf8');
+      fs.writeFileSync(srcD, keep.replace(/return M\s*$/, 'function M.look(ctx, v) ctx.debug.inspect(v, "v") end\nreturn M\n'));
+      const bare = cli('check', pD);
+      fs.writeFileSync(srcD, keep.replace(/return M\s*$/, 'function M.look(ctx, v) if ctx.debug.inspect then ctx.debug.inspect(v, "v") end end\nreturn M\n'));
+      const guarded = cli('check', pD);
+      fs.writeFileSync(srcD, keep);
+      ok(/Note: ctx\.debug\.inspect is nil on an Extra Cover older/.test(bare.stdout) && !/ctx\.debug\.inspect is nil/.test(guarded.stdout), 'check says to guard ctx.debug.inspect (nil on an older Extra Cover), and is quiet when it is guarded');
+    }
     const logF = path.join(tmp, 'p-dbg.log');
     fs.writeFileSync(logF, [
       '12:00:00 setup', '12:00:01 inspect batter = { name = "VK", runs = 4 }',
@@ -627,7 +637,7 @@ try {
       const pI = path.join(tmp, 'pI');
       cli('init', 'p-img', pI);
       const fjI = JSON.parse(fs.readFileSync(path.join(pI, 'feature.json'), 'utf8'));
-      fs.writeFileSync(path.join(pI, 'feature.json'), JSON.stringify({ ...fjI, overlay: true, pictures: true }));
+      fs.writeFileSync(path.join(pI, 'feature.json'), JSON.stringify({ ...fjI, overlay: true, pictures: true, images: true }));
       fs.writeFileSync(path.join(pI, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
       fs.writeFileSync(path.join(pI, 'src', 'feature.lua'), [
         'local M = {}',
@@ -656,6 +666,14 @@ try {
       ].join('\n'));
       const tI = cli('test', pI);
       ok(tI.status === 0 && /1 passed, 0 failed/.test(tI.stdout), `canvas.image in tests (${tI.stdout.trim().split('\n').filter((l) => /FAIL|passed|problem|-/.test(l)).join(' | ')} ${tI.stderr})`);
+      ok(JSON.parse(cli('check', pI, '--json').stdout).ok !== false && /images/.test(cli('check', pI).stdout), 'images is listed for the review');
+      // without "images": true, canvas.image answers false with the reason, as in Extra Cover
+      fs.writeFileSync(path.join(pI, 'feature.json'), JSON.stringify({ ...fjI, overlay: true, pictures: true }));
+      fs.writeFileSync(path.join(pI, 'test', 'feature_test.lua'), 'test("no images", function()\n  local f = load_feature{}\n  f.draw(0)\n  expect_eq(f.module.a, false)\nend)\n');
+      const tNo = cli('test', pI);
+      ok(tNo.status === 0 && /1 passed, 0 failed/.test(tNo.stdout), `without "images": true canvas.image draws nothing (${tNo.stdout.trim().split('\n').slice(-2).join(' | ')} ${tNo.stderr})`);
+      fs.writeFileSync(path.join(pI, 'feature.json'), JSON.stringify({ ...fjI, images: true }));
+      ok(/needs "overlay": true/.test(cli('check', pI).stdout), 'images needs the overlay');
     }
 
     // input: the keys and buttons feature.json names, onInput and ctx.input.down
@@ -741,6 +759,14 @@ try {
         const c = cli('check', pS);
         ok(c.status !== 0 && why.test(c.stdout), `check refuses a bad text or colour control (${why})`);
       }
+      // ctx.colour only with a colour control; the recipe says it needs text-controls
+      fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fjS, settings: { size: 1 }, controls: { size: { label: 'Size', min: 0, max: 2 } } }));
+      fs.writeFileSync(path.join(pS, 'test', 'feature_test.lua'), 'test("no colour", function()\n  local f = load_feature{}\n  expect_eq(f.ctx.colour, nil)\nend)\n');
+      const tC = cli('test', pS);
+      ok(tC.status === 0 && /1 passed, 0 failed/.test(tC.stdout), `ctx.colour is there only with a colour control (${tC.stdout.trim().split('\n').slice(-2).join(' | ')} ${tC.stderr})`);
+      const F2 = require(path.join(__dirname, '..', 'lib', 'format.js'));
+      const withText = F2.compose({ id: 'p-live', name: 'P', version: '1.0.0', author: 'Me', settings: { tag: 'EC' }, controls: { tag: { label: 'Tag', type: 'text' } } }, { file: 'sim/score.lua', hooks: [{ target: 'Score.update', when: 'after', call: 'update' }] });
+      ok(withText.recipe && withText.recipe.needs.includes('text-controls') && withText.recipe.needs.includes('controls'), `a text or colour control makes the recipe need text-controls (${JSON.stringify(withText.recipe && withText.recipe.needs)} ${JSON.stringify(withText.problems)})`);
     }
 
     // init --ui: a feature made only of UI edits, nothing of Lua to delete

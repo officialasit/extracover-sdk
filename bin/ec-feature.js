@@ -173,6 +173,8 @@ function inspect(dir) {
     catch (err) { problems.push(`data/${file}: cannot be used as a sound: ${err.message}`); }
   }
   if (recipe.sounds) reviewNotes.unshift(`sounds: ${Object.keys(recipe.sounds).join(', ')}: own sounds, played in matches in place of the local multiplayer side-swap sounds: the review listens to every one`);
+  if (recipe.images) reviewNotes.unshift('images: canvas.image shows the game\'s own UI textures by name or pictures it made: the review checks every picture it shows');
+  if (recipe.controls && Object.values(recipe.controls).some((c) => c.type === 'text')) reviewNotes.unshift('controls: a text box: text the player types reaches the code: the review checks it is shown or compared, never used as code, a path or a pattern');
   if (recipe.match) reviewNotes.unshift('ctx.match: reads the score and the players: the review checks it copes with any value being nil');
   if (recipe.input) reviewNotes.unshift(`input: ${recipe.input.join(', ')}: react to keys or controller buttons during matches: the review checks what each does is plain to the player and does not get in the way of the game's own use of it`);
   if (recipe.debug) reviewNotes.unshift('debug: a debug panel Extra Cover draws while developer mode is on: the review checks its rows show nothing a player should not see');
@@ -602,6 +604,8 @@ const commands = {
     r.gameChecked = checkHooks(r) && uiChecked;
     staleGame(r.dir);
     say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s)${p.lines ? ` and ${p.lines.length} line hook(s)` : ''} in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
+    // ctx.debug.inspect is newer than ctx.debug: on an older Extra Cover it is nil
+    if (r.recipe.debug && /\.inspect\s*\(/.test(r.source) && !/\bif\b[^\n]*\.inspect\s+then\b/.test(r.source)) say('Note: ctx.debug.inspect is nil on an Extra Cover older than inspect, and calling nil is an error there. Call it as: if ctx.debug.inspect then ctx.debug.inspect(value, "label") end');
     for (const n of libChanged(r.dir)) say(`Note: src/${n}.lua is not the SDK's library ${n} (you changed it, or the SDK has a newer one). ec-feature add ${n} replaces it with the library's.`);
     if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
     if (r.lua) {
@@ -655,6 +659,7 @@ const commands = {
         `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
         `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
         `  match = ${r.recipe.match ? 'true' : 'false'},`,
+        `  imagesWanted = ${r.recipe.images ? 'true' : 'false'},`,
         // the controls, as Extra Cover checks a live change (f.setSettings)
         `  controls = { ${Object.entries(r.recipe.controls || {}).map(([k, c]) => `${k} = { kind = ${luaString(typeof r.recipe.settings[k] === 'number' ? 'number' : typeof r.recipe.settings[k] === 'boolean' ? 'toggle' : c.type || 'choice')}${c.min !== undefined ? `, min = ${luaValue(c.min)}, max = ${luaValue(c.max)}` : ''}${c.choices ? `, choices = { ${c.choices.map((v) => luaString(v)).join(', ')} }` : ''}${c.maxLength ? `, maxLength = ${c.maxLength}` : ''} }`).join(', ')} },`,
         `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,

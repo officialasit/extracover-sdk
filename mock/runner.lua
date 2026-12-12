@@ -217,12 +217,15 @@ local function load_feature(opts)
 		return o
 	end
 	if cfg.match then ctx.match = { get = function() return matchNow and copyMatch(matchNow, 0) or nil end } end
-	-- ctx.colour("#RRGGBB", alpha): a colour setting as canvas takes it.
-	function ctx.colour(hex, a)
+	-- ctx.colour("#RRGGBB", alpha): a colour setting as canvas takes it (only
+	-- with a colour control, as in Extra Cover).
+	local hasColour = false
+	for _, c in pairs(cfg.controls or {}) do if c.kind == "colour" then hasColour = true end end
+	if hasColour then function ctx.colour(hex, a)
 		a = tonumber(a) or 1
 		if type(hex) ~= "string" or not hex:match("^#%x%x%x%x%x%x$") then return { 1, 1, 1, a } end
 		return { tonumber(hex:sub(2, 3), 16) / 255, tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255, a }
-	end
+	end end
 	local dbg = { rows = {}, order = {}, notes = {}, shown = true, last = {}, labels = 0, inspected = {} }
 	if cfg.debug then
 		local function txt(v, n) return (tostring(v == nil and "" or v):gsub("%c", " "):sub(1, n)) end
@@ -774,6 +777,7 @@ local function load_feature(opts)
 	-- one of this feature's ready pictures; 16 a frame.
 	function canvas.image(src, x, y, w, h, opts)
 		if not frame then return false end
+		if not cfg.imagesWanted then return false, 'feature.json has no "images": true' end
 		if #frame.images >= 16 then return false end
 		local entry
 		if type(src) == "string" then
