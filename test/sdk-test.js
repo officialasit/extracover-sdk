@@ -864,6 +864,19 @@ try {
     const cfmt = require(path.join(__dirname, '..', 'lib', 'format.js'));
     ok(cfmt.compose({ id: 'a-b', name: 'A', version: '1.0.0', author: 'Me' }, { file: 'sim/score.lua', lines: [lineHook] }).recipe.needs.includes('lines'), 'a feature with line hooks says it needs "lines"');
 
+    // find: a definition by another owner is never a call; options are not taken as the folder
+    {
+      const pf = path.join(tmp, 'pfind');
+      fs.mkdirSync(path.join(pf, 'game', 'lua', 'sim'), { recursive: true });
+      fs.writeFileSync(path.join(pf, 'game', 'lua', 'sim', 'hud.lua'), 'Hud = {}\nfunction Hud.update(x) end\nfunction Other.update(x) end\nlocal t = {\n  update = function() end,\n}\nfunction Hud.tick(self) self:update(1) end\n');
+      const fo = cli('find', 'Hud.update', pf);
+      ok(fo.status === 0 && !/Other\.update/.test(fo.stdout.split('called')[1] || '') && /self:update\(1\)/.test(fo.stdout) && /any owner/.test(fo.stdout), `find Name.fn never lists another owner's definition as a call (${fo.stdout.trim()})`);
+      ok(/a field of a table built here/.test(cli('find', 'update', pf).stdout), 'a table field is named as one, not as written inside a function');
+      ok(/--text needs the text/.test(cli('find', '--text', '--all', pf).stderr + cli('find', '--text', '--all', pf).stdout), 'find --text with no text says so');
+      const both = cli('find', 'Hud.update', '--text', 'x', pf);
+      ok(both.status !== 0 && /cannot go together/.test(both.stdout + both.stderr), 'a name and --text together are refused, not read as the folder');
+    }
+
     // ec-feature dev: build, and (with --no-open) say where the pack is
     const dv = cli('dev', pHooks, '--no-open', '--no-watch');
     ok(dv.status === 0 && fs.existsSync(path.join(pHooks, 'dist', 'hooks-vs-game-0.1.0.c26pack')), `dev builds the pack (${dv.stderr.trim()})`);
@@ -965,7 +978,7 @@ try {
       'function topLevel(arg_2_0) return Thing.go(arg_2_0) end', 'local reg = { GoEvent = Thing.go }', 'send({ type = "GoEvent" })', 'function Thing.onGoEvent(arg_3_0) end', ''].join('\n'));
     fs.writeFileSync(path.join(gl, 'other.lua'), 'Thing.go(1)\nThing:go()\n-- Thing.go( in a comment\n');
     const fn = cli('find', 'Thing.go', fp);
-    ok(fn.status === 0 && /Where Thing\.go is defined \(1\)/.test(fn.stdout) && /"target": "Thing\.go"/.test(fn.stdout) && /Where it is called \(3\)/.test(fn.stdout)
+    ok(fn.status === 0 && /Where Thing\.go is defined \(1\)/.test(fn.stdout) && /"target": "Thing\.go"/.test(fn.stdout) && /called \(any owner[^\n]*\(3\)/.test(fn.stdout)
       && /referred to without a call[^\n]*\(1\)/.test(fn.stdout), `find names definitions, calls (not comments) and registrations (${fn.stdout})`);
     ok(/a local function: hooks cannot name it, a line hook inside it can/.test(cli('find', 'helper', fp).stdout), 'a local function is said to need a line hook');
     ok(/"target": "topLevel"/.test(cli('find', 'topLevel', fp).stdout), 'a function of the file itself is named bare');
