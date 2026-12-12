@@ -660,18 +660,23 @@ const commands = {
     return r;
   },
 
-  test(folder) {
-    const dir = path.resolve(folder || '.');
+  test(...rest) {
+    // --replay-only: the traces alone, no test files run (the signing review
+    // replays a contributor's traces this way, never their tests)
+    const replayOnly = flag(rest, '--replay-only');
+    if (rest.some((a) => a.startsWith('--')) || rest.length > 1) die('Usage: ec-feature test [folder] [--replay-only]');
+    const dir = path.resolve(rest[0] || '.');
     const r = commands.check(dir);
     if (r.uiOnly) { say('No Lua, so no tests to run: check has done everything.'); return r; }
     if (!r.lua) die('LuaJIT is needed to run tests: install it and put it on PATH, or set EC_LUAJIT to its full path.');
     const testDir = path.join(dir, 'test');
     let names = [];
     try { if (fs.lstatSync(testDir).isDirectory()) names = fs.readdirSync(testDir).filter((f) => /^[A-Za-z0-9._-]+_test\.lua$/.test(f)).sort(); } catch { /* none */ }
-    if (!names.length) die('No tests: add test/<something>_test.lua.');
+    if (replayOnly) names = [];
+    else if (!names.length) die('No tests: add test/<something>_test.lua.');
     // Each test file: a plain file inside the folder, plain Lua text.
     let fixtures = false;
-    try {
+    if (!replayOnly) try {
       for (const n of names) plainLua(utf8(readInside(dir, `test/${n}`, LIMITS.test), `test/${n}`), `test/${n}`);
       const fx = readInside(dir, 'test/fixtures.lua', LIMITS.fixtures, { optional: true });
       // plain data only, as ec-feature fixture writes it: reading it runs nothing
@@ -679,6 +684,7 @@ const commands = {
     } catch (err) { die(`  - ${err.message}`); }
     // traces/*.trace (ec-feature trace): replayed after the tests, as plain data
     const traces = readTraces(dir, r.recipe.id);
+    if (replayOnly && !traces.length) die('No traces to replay: traces/ has no .trace file.');
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
     try {
       const cfg = path.join(work, 'config.lua');

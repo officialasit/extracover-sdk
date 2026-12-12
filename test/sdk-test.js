@@ -533,6 +533,14 @@ try {
         && /#4 prefix ping: answered \{ "skip", 4, 1, 1, n = 4 \}, in the game false/.test(t2.stdout) && /#6 event matchStart: no error now; in the game: src\/feature\.lua:4: boom/.test(t2.stdout),
         `a replay that differs fails, call by call (${t2.stdout.trim().split('\n').slice(-8).join(' | ')})`);
       fs.writeFileSync(src, good);
+      // --replay-only (the signing review): the traces, never the test files
+      fs.writeFileSync(path.join(pT, 'test', 'boom_test.lua'), 'error("a test file ran")\n');
+      const ro = cli('test', pT, '--replay-only');
+      fs.unlinkSync(path.join(pT, 'test', 'boom_test.lua'));
+      ok(ro.status === 0 && /ok\s+replay traces\/first-match\.trace/.test(ro.stdout) && /1 passed, 0 failed/.test(ro.stdout) && !/a test file ran/.test(ro.stdout + ro.stderr), `test --replay-only replays the traces and runs no test file (${ro.stdout.trim().split('\n').slice(-2).join(' | ')} ${ro.stderr})`);
+      const pNo = path.join(tmp, 'pNoTrace');
+      cli('init', 'p-no-trace', pNo);
+      ok(/No traces to replay/.test(cli('test', pNo, '--replay-only').stderr), 'and says so when there is no trace');
       // only Extra Cover's traces, only this feature's, only plain data
       const bad = (name, text, re, msg) => {
         fs.writeFileSync(path.join(pT, 'traces', name), text);

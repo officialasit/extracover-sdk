@@ -248,6 +248,13 @@ differently on what the game really passed shows up before you play again.
 Keep a trace once the feature behaves as you want. After you change its
 behaviour on purpose, take a new one.
 
+Commit your traces: the signing review reads `traces/` and, once the code
+has been read, replays them on the exact code it signs. A trace of the
+version you submit, from a real match, is the best evidence that the feature
+does what it says. For a feature with prefix, postfix or line hooks, expect
+to be asked for one. `ec-feature test --replay-only` runs the replay alone,
+as the review does: no test file runs.
+
 What a trace holds, and what it does not:
 - Values, as `ctx.debug.inspect` writes them: tables 6 levels deep, 100
   entries a table, 6000 characters. Functions and the game's own objects

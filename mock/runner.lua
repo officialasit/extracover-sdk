@@ -873,8 +873,6 @@ for _, file in ipairs(cfg.tests) do
 	local ran, why = pcall(chunk)
 	if not ran then print("FAIL " .. file .. ": " .. tostring(why)) os.exit(1) end
 end
-if #tests == 0 then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
-
 -- traces/*.trace (ec-feature trace): the calls that reached the feature in
 -- the game, replayed in order with what the game passed. Each answer and
 -- error must be as it was. What the feature reads by itself (ctx.match, the
@@ -936,6 +934,7 @@ for _, tr in ipairs(cfg.traces or {}) do
 	if not ran or type(list) ~= "table" then print("FAIL " .. tr.name .. ": not a trace") os.exit(1) end
 	test(string.format("replay %s (%d calls%s)", tr.name, #list - 1, tr.cut > 0 and string.format(", %d with values cut short", tr.cut) or ""), function() replay(list) end)
 end
+if #tests == 0 then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
 
 local passed, failed = 0, 0
 for _, t in ipairs(tests) do

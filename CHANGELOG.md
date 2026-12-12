@@ -13,7 +13,8 @@ All notable changes to the Extra Cover SDK. The format follows
   what it answered. `ec-feature trace` saves it in `traces/`, and
   `ec-feature test` replays every trace there, failing on an answer or error
   that differs from the game's. A match you played becomes a test. Needs an
-  Extra Cover that keeps traces.
+  Extra Cover that keeps traces. The signing review replays committed traces
+  on the code it signs; `test --replay-only` runs the replay as it does.
 - Tests: `f.faults()`, every error so far and the last one's message.
 - **`ec-feature screens`**: which of the game's screens (XAML) shows which
   view model, read from your `game/lua`: every property you can bind, with
