@@ -4,6 +4,7 @@ You are helping someone build an Extra Cover feature with this SDK. Read
 [docs/REFERENCE.md](docs/REFERENCE.md) first: it is every field, call and
 limit on one page. [docs/FORMAT.md](docs/FORMAT.md) explains the same rules,
 [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md) how to choose game functions,
+[docs/CHANGING_SCREENS.md](docs/CHANGING_SCREENS.md) how to change a game screen (XAML),
 [docs/PORTING.md](docs/PORTING.md) how to turn an existing mod into a feature,
 and [examples/](examples/) has small complete features to copy from.
 

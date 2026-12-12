@@ -25,7 +25,7 @@
 [![GameBanana: Extra Cover Mods](https://img.shields.io/badge/GameBanana-Extra%20Cover%20Mods-FFB547)](https://gamebanana.com/mods/cats/49896)
 
 **[Quick start](#quick-start)** · **[What you can build](#what-you-can-build)** · **[Tutorial](docs/TUTORIAL.md)** · **[Examples](examples/)** · **[Reference](docs/REFERENCE.md)**<br>
-[Finding hooks](docs/FINDING_HOOKS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Porting a mod](docs/PORTING.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
+[Finding hooks](docs/FINDING_HOOKS.md) · [Changing a game screen](docs/CHANGING_SCREENS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Porting a mod](docs/PORTING.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -55,7 +55,7 @@ safely beside every other mod.
 | Test on what the game really passes | `ctx.debug.inspect(value, label)`, then `ec-feature fixture` | [format](docs/FORMAT.md#from-the-game-into-your-tests-inspect-and-fixture) |
 | Play your own sounds (WAV, in matches) | `"sounds"` in feature.json, `ctx.sound.play(name)` | [reference](docs/REFERENCE.md#ctx) |
 | Play, stop and check the game's own sounds | `"sound": true`, `ctx.sound.play(name)`, `stop`, `isPlaying` | [pitch-wind-note](examples/pitch-wind-note/) |
-| Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json` | [pitch-wind-note](examples/pitch-wind-note/) |
+| Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json`; [Changing a game screen](docs/CHANGING_SCREENS.md) walks through it | [intro-tagline](examples/intro-tagline/) |
 | Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff`; with no Lua at all if that is all it does | [pitch-report-accent](examples/pitch-report-accent/) |
 | Split code into modules, ship data files | `src/<name>.lua` + `use("name")`, `data/` + `ctx.data` | [pitch-tips](examples/pitch-tips/) |
 | Keep files on the player's PC | `"files": true`, `ctx.files` (a folder of its own) | [pitch-tips](examples/pitch-tips/) |
@@ -66,7 +66,8 @@ safely beside every other mod.
 Not possible: more than 3 sounds of your own in the game at once, changing the game's native engine
 code, editing the game's own lines (a line hook calls the feature at a line instead), or reaching files outside the feature's own
 folder. To find
-the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md);
+the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md); to change a game
+screen, [docs/CHANGING_SCREENS.md](docs/CHANGING_SCREENS.md);
 every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 
 ## Why use it

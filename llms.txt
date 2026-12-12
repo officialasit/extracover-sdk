@@ -10,6 +10,7 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [Agent instructions](AGENTS.md): workflow, which capability to use, hard rules
 - [Format](docs/FORMAT.md): the same rules, explained
 - [Finding hook points](docs/FINDING_HOOKS.md): choosing game files, functions, events and anchors
+- [Changing a game screen](docs/CHANGING_SCREENS.md): ec-feature screens, props, a hook and ui.json, step by step
 - [Porting a mod](docs/PORTING.md): turning a hand-installed mod into a feature; patterns for holding a game step and changing one request
 - [Game updates](docs/GAME_UPDATES.md): what survives an update and how to write for it
 - [Tutorial](docs/TUTORIAL.md): a first feature, end to end
@@ -23,6 +24,7 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [over-pace](examples/over-pace/): one feature over two game files (the over rules and the score bar)
 - [corner-tally](examples/corner-tally/): drawing on screen from game events
 - [pitch-tips](examples/pitch-tips/): modules, data files, a folder of its own
+- [intro-tagline](examples/intro-tagline/): your own line on a game screen (props, a view model's own function, a bound TextBlock), walked through in docs/CHANGING_SCREENS.md
 - [pitch-wind-note](examples/pitch-wind-note/): a game sound, a value shown in a game screen
 - [pitch-report-accent](examples/pitch-report-accent/): an interface (XAML) edit only
 - [extra-reviews](examples/extra-reviews/): a line hook inside a game function (DRS reviews per innings), with a slider

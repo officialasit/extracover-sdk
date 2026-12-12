@@ -1,0 +1,10 @@
+{
+  "file": "app/noesis/hud/nvm_prematchhud.lua",
+  "anchors": [{ "line": "function NVMPreMatchIntro.populate(", "count": 1 }],
+  "hooks": [
+    { "target": "NVMPreMatchIntro.populate", "when": "after", "call": "event", "event": "introFilled" }
+  ],
+  "props": [
+    { "file": "app/noesis/hud/nvm_prematchhud.lua", "class": "NVMPreMatchIntro", "add": { "EcTagline": "string" } }
+  ]
+}

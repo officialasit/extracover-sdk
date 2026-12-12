@@ -1,0 +1,10 @@
+{
+  "edits": [
+    {
+      "file": "views/hud/prematchhud.xaml",
+      "find": "<local:paMatchIntroductionControl DataContext=\"{Binding MatchIntro}\"/>",
+      "action": "after",
+      "text": "\n            <TextBlock x:Name=\"ECIntroTagline\"\n                       DataContext=\"{Binding MatchIntro}\"\n                       Text=\"{Binding EcTagline}\"\n                       HorizontalAlignment=\"Center\"\n                       VerticalAlignment=\"Bottom\"\n                       Margin=\"0,0,0,120\"\n                       FontSize=\"32\"\n                       FontWeight=\"SemiBold\"\n                       Foreground=\"White\">\n                <TextBlock.Style>\n                    <Style TargetType=\"TextBlock\">\n                        <Setter Property=\"Visibility\" Value=\"Collapsed\" />\n                        <Style.Triggers>\n                            <DataTrigger Binding=\"{Binding IsVisible}\" Value=\"True\">\n                                <Setter Property=\"Visibility\" Value=\"Visible\" />\n                            </DataTrigger>\n                        </Style.Triggers>\n                    </Style>\n                </TextBlock.Style>\n            </TextBlock>"
+    }
+  ]
+}

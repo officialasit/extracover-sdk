@@ -464,6 +464,9 @@ otherwise. In ui.json, bind it like the game's own: `Text="{Binding EcWindNote}"
 In tests, `f.viewModel("NVMPitchCondition")` makes a pretend view model of
 that class. See `examples/pitch-wind-note`.
 
+[Changing a game screen](CHANGING_SCREENS.md) walks through all of it with
+an example.
+
 #### Which screen shows which view model: `ec-feature screens`
 
 ```

@@ -13,6 +13,9 @@ All notable changes to the Extra Cover SDK. The format follows
   its type and nested view models, and the classes `props` can add to, with
   a ready line. With `game/xaml` too: the controls a screen is made of, the
   view model each is given, and bindings that name nothing.
+- **[Changing a game screen](docs/CHANGING_SCREENS.md)**, a step-by-step
+  guide, and its example **[intro-tagline](examples/intro-tagline/)**: a line
+  in the player's own words under the pre-match introduction.
 - `check` notes a `{Binding ...}` in ui.json that names nothing on the
   screen's view model or your `props` (it would show nothing in the game),
   with a near name when there is one.
