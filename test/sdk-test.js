@@ -897,6 +897,78 @@ try {
       ok(both.status !== 0 && /cannot go together/.test(both.stdout + both.stderr), 'a name and --text together are refused, not read as the folder');
     }
 
+    // ec-feature screens: screens, their view models and bindings (an invented game, nothing of Cricket 26's)
+    {
+      const ps = path.join(tmp, 'screens');
+      const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(ps, rel)), { recursive: true }); fs.writeFileSync(path.join(ps, rel), text); };
+      put('game/lua/app/noesis/ns_viewmodel.lua', 'import("app.noesis.ns")\n\nlocal var_0_0 = native.CNoesisBaseViewModelLua\n\nns.Class("ViewModel", var_0_0, function(arg_1_0)\n\tvar_0_0.init(arg_1_0)\nend).Bindings = {}\n');
+      put('game/lua/app/noesis/util/nvm_side.lua', '﻿import("app.noesis.ns")\n\nlocal var_0_0 = ns_viewmodel.ViewModel\n\nns.Class("NVMSide", var_0_0, function(arg_1_0)\n\tvar_0_0.init(arg_1_0)\nend).Bindings = {\n\tProperties = {\n\t\tName = ns.String,\n\t\tColour = ns.Color\n\t}\n}\n');
+      put('game/lua/app/noesis/hud/nvm_board.lua', [
+        'import("app.noesis.ns")', '', 'local var_0_0 = ns_viewmodel.ViewModel', 'local var_0_1 = native.CLuaDelegateCommand', '',
+        'ns.Class("NVMBoardBase", var_0_0, function(arg_1_0)', '\tvar_0_0.init(arg_1_0)', 'end).Bindings = {', '\tProperties = {', '\t\tIsVisible = ns.Bool', '\t}', '}', '',
+        'ns.Class("NVMBoard", NVMBoardBase, function(arg_2_0)', '\tNVMBoardBase.init(arg_2_0)', '\targ_2_0.Title = "{ not a table"', 'end).Bindings = {', '\tNamespace = "Workspace.ViewModels",', '\tProperties = {',
+        '\t\tTitle = ns.String,', '\t\tRuns = ns.Int32,', '\t\tRate = ns.Single,', '\t\tHome = ns.typeOf(nvm_side.NVMSide),', '\t\tLogo = ns.typeOf(native.CNoesisTextureSource),', '\t\tItems = ns.typeOf(ns_observablecollection.ObservableCollection),', '\t\tClose = var_0_1.nsType()', '\t}', '}', '',
+        'ns.Class("NVMPlain", var_0_0, function(arg_3_0) end)', '',
+      ].join('\n'));
+      put('game/lua/sim/hud/board.lua', [
+        'function Board.init(arg_1_0, arg_1_1, arg_1_2)', '\tlocal var_1_0 = arg_1_1:getNoesis()', '\tlocal var_1_1 = nvm_board.NVMBoard()',
+        '\tlocal var_1_2 = var_1_0:loadViewWithVM("Workspace/Views/HUD/Board", var_1_1, native.ENoesisViewManagerLayer.POST_SCENE, 0)',
+        '\targ_1_0.viewModel = native.CNVMThing()', '\targ_1_0.view = var_1_0:loadViewWithVM("Workspace/Views/HUD/Native", arg_1_0.viewModel, 1, 0)',
+        '\tvar_1_0:loadViewWithVM("Workspace/Views/HUD/Mystery", arg_1_2, 1, 0)', 'end', '',
+      ].join('\n'));
+      const X = 'xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"';
+      put('game/xaml/views/hud/board.xaml', `<UserControl x:Class="Workspace.Views.HUD.Board" ${X} xmlns:local="clr-namespace:Workspace.Views.HUD">\n  <!-- <TextBlock Text="{Binding Commented}" /> -->\n  <Grid Visibility="{Binding IsVisible}">\n    <TextBlock Text="{Binding Title}" />\n    <TextBlock Text="{Binding Path=Runs, Mode=OneWay}" />\n    <TextBlock Text="{Binding Tilte}" />\n    <TextBlock Text="{Binding ElementName=Root, Path=Foo}" />\n    <TextBlock Text="{Binding Home.Name}" />\n    <ItemsControl ItemsSource="{Binding Items}">\n      <ItemsControl.ItemTemplate>\n        <DataTemplate>\n          <TextBlock Text="{Binding ItemOnly}" />\n        </DataTemplate>\n      </ItemsControl.ItemTemplate>\n    </ItemsControl>\n    <Grid.Resources>\n      <Style TargetType="TextBlock"><Setter Property="Tag" Value="{Binding StyleOnly}" /></Style>\n    </Grid.Resources>\n    <local:SideBadge DataContext="{Binding Home}" />\n  </Grid>\n</UserControl>\n`);
+      put('game/xaml/views/hud/sidebadge.xaml', `<UserControl ${X}>\n  <StackPanel>\n    <TextBlock Text="{Binding Name}" Foreground="{Binding Colour}" />\n    <TextBlock Text="{Binding Nope}" />\n  </StackPanel>\n</UserControl>\n`);
+      const lst = cli('screens', ps);
+      ok(lst.status === 0 && /Screens the game opens \(3\)/.test(lst.stdout) && /views\/hud\/board\.xaml\s+NVMBoard\n/.test(lst.stdout)
+        && /views\/hud\/native\.xaml\s+CNVMThing \(built into the game\)/.test(lst.stdout) && /views\/hud\/mystery\.xaml\s+\(view model not shown in this file\)/.test(lst.stdout), `screens lists each screen with its view model (${lst.stdout} ${lst.stderr})`);
+      const bd = cli('screens', 'board', ps, '--all');
+      const out = bd.stdout;
+      ok(bd.status === 0 && /View model: NVMBoard/.test(out) && /Title  text/.test(out) && /Runs  whole number/.test(out) && /Rate  number/.test(out) && /Logo  picture/.test(out)
+        && /Items  list/.test(out) && /Close  command/.test(out) && /IsVisible  true\/false  \(from NVMBoardBase\)/.test(out) && /Home  NVMSide\n\s+Colour  colour\n\s+Name  text/.test(out), `a screen's view model, its base's properties and nested view models (${out})`);
+      ok(/views\/hud\/sidebadge\.xaml  NVMSide  from \{Binding Home\}/.test(out), 'a control used on the screen, with the view model its DataContext binding gives it');
+      ok(/Bindings in views\/hud\/board\.xaml: 6/.test(out) && /Text="\{Binding Runs\}"  whole number/.test(out) && /Text="\{Binding Home\.Name\}"  text/.test(out) && !/Commented|Foo|ItemOnly|StyleOnly/.test(out) && /Text="\{Binding Items\}"|ItemsSource="\{Binding Items\}"  list/.test(out), 'bindings: Path= and dotted paths followed; comments, ElementName bindings and what is inside templates and styles left out');
+      ok(/board\.xaml:\d+  \{Binding Tilte\}  \(NVMBoard has no Tilte\)/.test(out) && /sidebadge\.xaml:\d+  \{Binding Nope\}  \(NVMSide has no Nope\)/.test(out), 'a binding that names nothing on its view model is listed, in the control too');
+      ok(/"props": \[ \{ "file": "app\/noesis\/hud\/nvm_board\.lua", "class": "NVMBoard"/.test(out) && /NVMSide  \(app\/noesis\/util\/nvm_side\.lua\)/.test(out), 'it says which classes props can add to, with a ready snippet');
+      const side = cli('screens', 'NVMSide', ps);
+      ok(/Shown on:\n\s+views\/hud\/sidebadge\.xaml \(in views\/hud\/board\.xaml\)/.test(side.stdout), `a view model: where the game shows it (${side.stdout})`);
+      ok(/built into the game/.test(cli('screens', 'native', ps).stdout) && /props cannot add to it/.test(cli('screens', 'native', ps).stdout), 'a view model in the game\'s own code is said to be one');
+      ok(/no Bindings/.test(cli('screens', 'NVMPlain', ps).stdout), 'a class without Bindings is said to have none');
+      ok(/No screen or view model named "nothing"/.test(cli('screens', 'nothing', ps).stdout), 'an unknown name is said to be unknown');
+      // check: a ui.json binding that names nothing on its view model is a Note, with a near name
+      {
+        const pb = path.join(tmp, 'bindcheck');
+        cli('init', 'bind-check', pb);
+        fs.cpSync(path.join(ps, 'game'), path.join(pb, 'game'), { recursive: true });
+        fs.writeFileSync(path.join(pb, 'hooks.json'), JSON.stringify({ file: 'app/noesis/util/nvm_side.lua', hooks: [],
+          props: [{ file: 'app/noesis/util/nvm_side.lua', class: 'NVMSide', add: { EcBadge: 'string' } }] }));
+        fs.writeFileSync(path.join(pb, 'src', 'feature.lua'), 'return {}\n');
+        fs.writeFileSync(path.join(pb, 'ui.json'), JSON.stringify({ edits: [{ file: 'views/hud/sidebadge.xaml', find: '<TextBlock Text="{Binding Nope}" />', action: 'after',
+          text: '\n    <TextBlock Text="{Binding EcBadge}" />\n    <TextBlock Text="{Binding Nmae}" />\n    <TextBlock Text="{Binding EcBadges}" />\n    <TextBlock Text="{Binding EcOther}" />' }] }));
+        const ck = cli('check', pb);
+        const notes = ck.stdout.split('\n').filter((l) => /^Note: views\/hud\/sidebadge\.xaml: \{Binding/.test(l));
+        ok(ck.status === 0 && notes.length === 3 && /Nmae\} names nothing on NVMSide .*Did you mean Name\?/.test(ck.stdout) && /EcBadges\} .*Did you mean EcBadge\?/.test(ck.stdout)
+          && /EcOther\} .*Add it in hooks\.json props for NVMSide\./.test(ck.stdout) && !/\{Binding EcBadge\} names|\{Binding Nope\} names/.test(ck.stdout), `check notes ui.json bindings that name nothing, not your own props nor the game's existing ones (${ck.stdout} ${ck.stderr})`);
+        const js = JSON.parse(cli('check', pb, '--json').stdout);
+        ok(js.notes.filter((x) => /names nothing on NVMSide/.test(x.message)).length === 3, 'and in check --json');
+      }
+      {
+        const S = require('../lib/screens.js');
+        const grid = new Map([['G', { name: 'G', base: 'paNVMGrid', nativeBase: true, props: {} }], ['P', { name: 'P', base: 'CNoesisBaseViewModelLua', nativeBase: true, props: { A: { kind: 'text' } } }]]);
+        ok(S.walkPath(grid, 'G', 'Rows').unknown === true && S.walkPath(grid, 'P', 'B').unknown === false && S.walkPath(grid, 'P', 'A').ok, 'a class on a native grid may have more than game/lua shows: never called wrong');
+        ok(S.bindingPath('{Binding}') === '.' && S.bindingPath('{Binding Path=A.B, Mode=TwoWay}') === 'A.B' && S.bindingPath('{Binding RelativeSource={RelativeSource Self}}') === null
+          && S.bindingPath('{Binding Runs, Converter={StaticResource ToText}, ConverterParameter=2}') === 'Runs'
+          && S.bindingPath('{Binding RelativeSource={RelativeSource AncestorType={x:Type Grid}}, Path=X}') === null && S.bindingPath('{StaticResource X}') === null && S.bindingPath('{Binding A[0]}') === null, 'binding paths: bare, Path=, element and resource bindings, indexers');
+        ok(S.xamlPath('Workspace/Views/HUD/PreMatchHUD') === 'views/hud/prematchhud.xaml' && S.xamlPath('../x') === null, 'a screen\'s path becomes the ui.json file path');
+      }
+      fs.rmSync(path.join(ps, 'game', 'xaml'), { recursive: true });
+      ok(/Pull the game's XAML/.test(cli('screens', 'board', ps).stdout), 'without game/xaml it says how to get the rest');
+      fs.rmSync(path.join(ps, 'game'), { recursive: true });
+      const none = cli('screens', ps);
+      ok(none.status !== 0 && /ec-feature game pull/.test(none.stdout + none.stderr), 'without game/lua it says to pull');
+      ok(cli('screens', 'a', 'b', 'c').status !== 0 && cli('screens', '--nope').status !== 0, 'extra arguments and unknown flags are refused');
+    }
+
     // ec-feature dev: build, and (with --no-open) say where the pack is
     const dv = cli('dev', pHooks, '--no-open', '--no-watch');
     ok(dv.status === 0 && fs.existsSync(path.join(pHooks, 'dist', 'hooks-vs-game-0.1.0.c26pack')), `dev builds the pack (${dv.stderr.trim()})`);

@@ -52,6 +52,11 @@ cannot be hooked by name (a `local function`, or one inside another
 function: those take a line hook). It shows the first 20 matches of each
 kind; `--all` shows every one.
 
+For the game's screens, `ec-feature screens` maps each screen (XAML) to the
+view model the game gives it, and lists what you can bind. A view model's
+own functions (`NVMPitchCondition.setPitchCondition`) are good hooks: they
+run when the screen's data changes, and get the view model as `self`.
+
 ## 2. Read decompiled code
 
 Decompiled names are generated, not the developers' own:

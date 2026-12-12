@@ -16,7 +16,8 @@ and [examples/](examples/) has small complete features to copy from.
 3. Get **their** game files with `ec-feature game pull` (Extra Cover and the
    game on their PC; it fills `game/lua` and `game/xaml`, never committed).
    Find the functions to hook there (docs/FINDING_HOOKS.md); `ec-feature find <name>` says
-   where a function is defined, called and registered, or who sends an event. Copy anchor lines
+   where a function is defined, called and registered, or who sends an event; `ec-feature screens`
+   says which screen shows which view model and what it can bind (for `props` and ui.json). Copy anchor lines
    exactly; `check` then verifies every anchor and target against `game/lua`.
    If you cannot see the game files, ask for the relevant ones; never guess
    names.

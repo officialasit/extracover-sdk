@@ -22,6 +22,7 @@ Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of
 `doctor [folder]` (what this computer is missing: LuaJIT and its version, Extra Cover, the game, developer mode, git, gh, `game/`; each with its fix),
 `ui-diff <file> <stock.xaml> <edited.xaml> [folder]`,
 `fixture [folder]` (`test/fixtures.lua` from the values `ctx.debug.inspect` wrote in the game; `--all`, `--only <labels>`, `--from <log>`),
+`screens [name] [folder]` (the game's screens and their view models: what each offers to bind, its controls, and bindings that name nothing; `--all`),
 `find <name> [folder]` (search `game/lua`: a function's definition with the `target` to hook it, its calls and registrations, or an event's senders and listeners; `--events`, `--text`, `--all`),
 `game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]` (your game's Lua, decompiled, into `game/lua` and its XAML into `game/xaml`, through the Extra Cover you have installed; `EC_APP` names its folder, `EC_GAME` the game's, if they are elsewhere),
 `dev [folder] [--no-open] [--no-watch] [--no-reload] [--push]` (build, hand the pack to Extra Cover as a double-click would, then follow the feature's log live; while it runs, each save in `src/` that passes `check` is written to `%APPDATA%\Extra Cover\feature-dev\<id>.lua`, which an unsigned build in developer mode loads within a second of its next call, then runs `setup` again; `--push` writes it once and exits; signed features never reload),

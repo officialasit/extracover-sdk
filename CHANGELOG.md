@@ -8,6 +8,14 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- **`ec-feature screens`**: which of the game's screens (XAML) shows which
+  view model, read from your `game/lua`: every property you can bind, with
+  its type and nested view models, and the classes `props` can add to, with
+  a ready line. With `game/xaml` too: the controls a screen is made of, the
+  view model each is given, and bindings that name nothing.
+- `check` notes a `{Binding ...}` in ui.json that names nothing on the
+  screen's view model or your `props` (it would show nothing in the game),
+  with a near name when there is one.
 - **Live reload**: while `ec-feature dev` runs, each save in `src/` that
   passes `check` goes to the game, which loads it within a second of the
   feature's next call, puts back what the old code changed and runs `setup`
@@ -49,6 +57,8 @@ All notable changes to the Extra Cover SDK. The format follows
   Capability `input`.
 
 ### Fixed
+- FORMAT.md's ui.json example named the file `hud/prematchhud.xaml`; the
+  path is `views/hud/prematchhud.xaml`, as the examples have it.
 - Commands piped into a program that stops reading (`| head`) end quietly
   instead of with an EPIPE error.
 - Tests now behave as Extra Cover does in four more places:

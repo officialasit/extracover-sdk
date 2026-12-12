@@ -16,6 +16,7 @@
 //                                   follow the feature's log live, with Extra Cover's lines about it
 //   ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]
 //                                   write ui.json edits from your edited copy of a game XAML file
+//   ec-feature screens [name] [folder] the game's screens, their view models and what they bind
 // No dependencies beyond Node 18+; `test` needs LuaJIT on PATH or in EC_LUAJIT.
 //
 // A feature folder may come from someone else, so everything read from it is
@@ -37,6 +38,7 @@ const Game = require('../lib/game.js');
 const Stock = require('../lib/stock.js');
 const Lines = require('../lib/lines.js');
 const Find = require('../lib/find.js');
+const Screens = require('../lib/screens.js');
 const Inspect = require('../lib/inspect.js');
 const Fixture = require('../lib/fixture.js');
 const Png = require('../lib/png.js');
@@ -233,7 +235,7 @@ const luaString = (s) => `"${String(s).replace(/[\\"\u0000-\u001f\u007f]/g, (c) 
 // UI edits against the game's own XAML, when EC_GAME_UI names a folder of it
 // (noesis/workspace/ copied out of the game, e.g. by a HUD tool). Without it,
 // the edits are checked for form only: Extra Cover checks them on install.
-function checkUi(edits, dir) {
+function checkUi(edits, dir, props = []) {
   // EC_GAME_UI, else the game/xaml folder ec-feature game pull made
   const pulled = dir ? path.join(dir, 'game', 'xaml') : null;
   const root = process.env.EC_GAME_UI || (pulled && fs.existsSync(path.join(pulled, 'views')) ? pulled : null);
@@ -246,6 +248,18 @@ function checkUi(edits, dir) {
   }
   if (problems.length) { problems.forEach((p) => say(`  - ${p}`)); die(`${problems.length} UI problem(s) against ${root}.`); }
   say(`UI edits fit the game's XAML in ${root}.`);
+  // bindings that name nothing on the screen's view model (needs game/lua too)
+  const luaRoot = dir ? path.join(dir, 'game', 'lua') : null;
+  if (luaRoot && fs.existsSync(luaRoot)) {
+    try {
+      const lua = Screens.scanLua(luaRoot);
+      const ctxMap = Screens.contexts(lua, Screens.xamlIndex(root));
+      for (const file of Ui.files(edits)) {
+        const stock = utf8(readInside(root, file, LIMITS.xaml), file);
+        for (const n of Screens.bindingNotes(lua, ctxMap, file, stock, Ui.apply(stock, edits, file), props)) say(`Note: ${n}`);
+      }
+    } catch (err) { if (!(err instanceof Screens.ScreensError)) throw err; }
+  }
   return true;
 }
 
@@ -600,13 +614,13 @@ const commands = {
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
     // against the game's files first: "OK" only once nothing is left to report
     if (r.uiOnly) {
-      r.gameChecked = checkUi(r.recipe.ui, r.dir);
+      r.gameChecked = checkUi(r.recipe.ui, r.dir, r.recipe.props);
       if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
       say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
       return r;
     }
     const parts = [r.recipe, ...(r.recipe.more || [])];
-    const uiChecked = r.recipe.ui ? checkUi(r.recipe.ui, r.dir) : true;
+    const uiChecked = r.recipe.ui ? checkUi(r.recipe.ui, r.dir, r.recipe.props) : true;
     r.gameChecked = checkHooks(r) && uiChecked;
     staleGame(r.dir);
     say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s)${p.lines ? ` and ${p.lines.length} line hook(s)` : ''} in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
@@ -846,6 +860,32 @@ const commands = {
     return r;
   },
 
+  // The game's screens and their view models, from game/lua (and game/xaml)
+  screens(...rest) {
+    const all = flag(rest, '--all');
+    if (rest.some((a) => a.startsWith('--'))) die('Usage: ec-feature screens [screen | ViewModelClass] [folder] [--all]');
+    if (rest.length > 2) die('Usage: ec-feature screens [screen | ViewModelClass] [folder] [--all]');
+    // one argument: a folder if it is one with game/ in it, else the name
+    let query = null, folder = '.';
+    if (rest.length === 2) [query, folder] = rest;
+    else if (rest.length === 1) {
+      if (fs.existsSync(path.join(path.resolve(rest[0]), 'game'))) folder = rest[0];
+      else query = rest[0];
+    }
+    const dir = path.resolve(folder);
+    try { if (fs.lstatSync(path.join(dir, 'game')).isSymbolicLink()) die('game must be a plain folder, not a link.'); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    let lua;
+    try { lua = Screens.scanLua(path.join(dir, 'game', 'lua')); } catch (err) {
+      if (err instanceof Screens.ScreensError) die(err.message);
+      throw err;
+    }
+    const xr = path.join(dir, 'game', 'xaml');
+    const xaml = fs.existsSync(xr) ? Screens.xamlIndex(xr) : null;
+    if (xaml && !xaml.files.size) say('Note: game/xaml has no XAML files. Run ec-feature game pull --xaml-only.');
+    Screens.report(lua, xaml, query, { all }).forEach((l) => say(l));
+    return { lua, xaml };
+  },
+
   submit(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.test(dir);
@@ -1002,6 +1042,9 @@ function help() {
   say('  log [folder]         follow the feature\'s log live (--lines N, --grep text, --id <id>, --no-app)');
   say('  find <Name.fn | fn | SomethingEvent> [folder]');
   say('                       where it is in game/lua: defined, called, sent or heard (--all, --events, --text <text>)');
+  say('  screens [name] [folder]');
+  say('                       the game\'s screens and the view model each shows: what you can bind,');
+  say('                       and with game/xaml what a screen binds and its controls (--all)');
   say('  fixture [folder]     test/fixtures.lua from the values ctx.debug.inspect wrote in the game (--all, --only <labels>, --from <log>)');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
