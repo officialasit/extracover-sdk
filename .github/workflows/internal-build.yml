@@ -72,6 +72,11 @@ jobs:
           $lj = Join-Path $out 'luajit'
           New-Item -ItemType Directory $lj | Out-Null
           Copy-Item "$env:RUNNER_TEMP\luajit\src\luajit.exe" $lj
+          # its jit.* modules (bc, bcsave, vmdef...), where luajit.exe looks
+          # by itself (!\lua\jit\): check's bytecode listing needs them
+          $ljjit = Join-Path $lj 'lua\jit'
+          New-Item -ItemType Directory $ljjit -Force | Out-Null
+          Copy-Item "$env:RUNNER_TEMP\luajit\src\jit\*.lua" $ljjit
           Copy-Item "$env:RUNNER_TEMP\luajit\COPYRIGHT" (Join-Path $lj 'COPYRIGHT.txt')
           Set-Content (Join-Path $lj 'README.txt') "LuaJIT 2.1.0-beta3 (GC64), the version Cricket 26 uses, built from LuaJIT's source (https://luajit.org). MIT licence: COPYRIGHT.txt. ec-feature finds it here by itself."
           "SDK_VERSION=$ver" >> $env:GITHUB_ENV
@@ -91,6 +96,9 @@ jobs:
           $c = node bin/ec-feature.js check examples/boundary-tally 2>&1 | Out-String
           Write-Output $c
           if ($LASTEXITCODE -ne 0 -or $c -match 'LuaJIT not found|Note: checked with') { Write-Output '::error::the bundled LuaJIT was not used, or is not 2.1.0-beta3'; exit 1 }
+          Set-Content (Join-Path $env:RUNNER_TEMP 'bl.lua') 'local a = 1 return a + b'
+          & (Join-Path $env:SDK_DIR 'luajit\luajit.exe') -bl (Join-Path $env:RUNNER_TEMP 'bl.lua') | Out-Null
+          if ($LASTEXITCODE -ne 0) { Write-Output '::error::the bundled LuaJIT cannot list bytecode (its jit modules are missing)'; exit 1 }
           node test/sdk-test.js
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Remove-Item test -Recurse -Force

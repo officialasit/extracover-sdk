@@ -389,7 +389,7 @@ function checkLines(r, part, text, firstLine, out) {
     if (a.error && !compiles('stock-only', stock).error) {
       // the file compiles, but this LuaJIT cannot list bytecode: still prove
       // the line hooks compile, and say what was not checked
-      out.push(`Note: this LuaJIT cannot list bytecode (${a.error}), so line hooks were compiled but their locals were not checked. Extra Cover checks them at install; LuaJIT with its jit library (the SDK's Windows download has it) checks them here.`);
+      out.push(`Note: this LuaJIT cannot list bytecode (${a.error}), so line hooks were compiled but their locals were not checked. Extra Cover checks them at install; a LuaJIT with its jit library checks them here.`);
       const c = compiles('lines-only', placed.text);
       if (c.error) problems.push(`${part.file} with your line hooks does not compile (${c.error}): a line hook is inside an expression that goes on to the next line, or after a return; hook another line`);
       return problems;
