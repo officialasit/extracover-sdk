@@ -960,6 +960,13 @@ try {
           && S.bindingPath('{Binding Runs, Converter={StaticResource ToText}, ConverterParameter=2}') === 'Runs'
           && S.bindingPath('{Binding RelativeSource={RelativeSource AncestorType={x:Type Grid}}, Path=X}') === null && S.bindingPath('{StaticResource X}') === null && S.bindingPath('{Binding A[0]}') === null, 'binding paths: bare, Path=, element and resource bindings, indexers');
         ok(S.xamlPath('Workspace/Views/HUD/PreMatchHUD') === 'views/hud/prematchhud.xaml' && S.xamlPath('../x') === null, 'a screen\'s path becomes the ui.json file path');
+        // a control shown on two screens, with a different view model on each
+        const two = { classes: new Map([['VA', { name: 'VA', base: 'CNoesisBaseViewModelLua', nativeBase: true, props: { Runs: { kind: 'whole number' } } }],
+          ['VB', { name: 'VB', base: 'CNoesisBaseViewModelLua', nativeBase: true, props: { Wickets: { kind: 'whole number' } } }]]) };
+        const ctxMap = new Map([['views/c.xaml', ['VA', 'VB']]]);
+        const stock = '<Grid>\n</Grid>';
+        const notesFor = (b) => S.bindingNotes(two, ctxMap, 'views/c.xaml', stock, `<Grid>\n<TextBlock Text="{Binding ${b}}"/></Grid>`);
+        ok(notesFor('Runs').length === 0 && notesFor('Wickets').length === 0 && notesFor('Overs').length === 1, 'a control shown with two view models: a binding either has is never noted');
       }
       fs.rmSync(path.join(ps, 'game', 'xaml'), { recursive: true });
       ok(/Pull the game's XAML/.test(cli('screens', 'board', ps).stdout), 'without game/xaml it says how to get the rest');
