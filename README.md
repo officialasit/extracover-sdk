@@ -24,7 +24,7 @@
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/zfvrW5uDj9)
 [![GameBanana: Extra Cover Mods](https://img.shields.io/badge/GameBanana-Extra%20Cover%20Mods-FFB547)](https://gamebanana.com/mods/cats/49896)
 
-**[Quick start](#quick-start)** · **[What you can build](#what-you-can-build)** · **[Tutorial](docs/TUTORIAL.md)** · **[Examples](examples/)** · **[Reference](docs/REFERENCE.md)**<br>
+**[Quick start](#quick-start)** · **[What you can build](#what-you-can-build)** · **[Tutorial](docs/TUTORIAL.md)** · **[Designing a feature](docs/DESIGNING.md)** · **[Examples](examples/)** · **[Reference](docs/REFERENCE.md)**<br>
 [Finding hooks](docs/FINDING_HOOKS.md) · [Changing a game screen](docs/CHANGING_SCREENS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Porting a mod](docs/PORTING.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
 
 </div>
@@ -91,8 +91,34 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
   other mods ([details](docs/GAME_UPDATES.md)).
 - **Your work, your credit.** You publish on GameBanana yourself; Extra Cover
   shows your name on every install.
-- **Agent-friendly.** [`AGENTS.md`](AGENTS.md) lets Claude, Codex or any coding
-  agent drive the whole workflow.
+- **Agent-friendly.** Every feature folder comes with an `AGENTS.md` (and a
+  `CLAUDE.md` that loads it), so Claude, Codex, Cursor or any coding agent
+  started there designs, tests and builds the feature the right way
+  ([working with a coding agent](#working-with-a-coding-agent)).
+
+## Working with a coding agent
+
+Most features are made with a coding agent. Start it in the feature folder:
+`ec-feature init` put an `AGENTS.md` there (and a `CLAUDE.md` for Claude
+Code), with the workflow, the capability to use for each need and the rules
+a feature must keep. The agent reads the SDK's docs with `ec-feature docs`.
+
+1. `ec-feature game pull`, so the agent can read your own game's files.
+2. Ask for the design first:
+
+   > Read AGENTS.md. I want a feature that plays a short cheer when a batter
+   > reaches 50. Write DESIGN.md first, find the moments in my game files,
+   > and ask me what you need. No code until I agree the design.
+
+3. Agree the design brief, then let it write the code and tests and loop on
+   `ec-feature check` and `ec-feature test`.
+4. Play it with `ec-feature dev`, tell the agent what you saw, and keep a
+   good match as a test with `ec-feature trace`.
+
+[Designing a feature](docs/DESIGNING.md) is the whole method, with the brief
+and recipes for common ideas. A feature made before an SDK update gets the
+newest instructions with `ec-feature agents` (your own notes at the end of
+`AGENTS.md` are kept).
 
 ## Requirements
 
@@ -175,6 +201,8 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | `ec-feature submit [folder]` | `test`, then open a signing request on GitHub (see above). |
 | `ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]` | Write `ui.json` edits that turn the game's XAML file into your edited copy. |
 | `ec-feature game pull [folder]` | Your game's Lua (decompiled) and XAML into `game/`, read by the Extra Cover you have installed. `check` then tests hooks and UI edits against them. |
+| `ec-feature docs [page]` | The SDK's docs from any folder: each page and where it is, or one page printed (`design`, `reference`, `hooks`, ...). `--path` prints where. |
+| `ec-feature agents [folder]` | Add `AGENTS.md` and `CLAUDE.md` to a feature made before `init` wrote them, or refresh them after an SDK update. Your notes below the last line of `AGENTS.md` are kept; an `AGENTS.md` of your own is never overwritten. |
 | `ec-feature trace [folder]` | Save the trace Extra Cover kept while you played in developer mode (each call that reached the feature, what the game passed, what it answered) as `traces/<name>.trace`. `ec-feature test` replays every trace there and fails when an answer or error differs. `--name <name>`, `--old` (the session before), `--from <file>`. |
 | `ec-feature fixture [folder]` | Turn the values `ctx.debug.inspect` wrote to the log while you played into `test/fixtures.lua`, so tests run on what the game really passed. `--all` keeps every value, `--only <labels>`, `--from <log>` reads a log you were sent. |
 | `ec-feature screens [name] [folder]` | The game's screens (XAML) and the view model each shows: every property you can bind, with its type; with `game/xaml`, the controls a screen is made of and the bindings that name nothing. `--all` lists every binding. |

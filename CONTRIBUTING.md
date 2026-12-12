@@ -44,6 +44,9 @@ npm test          # set EC_LUAJIT if LuaJIT is not on PATH; EC_GAME_LUA (your
                   # decompiled game Lua) also checks every example against the game
 ```
 
+`AGENTS.md` and `template/AGENTS.md` (the copy each feature folder gets)
+say the same from "Workflow" down: change both (the tests check it).
+
 Keep changes small, add a test for what you fix, add a line under **Unreleased**
 in [CHANGELOG.md](CHANGELOG.md), and describe the user-visible change in the pull
 request. Breaking changes follow [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). By contributing you agree your contribution is

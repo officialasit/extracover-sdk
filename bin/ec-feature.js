@@ -19,6 +19,8 @@
 //   ec-feature screens [name] [folder] the game's screens, their view models and what they bind
 //   ec-feature trace [folder] [--name <name>] [--old] [--from <file>]
 //                                   save what reached the feature in the game; test replays it
+//   ec-feature docs [page] [--path]  the SDK's docs: each page and where it is, or one page
+//   ec-feature agents [folder]      add or refresh AGENTS.md and CLAUDE.md for coding agents
 // No dependencies beyond Node 18+; `test` needs LuaJIT on PATH or in EC_LUAJIT.
 //
 // A feature folder may come from someone else, so everything read from it is
@@ -44,6 +46,7 @@ const Screens = require('../lib/screens.js');
 const Inspect = require('../lib/inspect.js');
 const Fixture = require('../lib/fixture.js');
 const Trace = require('../lib/trace.js');
+const Agents = require('../lib/agents.js');
 const Png = require('../lib/png.js');
 const Wav = require('../lib/wav.js');
 const { spawnSync } = require('child_process');
@@ -594,6 +597,51 @@ const commands = {
       return;
     }
     say('Next: edit hooks.json (your game file and functions), src/feature.lua and test/, then run ec-feature check and ec-feature test.');
+    say('Working with a coding agent (Claude, Codex, Cursor...)? Start it in this folder: AGENTS.md tells it how to design and build the feature.');
+  },
+
+  // docs [page] [--path]: the SDK's docs, for a person or a coding agent
+  // working in a feature folder away from the SDK.
+  docs(...args) {
+    const onlyPath = flag(args, '--path');
+    const [name] = args;
+    if (!name) {
+      if (onlyPath) { say(Agents.SDK); return; }
+      say(`The Extra Cover SDK ${VERSION} is in ${Agents.SDK}`);
+      say('Pages (ec-feature docs <page> prints one, --path says where it is):');
+      const w = Math.max(...Agents.PAGES.map(([p]) => p.length));
+      for (const [p, file, about] of Agents.PAGES) say(`  ${p.padEnd(w)}  ${about}\n  ${' '.repeat(w)}  ${Agents.abs(file)}`);
+      say(`Examples: ${path.join(Agents.SDK, 'examples')} (one folder each; ec-feature docs examples says what each shows)`);
+      return;
+    }
+    const pg = Agents.page(name);
+    if (!pg) die(`No page "${name}". Pages: ${Agents.PAGES.map(([p]) => p).join(', ')}.`);
+    const file = Agents.abs(pg[1]);
+    if (onlyPath) { say(file); return; }
+    say(`<!-- ${file} -->`);
+    process.stdout.write(fs.readFileSync(file, 'utf8'));
+  },
+
+  // agents [folder]: AGENTS.md (the SDK's instructions, then the feature's
+  // own notes, which are kept) and CLAUDE.md (which loads it) in a feature
+  // folder made before init wrote them, or refreshed after an SDK update.
+  agents(folder) {
+    const dir = path.resolve(folder || '.');
+    if (readInside(dir, 'feature.json', LIMITS.json, { optional: true }) === null) die(`${dir} has no feature.json: run agents in your feature's folder.`);
+    const read = (rel) => { const b = readInside(dir, rel, LIMITS.source, { optional: true }); return b === null ? null : utf8(b, rel); };
+    const write = (rel, text) => {
+      const tmp = path.join(dir, `.${rel}.tmp`);
+      try { fs.unlinkSync(tmp); } catch { /* not there */ }
+      fs.writeFileSync(tmp, text, { flag: 'wx' });
+      fs.renameSync(tmp, path.join(dir, rel));
+    };
+    const r = Agents.refresh(read('AGENTS.md'));
+    if (r.error) die(r.error);
+    if (r.state !== 'current') write('AGENTS.md', r.text);
+    say(r.state === 'added' ? 'Added AGENTS.md: instructions for coding agents.' : r.state === 'refreshed' ? 'Refreshed AGENTS.md from this SDK; your notes below its last line are kept.' : 'AGENTS.md is already this SDK\'s.');
+    const claude = read('CLAUDE.md');
+    if (claude === null) { write('CLAUDE.md', Agents.CLAUDE); say('Added CLAUDE.md, which loads AGENTS.md for Claude Code.'); }
+    else if (!/^@AGENTS\.md\s*$/m.test(claude)) say('CLAUDE.md is your own: add a line @AGENTS.md to it so Claude Code reads the instructions.');
   },
 
   // add <module> [folder]: copy a module of the SDK's library into src/. It
@@ -1098,6 +1146,11 @@ function doctor(folder) {
     row(st.status === 0 ? 'ok' : 'note', 'GitHub CLI', st.status === 0 ? `${gh}, logged in` : `${gh}, not logged in`, st.status === 0 ? '' : 'Run gh auth login before submit.');
   }
   if (isFeature) {
+    let agents;
+    try { const b = readInside(dir, 'AGENTS.md', LIMITS.source, { optional: true }); agents = Agents.status(b === null ? null : b.toString('utf8')); } catch { agents = 'own'; }
+    if (agents === 'missing') row('note', 'AGENTS.md', 'none', 'Run ec-feature agents: it tells a coding agent (Claude, Codex...) how to build features.');
+    else if (agents === 'older') row('note', 'AGENTS.md', 'from an older SDK', 'Run ec-feature agents to refresh it (your notes below its last line are kept).');
+    else row('ok', 'AGENTS.md', agents === 'own' ? 'your own' : 'current', '');
     const pulled = Game.pulledBuild(dir);
     if (!pulled) row('note', 'game/', 'not pulled', 'Run ec-feature game pull here: check then tests your hooks and UI edits against your game, and submit needs that.');
     else row(build && build !== pulled ? 'note' : 'ok', 'game/', `game build ${pulled}`, build && build !== pulled ? `Your game is build ${build}: run ec-feature game pull again.` : '');
@@ -1138,7 +1191,9 @@ function help() {
   say('                       test replays each one (--name <name>, --old, --from <file>)');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
-  say('Docs: README.md, docs/TUTORIAL.md, docs/FORMAT.md');
+  say('  docs [page]          the SDK\'s docs: every page and where it is, or one page printed (--path)');
+  say('  agents [folder]      add or refresh AGENTS.md and CLAUDE.md, the instructions for coding agents');
+  say('Docs: ec-feature docs (start with docs design, then docs reference)');
 }
 
 const [cmd, ...rest] = process.argv.slice(2);

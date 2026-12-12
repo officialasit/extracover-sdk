@@ -190,3 +190,9 @@ The timer only watches. A feature can also:
 Each has a small complete example in [examples/](../examples/), and every
 field and limit is in [REFERENCE.md](REFERENCE.md). Stuck on a message?
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+Before a bigger one, read [Designing a feature](DESIGNING.md): what to decide
+before any code, and recipes for common ideas. Working with a coding agent
+(Claude, Codex, Cursor...)? Start it in the feature folder: the `AGENTS.md`
+that `init` put there tells it how to work, and the README's "Working with a
+coding agent" shows how to ask.

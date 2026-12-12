@@ -8,6 +8,16 @@ All notable changes to the Extra Cover SDK. The format follows
 ## [Unreleased]
 
 ### Added
+- **For coding agents**: `ec-feature init` puts an `AGENTS.md` in the
+  feature folder (and a `CLAUDE.md` that loads it), so Claude, Codex, Cursor
+  or any coding agent started there has the workflow and the rules.
+  `ec-feature agents` adds them to an older feature, or refreshes them after
+  an SDK update, keeping your own notes; `doctor` says when they are out of
+  date. `ec-feature docs` lists the SDK's pages and where they are from any
+  folder, and `ec-feature docs <page>` prints one.
+- **[Designing a feature](docs/DESIGNING.md)**: the design process before
+  any code, a design brief (`DESIGN.md`) to agree first, the lightest
+  capability for each need, and recipes for common ideas.
 - **Traces**: while developer mode is on, Extra Cover keeps a trace of a
   feature you built: each call that reached it, what the game passed and
   what it answered. `ec-feature trace` saves it in `traces/`, and

@@ -17,6 +17,7 @@ const CLI = path.join(__dirname, '..', 'bin', 'ec-feature.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-sdk-test-'));
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
+const ROOT_SDK = path.join(__dirname, '..');
 const cli = (...a) => spawnSync(process.execPath, [CLI, ...a], { encoding: 'utf8' });
 
 try {
@@ -152,6 +153,32 @@ try {
     && /function load_feature\(opts\)/.test(fs.readFileSync(path.join(proj, 'types', 'extracover-test.lua'), 'utf8')), 'the template brings editor types (the feature API, the test helpers, and .luarc.json)');
   ok(JSON.parse(fs.readFileSync(path.join(proj, '.luarc.json'), 'utf8'))['runtime.version'] === 'LuaJIT', 'set to LuaJIT');
   ok(cli('--version').stdout.trim() === require('../package.json').version && /init <id>/.test(cli('--help').stdout), '--version and --help');
+  // instructions for coding agents: AGENTS.md (the SDK's part, then the
+  // feature's own notes) and CLAUDE.md, which loads it
+  {
+    const Agents = require('../lib/agents.js');
+    const A = path.join(proj, 'AGENTS.md');
+    ok(fs.readFileSync(A, 'utf8') === Agents.template('AGENTS.md') && fs.readFileSync(path.join(proj, 'CLAUDE.md'), 'utf8') === '@AGENTS.md\n', 'init puts AGENTS.md and a CLAUDE.md that loads it in the feature');
+    ok(/already this SDK/.test(cli('agents', proj).stdout) && Agents.status(fs.readFileSync(A, 'utf8')) === 'current', 'agents leaves a current AGENTS.md as it is');
+    fs.writeFileSync(A, fs.readFileSync(A, 'utf8').replace('## Workflow', '## Old workflow').replace(/\n/g, '\r\n') + '- keep the tally small\r\n');
+    ok(Agents.status(fs.readFileSync(A, 'utf8')) === 'older' && /from an older SDK/.test(cli('doctor', proj).stdout), 'doctor notes an AGENTS.md from an older SDK');
+    const r = cli('agents', proj);
+    const now = fs.readFileSync(A, 'utf8');
+    ok(r.status === 0 && /Refreshed/.test(r.stdout) && now.includes('## Workflow') && !now.includes('Old workflow') && now.endsWith(`${Agents.NOTES}\n- keep the tally small\n`), 'agents refreshes the SDK\'s part and keeps the notes below it');
+    fs.writeFileSync(path.join(proj, 'CLAUDE.md'), 'My own rules.\n');
+    fs.writeFileSync(A, '# Mine\n');
+    const own = cli('agents', proj);
+    ok(own.status !== 0 && /not one ec-feature wrote/.test(own.stderr) && fs.readFileSync(A, 'utf8') === '# Mine\n', 'agents never overwrites an AGENTS.md of the person\'s own');
+    fs.unlinkSync(A);
+    const back = cli('agents', proj);
+    ok(back.status === 0 && /Added AGENTS\.md/.test(back.stdout) && /add a line @AGENTS\.md/.test(back.stdout) && fs.readFileSync(path.join(proj, 'CLAUDE.md'), 'utf8') === 'My own rules.\n', 'agents adds a missing AGENTS.md, and leaves the person\'s CLAUDE.md alone with a hint');
+    fs.writeFileSync(path.join(proj, 'CLAUDE.md'), '@AGENTS.md\n');
+    ok(cli('agents', tmp).status !== 0, 'agents runs only in a feature folder');
+    const list = cli('docs');
+    ok(list.status === 0 && list.stdout.includes(path.join(ROOT_SDK, 'docs', 'DESIGNING.md')) && /\bhooks\b/.test(list.stdout), 'docs lists every page and where it is');
+    ok(cli('docs', 'design').stdout.includes('# Designing a feature') && cli('docs', 'FINDING_HOOKS.md', '--path').stdout.trim() === path.join(ROOT_SDK, 'docs', 'FINDING_HOOKS.md'), 'docs prints a page by its name or its file\'s name');
+    ok(cli('docs', 'nope').status !== 0, 'docs refuses a page that is not there');
+  }
   ok(cli('init', 'radar-ping', proj).status !== 0, 'init refuses a folder that is not empty');
   ok(cli('init', 'Bad Id').status !== 0, 'init refuses a bad id');
   ok(cli('check', proj).status === 0, 'the template passes check');
@@ -1261,6 +1288,20 @@ try {
     }
   }
   ok(!broken.length, `every relative link in the docs works (${broken.join(', ')})`);
+  // The feature folder's AGENTS.md is the SDK's own from Workflow down (so
+  // what an agent is told is the same wherever it starts), has no links (they
+  // would lead nowhere in a feature folder), and ends with the notes line.
+  {
+    const Agents = require('../lib/agents.js');
+    const root = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
+    const tpl = Agents.template('AGENTS.md');
+    const from = (t) => t.slice(t.indexOf('## Workflow'));
+    ok(from(root).trimEnd() === from(tpl).slice(0, from(tpl).indexOf(Agents.NOTES)).trimEnd(), 'template/AGENTS.md says what AGENTS.md says, from Workflow down');
+    ok(!/\]\((?![a-z]+:)/i.test(tpl) && tpl.trimEnd().endsWith(Agents.NOTES), 'template/AGENTS.md has no relative links and ends with the notes line');
+    const pages = new Set(Agents.PAGES.map(([, f]) => f));
+    const unlisted = fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md') && !pages.has(`docs/${f}`));
+    ok(!unlisted.length && Agents.PAGES.every(([, f]) => fs.existsSync(Agents.abs(f))), `ec-feature docs has a page for every doc (${unlisted.join(', ')})`);
+  }
   // The reference and the agent instructions name every blocked name, and
   // the reference states every limit the format enforces.
   const { BLOCKED } = require('../lib/lint.js');

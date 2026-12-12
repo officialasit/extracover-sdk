@@ -14,6 +14,8 @@ to fix each piece.
 | `Note: checked with LuaJIT 2.1.x. Extra Cover compiles with LuaJIT 2.1.0-beta3` | Your LuaJIT is newer than the game's. Code that passes may still fail in Extra Cover if it uses newer syntax (`&`, `\|`, `continue`, `!=`). Avoid those, or use the SDK's bundled LuaJIT. |
 | `Note: hooks not checked against your game` / `UI edits checked for form only` | Run `ec-feature game pull` in the feature folder (Extra Cover must be installed). Then `check` tests your hooks and UI edits against your own game's files. |
 | `game/ is from game build N; your game is build M` | The game updated. Run `ec-feature game pull` again, then `check`. |
+| `AGENTS.md is not one ec-feature wrote` | `ec-feature agents` never overwrites your own instructions. Move yours aside and run it again (then copy your notes below its last line), or add the SDK's instructions to yours by hand: `ec-feature docs agents`. |
+| doctor: `AGENTS.md from an older SDK` | Run `ec-feature agents`: it brings the instructions for coding agents up to date and keeps your notes below the last line. |
 | `has no feature.json: run this in your feature's folder` | Run the command inside the feature folder, or give the folder as the last argument. |
 
 ## `check`: hooks
