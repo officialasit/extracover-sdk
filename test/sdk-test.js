@@ -668,7 +668,11 @@ try {
       ].join('\n'));
       fs.writeFileSync(path.join(pI, 'test', 'feature_test.lua'), [
         'test("images", function()',
-        '  local f = load_feature{}',
+        // held as in shipped Extra Cover unless the test asks for it
+        '  local held = load_feature{}',
+        '  held.draw(0)',
+        '  expect_eq(held.module.a, false) expect(held.module.bad:find("not switched on"))',
+        '  local f = load_feature{ images = true }',
         '  local d = f.draw(0)',
         '  expect_eq(f.module.a, true) expect_eq(d.images[1].texture, "BowlingHUD_RightPanel") expect_eq(d.images[1].alpha, 1) expect_eq(d.images[1].w, 64)',
         '  expect(f.module.bad:find("UI textures")) expect(f.module.notReady:find("ready picture"))',
@@ -730,6 +734,11 @@ try {
         '  f.setMatch{ innings = 1, overs = 3, balls = 2, runs = 24, wickets = 1, striker = { name = "V Kohli\\n", runs = 10, balls = 8, odd = print } }',
         '  expect_eq(f.draw(0).texts[1].text, "V Kohli  10")',
         '  local m = f.ctx.match.get() m.runs = 0 expect_eq(f.ctx.match.get().runs, 24) expect_eq(m.striker.odd, nil)',
+        // as Extra Cover reads them: known fields only, numbers within 1e9 (text that is a number counts), true only when true
+        '  f.setMatch{ runs = "31", wickets = 1e12, freeHit = 1, completed = true, extra = 5, battingTeam = string.rep("x", 80), bowler = { name = "B", overs = "2", spin = true } }',
+        '  m = f.ctx.match.get()',
+        '  expect_eq(m.runs, 31) expect_eq(m.wickets, nil) expect_eq(m.freeHit, false) expect_eq(m.completed, true) expect_eq(m.extra, nil)',
+        '  expect_eq(#m.battingTeam, 64) expect_eq(m.bowler.overs, 2) expect_eq(m.bowler.spin, nil)',
         'end)',
       ].join('\n'));
       const tM = cli('test', pM);
@@ -760,6 +769,17 @@ try {
         '  expect(not pcall(f.setSettings, { tint = "green" }))',
         '  expect(not pcall(f.setSettings, { size = 3 }))',
         '  expect(not pcall(f.setSettings, { other = 1 }))',
+        // characters, not bytes: 8 two-byte letters fit maxLength 8, 9 do not; C1 controls never
+        '  expect(pcall(f.setSettings, { tag = string.rep("\\195\\169", 8) }))',
+        '  expect(not pcall(f.setSettings, { tag = string.rep("\\195\\169", 9) }))',
+        '  expect(not pcall(f.setSettings, { tag = "a\\194\\133b" }))',
+        '  f.setSettings{ tag = "Kohli 18" }',
+        // a change while the feature may not act waits for its next allowed call
+        '  f.match{ offline = false }',
+        '  f.setSettings{ tag = "Rohit" } f.reset()',
+        '  expect_eq(table.concat(f.module.seen, ","), "Kohli 18:#00FF00,reset,reset")',
+        '  f.match{ offline = true } f.update(0.1)',
+        '  expect_eq(table.concat(f.module.seen, ","), "Kohli 18:#00FF00,reset,reset,Rohit:#00FF00,reset")',
         'end)',
       ].join('\n'));
       const tS = cli('test', pS);
@@ -898,6 +918,7 @@ try {
       const env = { ...process.env }; delete env.APPDATA;
       const none = spawnSync(process.execPath, [CLI, 'dev', pHooks, '--push'], { encoding: 'utf8', env });
       ok(none.status !== 0 && /No APPDATA folder/.test(none.stdout + none.stderr), 'without APPDATA it says live reload is for the Windows PC');
+      ok(/w\.on\('error', /.test(fs.readFileSync(CLI, 'utf8')), 'the src/ watcher handles its errors (src/ removed while watched) instead of crashing');
     }
 
     // A copy of LuaJIT planted in a feature folder is never the one run.

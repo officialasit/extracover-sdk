@@ -304,7 +304,7 @@ shown. Outside `draw` the canvas does nothing.
 | `expect(cond, msg)`, `expect_eq(a, b, msg)`, `expect_near(a, b, eps, msg)` | Checks. |
 | `fixtures` | The values in `test/fixtures.lua` (written by `ec-feature fixture`), by label; empty without the file. |
 | `game_value(fields, name)` | A stand-in for a value the game makes (an enum value, a vector): userdata reading `fields`. |
-| `load_feature{ settings, game, store, files }` | Loads the feature as Extra Cover does. `game`: pretend game globals; `store`: starting values (needs `"store": true`); `files`: files a player put in its folder (needs `"files": true`). |
+| `load_feature{ settings, game, store, files, images }` | Loads the feature as Extra Cover does. `game`: pretend game globals; `store`: starting values (needs `"store": true`); `files`: files a player put in its folder (needs `"files": true`); `images = true`: `canvas.image` draws (held off by default, as in Extra Cover today). |
 
 `load_feature` returns `f`:
 
@@ -317,7 +317,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...}, images = {...} }` as drawn (an image has `texture` (a name) or `picture`, and `x`, `y`, `w`, `h`, `alpha`) (needs `"overlay": true`). |
 | `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |
-| `f.inspected(label)` | What `ctx.debug.inspect` wrote: the latest text for `label`, or with no label every `{ label, text }` in order. |
+| `f.inspected(label)` | What `ctx.debug.inspect` wrote: the latest text for `label`, or with no label every `{ label, text }` in order. (In tests `inspect` always writes; in the game only in developer mode.) |
 | `f.setSettings(values)` | The player saves settings while the game runs: each value must fit its control (an error here; left out in the game). `ctx.settings` changes and `onSettings` runs at the next reset. |
 | `f.setMatch(m)` | What `ctx.match.get()` returns from now on (copied as Extra Cover copies it). |
 | `f.press(name)`, `f.hold(name, on)` | A press of one of the feature's `input` keys (calls `onInput`, with it held meanwhile); hold or let go of one for `ctx.input.down`. |

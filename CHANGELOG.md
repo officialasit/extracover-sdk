@@ -51,6 +51,18 @@ All notable changes to the Extra Cover SDK. The format follows
 ### Fixed
 - Commands piped into a program that stops reading (`| head`) end quietly
   instead of with an EPIPE error.
+- Tests now behave as Extra Cover does in four more places:
+  `canvas.image` is held off (it is in Extra Cover until seen in game;
+  `load_feature{ images = true }` tries it); `ctx.match.get()` gives only
+  the fields Extra Cover reads, numbers within 1e9 and `freeHit` true only
+  when true; a text setting counts characters, not bytes, and refuses C1
+  and line-separator characters; a settings change that comes while the
+  feature may not act reaches `onSettings` at its next allowed call
+  instead of being lost.
+- `ctx.debug.inspect` stops after a fixed amount of work on very large
+  tables and says `more, not counted`.
+- `ec-feature dev` no longer crashes when `src/` is removed while it
+  watches; it says so and stops watching.
 
 ## [0.2.0]
 

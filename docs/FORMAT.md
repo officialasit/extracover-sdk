@@ -64,6 +64,8 @@ canvas.image(logo, 40, 100, 64, 64, { alpha = 0.8 })              -- your pictur
 drawn in the same place. **Held:** Extra Cover leaves `canvas.image` switched
 off until it has been seen working in game; until then it returns `false` and
 "not switched on" (draw so that the feature still reads well without it).
+Tests do the same; `load_feature{ images = true }` tries the drawing as it
+will be once it is on.
 Without `"images": true` it returns `false` and says so.
 
 ### Remembering things

@@ -204,19 +204,37 @@ local function load_feature(opts)
 	-- ctx.match.get(): a copy of what f.setMatch gave (nil until then, as
 	-- outside a match in the game), with what Extra Cover copies: numbers,
 	-- true/false and text of up to 64 characters, in the fields it knows.
+	-- Only the fields Extra Cover reads, each as it reads it: numbers within
+	-- +-1e9 (tonumber, as the game's own may be text), freeHit and completed
+	-- true only when true, names and teams text of up to 64 characters.
+	-- Anything else is left out, as in the game.
 	local matchNow
-	local function copyMatch(t, depth)
+	local N, B, T = "n", "b", "t"
+	local MATCH_FIELDS = { innings = N, overs = N, balls = N, wickets = N, runs = N, freeHit = B, completed = B, fieldingTeam = T, battingTeam = T }
+	local PLAYER_FIELDS = {
+		striker = { name = T, runs = N, balls = N }, nonStriker = { name = T, runs = N, balls = N },
+		bowler = { name = T, overs = N, wickets = N, runs = N },
+	}
+	local function field(kind, v)
+		if kind == N then v = tonumber(v) if v and v == v and v > -1e9 and v < 1e9 then return v end return nil end
+		if kind == B then return v == true end
+		if type(v) == "string" then return (v:gsub("%c", " "):sub(1, 64)) end
+		return nil
+	end
+	local function copyMatch(t)
 		if type(t) ~= "table" then return nil end
 		local o = {}
-		for k, v in pairs(t) do
-			local tv = type(v)
-			if tv == "number" or tv == "boolean" then o[k] = v
-			elseif tv == "string" then o[k] = (v:gsub("%c", " "):sub(1, 64))
-			elseif tv == "table" and depth < 1 then o[k] = copyMatch(v, depth + 1) end
+		for k, kind in pairs(MATCH_FIELDS) do if t[k] ~= nil then o[k] = field(kind, t[k]) end end
+		for k, fields in pairs(PLAYER_FIELDS) do
+			if type(t[k]) == "table" then
+				local p = {}
+				for pk, kind in pairs(fields) do if t[k][pk] ~= nil then p[pk] = field(kind, t[k][pk]) end end
+				o[k] = p
+			end
 		end
 		return o
 	end
-	if cfg.match then ctx.match = { get = function() return matchNow and copyMatch(matchNow, 0) or nil end } end
+	if cfg.match then ctx.match = { get = function() return matchNow and copyMatch(matchNow) or nil end } end
 	-- ctx.colour("#RRGGBB", alpha): a colour setting as canvas takes it (only
 	-- with a colour control, as in Extra Cover).
 	local hasColour = false
@@ -599,7 +617,7 @@ local function load_feature(opts)
 	-- not reach the feature, what it changed goes back at its next call (in the
 	-- game, the next frame: Extra Cover does the same), and a reset
 	-- that came meanwhile is delivered before its next allowed call.
-	local inMatch, wasAllowed, resetDue = true, true, false
+	local inMatch, wasAllowed, resetDue, settingsDue = true, true, false, false
 	local function allowed() return cfg.runsIn == "anywhere" or inMatch end
 	local function gate()
 		if allowed() then wasAllowed = true return true end
@@ -637,12 +655,14 @@ local function load_feature(opts)
 	local function dueReset()
 		if not resetDue or not allowed() then return end
 		resetDue = false
+		-- settings that changed at that reset come first, as at any reset
+		if settingsDue then settingsDue = false if type(mod.onSettings) == "function" then run("onSettings", mod.onSettings, nil, settings) end end
 		if type(mod.reset) == "function" then run("reset", mod.reset, nil) end
 	end
 	local function callH(hk, gated, name, ...)
 		if off or (hk and hookOff[hk]) then return end
 		if gated and name ~= "setup" and not gate() then if name == "reset" then resetDue = true end return end
-		if name == "reset" then resetDue = false elseif name ~= "setup" then dueReset() if off then return end end
+		if name == "reset" then resetDue = false elseif name == "onSettings" then settingsDue = false elseif name ~= "setup" then dueReset() if off then return end end
 		stepPictures()
 		local fn = mod[name]
 		if type(fn) ~= "function" then return end
@@ -670,7 +690,11 @@ local function load_feature(opts)
 			if c.kind == "number" then fits = type(v) == "number" and v >= c.min and v <= c.max
 			elseif c.kind == "toggle" then fits = type(v) == "boolean"
 			elseif c.kind == "choice" then fits = false for _, ch in ipairs(c.choices) do if v == ch then fits = true end end
-			elseif c.kind == "text" then fits = type(v) == "string" and #v <= c.maxLength * 4 and not v:find("%c")
+			elseif c.kind == "text" then
+				-- as Extra Cover: maxLength characters, 4 bytes each at most,
+				-- no control, C1 or line-separator characters
+				fits = type(v) == "string" and #v <= c.maxLength * 4 and select(2, v:gsub("[^\128-\191]", "")) <= c.maxLength
+					and not v:find("[%z\1-\31\127]") and not v:find("\194[\128-\159]") and not v:find("\226\128[\168\169]")
 			elseif c.kind == "colour" then fits = type(v) == "string" and v:match("^#%x%x%x%x%x%x$") ~= nil end
 			if not fits then error("f.setSettings: " .. tostring(v) .. " does not fit the control \"" .. k .. "\"", 2) end
 			next[k] = v
@@ -678,12 +702,14 @@ local function load_feature(opts)
 		pendingSettings = pendingSettings or {}
 		for k, v in pairs(next) do pendingSettings[k] = v end
 	end
+	-- A change taken while the feature is switched off or may not act stays
+	-- due until onSettings has run (at the next allowed reset), as in the game.
 	local function takeSettings()
-		if not pendingSettings then return end
-		local changed = false
-		for k, v in pairs(pendingSettings) do if settings[k] ~= v then settings[k] = v changed = true end end
-		pendingSettings = nil
-		if changed then call("onSettings", settings) end
+		if pendingSettings then
+			for k, v in pairs(pendingSettings) do if settings[k] ~= v then settings[k] = v settingsDue = true end end
+			pendingSettings = nil
+		end
+		if settingsDue then call("onSettings", settings) end
 	end
 	function f.press(name)
 		if not inputNames[name] then error("f.press: feature.json \"input\" does not name " .. tostring(name), 2) end
@@ -774,10 +800,14 @@ local function load_feature(opts)
 	end
 	-- canvas.image(src, x, y, w, h, opts): a name from the game's UI textures
 	-- (the mock cannot know which names the game has: any plain name draws) or
-	-- one of this feature's ready pictures; 16 a frame.
+	-- one of this feature's ready pictures; 16 a frame. Held in Extra Cover
+	-- until seen in game, so here too unless the test asks for it:
+	-- load_feature{ images = true } tries the drawing as it will be.
+	local imagesOn = opts.images == true
 	function canvas.image(src, x, y, w, h, opts)
 		if not frame then return false end
 		if not cfg.imagesWanted then return false, 'feature.json has no "images": true' end
+		if not imagesOn then return false, "images on the overlay are not switched on in this Extra Cover yet" end
 		if #frame.images >= 16 then return false end
 		local entry
 		if type(src) == "string" then

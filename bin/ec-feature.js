@@ -441,7 +441,13 @@ function watchSource(dir, built) {
     say(p.ok ? p.said : `Live reload: ${p.why}`);
   };
   try {
-    fs.watch(path.join(dir, 'src'), { persistent: true }, () => { if (timer) clearTimeout(timer); timer = setTimeout(run, 300); });
+    const w = fs.watch(path.join(dir, 'src'), { persistent: true }, () => { if (timer) clearTimeout(timer); timer = setTimeout(run, 300); });
+    // src/ removed or renamed while watched: say so and stop, never crash
+    w.on('error', (err) => {
+      if (timer) clearTimeout(timer);
+      try { w.close(); } catch { /* closed */ }
+      say(`Live reload: stopped watching src/ (${err.code || err.message}). Run ec-feature dev again.`);
+    });
   } catch (err) { say(`Live reload: cannot watch src/ (${err.message}).`); }
 }
 
