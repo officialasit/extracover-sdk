@@ -170,7 +170,7 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | `ec-feature add <module> [folder]` | Copy a module of the SDK's [library](library/) (timers, saved data with versions, messages between parts) into `src/`. `--list` says what there is. |
 | `ec-feature doctor [folder]` | Is this computer ready: Node.js, LuaJIT (and whether it is the game's version), Extra Cover, the game, developer mode, git, gh, and `game/` in a feature folder. Each missing piece comes with its fix. |
 | `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. `--json` prints one JSON object (problems with file and line) for editors and scripts. |
-| `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks. |
+| `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks, and replay every trace in `traces/`. `--replay-only` replays the traces alone, as the signing review does. |
 | `ec-feature build [folder]` | `check`, then write `dist/<id>-<version>.c26pack` (unsigned). |
 | `ec-feature submit [folder]` | `test`, then open a signing request on GitHub (see above). |
 | `ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]` | Write `ui.json` edits that turn the game's XAML file into your edited copy. |

@@ -5,7 +5,7 @@
 //   ec-feature init <id> [folder]   start a feature from the template
 //   ec-feature add <module> [folder] copy a module of the SDK's library into src/ (--list)
 //   ec-feature check [folder]       check feature.json, hooks.json, src/ and data/
-//   ec-feature test  [folder]       run test/*_test.lua against the mocks (needs LuaJIT)
+//   ec-feature test  [folder] [--replay-only]  run test/*_test.lua against the mocks and replay traces/ (needs LuaJIT)
 //   ec-feature build [folder]       make dist/<id>-<version>.c26pack (unsigned, developer mode)
 //   ec-feature submit [folder]      test, then open a signing request (GitHub issue)
 //   ec-feature game pull [folder] [--only <path,...>] [--lua-only|--xaml-only]
@@ -1119,7 +1119,7 @@ function help() {
   say('  add <module> [folder] copy a module of the SDK\'s library into src/ (--list: what there is)');
   say('  doctor [folder]      is this computer ready? LuaJIT, Extra Cover, the game, git and gh');
   say('  check [folder]       check feature.json, hooks.json, src/ and data/ (--json: one JSON object)');
-  say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
+  say('  test [folder]        check, then run test/*_test.lua and replay traces/ (needs LuaJIT; --replay-only)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
   say('  submit [folder]      test, then open a signing request on GitHub');
   say('  game pull [folder]   your game\'s Lua (decompiled) and XAML into game/, through Extra Cover');
