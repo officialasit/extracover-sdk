@@ -158,9 +158,11 @@ try {
   {
     const Agents = require('../lib/agents.js');
     const A = path.join(proj, 'AGENTS.md');
-    ok(fs.readFileSync(A, 'utf8') === Agents.template('AGENTS.md') && fs.readFileSync(path.join(proj, 'CLAUDE.md'), 'utf8') === '@AGENTS.md\n', 'init puts AGENTS.md and a CLAUDE.md that loads it in the feature');
+    // (a Windows checkout may have CRLF line ends: init copies the template as it is)
+    const lfRead = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+    ok(lfRead(A) === Agents.template('AGENTS.md') && lfRead(path.join(proj, 'CLAUDE.md')) === '@AGENTS.md\n', 'init puts AGENTS.md and a CLAUDE.md that loads it in the feature');
     ok(/already this SDK/.test(cli('agents', proj).stdout) && Agents.status(fs.readFileSync(A, 'utf8')) === 'current', 'agents leaves a current AGENTS.md as it is');
-    fs.writeFileSync(A, fs.readFileSync(A, 'utf8').replace('## Workflow', '## Old workflow').replace(/\n/g, '\r\n') + '- keep the tally small\r\n');
+    fs.writeFileSync(A, lfRead(A).replace('## Workflow', '## Old workflow').replace(/\n/g, '\r\n') + '- keep the tally small\r\n');
     ok(Agents.status(fs.readFileSync(A, 'utf8')) === 'older' && /from an older SDK/.test(cli('doctor', proj).stdout), 'doctor notes an AGENTS.md from an older SDK');
     const r = cli('agents', proj);
     const now = fs.readFileSync(A, 'utf8');
@@ -1293,7 +1295,7 @@ try {
   // would lead nowhere in a feature folder), and ends with the notes line.
   {
     const Agents = require('../lib/agents.js');
-    const root = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8');
+    const root = fs.readFileSync(path.join(ROOT, 'AGENTS.md'), 'utf8').replace(/\r\n/g, '\n');
     const tpl = Agents.template('AGENTS.md');
     const from = (t) => t.slice(t.indexOf('## Workflow'));
     ok(from(root).trimEnd() === from(tpl).slice(0, from(tpl).indexOf(Agents.NOTES)).trimEnd(), 'template/AGENTS.md says what AGENTS.md says, from Workflow down');

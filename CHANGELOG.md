@@ -78,6 +78,10 @@ All notable changes to the Extra Cover SDK. The format follows
   Capability `input`.
 
 ### Fixed
+- `check` with a LuaJIT that has no `jit.*` library (so no bytecode
+  listing) skipped the line hook compile check with only a note. It now
+  still proves the file with your line hooks compiles, and says the locals
+  were not checked.
 - `fixture` (and traces) took a value cut at 100 entries (`{ 1, 2, --[[5 more]] }`)
   for code: a table may end with a separator, as in Lua.
 - A failing test's message no longer names `src/src/feature.lua`.

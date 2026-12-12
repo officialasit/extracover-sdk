@@ -377,7 +377,23 @@ function checkLines(r, part, text, firstLine, out) {
       const res = runLua(lua, ['-bl', src, lst]);
       return res.status === 0 ? { text: fs.readFileSync(lst, 'utf8') } : { error: (res.stderr || '').trim().replace(/^.*?\.lua:/, 'line ').slice(0, 200) };
     };
-    const a = listing('stock', plainLua(text, `game/lua/${part.file}`));
+    // compiled only, for a LuaJIT without its jit.* library (no -bl listing)
+    const compiles = (name, t) => {
+      const src = path.join(tmp, `${name}.lua`);
+      fs.writeFileSync(src, t);
+      const res = runLua(lua, ['-e', 'local f, e = loadfile(os.getenv("EC_FEATURE_SRC")) if not f then io.stderr:write(e) os.exit(1) end'], { env: { EC_FEATURE_SRC: src } });
+      return res.status === 0 ? {} : { error: (res.stderr || '').trim().replace(/^.*?\.lua:/, 'line ').slice(0, 200) };
+    };
+    const stock = plainLua(text, `game/lua/${part.file}`);
+    const a = listing('stock', stock);
+    if (a.error && !compiles('stock-only', stock).error) {
+      // the file compiles, but this LuaJIT cannot list bytecode: still prove
+      // the line hooks compile, and say what was not checked
+      out.push(`Note: this LuaJIT cannot list bytecode (${a.error}), so line hooks were compiled but their locals were not checked. Extra Cover checks them at install; LuaJIT with its jit library (the SDK's Windows download has it) checks them here.`);
+      const c = compiles('lines-only', placed.text);
+      if (c.error) problems.push(`${part.file} with your line hooks does not compile (${c.error}): a line hook is inside an expression that goes on to the next line, or after a return; hook another line`);
+      return problems;
+    }
     if (a.error) { out.push(`Note: ${part.file} could not be compiled here (${a.error}): line hooks not compiled.`); return problems; }
     const b = listing('lines', placed.text);
     if (b.error) problems.push(`${part.file} with your line hooks does not compile (${b.error}): a line hook is inside an expression that goes on to the next line, or after a return; hook another line`);

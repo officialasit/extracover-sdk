@@ -16,6 +16,7 @@ to fix each piece.
 | `game/ is from game build N; your game is build M` | The game updated. Run `ec-feature game pull` again, then `check`. |
 | `AGENTS.md is not one ec-feature wrote` | `ec-feature agents` never overwrites your own instructions. Move yours aside and run it again (then copy your notes below its last line), or add the SDK's instructions to yours by hand: `ec-feature docs agents`. |
 | doctor: `AGENTS.md from an older SDK` | Run `ec-feature agents`: it brings the instructions for coding agents up to date and keeps your notes below the last line. |
+| `this LuaJIT cannot list bytecode ... locals were not checked` | Your LuaJIT has no `jit.*` library. Line hooks were still compiled; Extra Cover checks their locals at install. Use the SDK's Windows download (its LuaJIT has the library) to check them here too. |
 | `has no feature.json: run this in your feature's folder` | Run the command inside the feature folder, or give the folder as the last argument. |
 
 ## `check`: hooks
