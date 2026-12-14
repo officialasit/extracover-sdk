@@ -1626,6 +1626,13 @@ try {
     const own = line('');
     o = rs({ ...own, text: own.text.replace('/>', '><TextBlock.Style><Style TargetType="TextBlock"/></TextBlock.Style></TextBlock>') }, { Panel: { IsVisible: true, EcLine: 'x' } });
     ok(o.notes.some((n2) => /ECLine: no font/.test(n2)) && /ec-nofont/.test(o.html), 'a Style of its own with no font: noted, and drawn as the game draws it (no text)');
+    // a stranger's edit cannot put markup or script into the page
+    const hostile = { ...styled, text: '<TextBlock x:Name="EC&quot;&gt;&lt;img src=x onerror=alert(1)&gt;" Grid.Row="1" Text="&lt;script&gt;alert(2)&lt;/script&gt;" TextAlignment="x&quot; onmouseover=&quot;alert(3)" FontFamily="a&apos;;} body{display:none} x{&quot; onclick=&quot;alert(4)" Foreground="red;background:url(http://evil)" Width="10&quot; onfocus=&quot;alert(5)"/>\n      ' };
+    o = rs(hostile, { Panel: { IsVisible: true } });
+    const pageH = require('../lib/preview.js').page({ scenes: [], screenRenders: [{ name: 'h', file: 'f', html: o.html, notes: o.notes, width: 1920, height: 1080 }] });
+    ok(!/<img src=x/.test(pageH) && !/<script>alert/.test(pageH) && !/onmouseover="/.test(pageH) && !/onclick="/.test(pageH) && !/onfocus="/.test(pageH) && !/url\(http/.test(pageH) && !/display:none\} x/.test(pageH), 'a hostile edit cannot add markup, handlers or CSS to the preview page');
+    const nonceM = /script-src 'nonce-([A-Za-z0-9+/=]+)'/.exec(pageH);
+    ok(nonceM && pageH.includes('<script nonce="' + nonceM[1] + '">') && !/script-src[^;]*unsafe-inline/.test(pageH) && (pageH.match(/<script/g) || []).length === 1, 'the page runs only its own script, under a fresh nonce');
     o = rs(styled, null);
     ok(/\{EcLine\}/.test(o.html) && /data-name="paPanel"/.test(o.html), 'with no scene values, bindings show their names and every control shows');
     // the command: a feature made only of UI edits, on the stand-in game
@@ -1639,9 +1646,15 @@ try {
       if (j && j.measured) {
         const far = { ...styled, text: styled.text.replace('Margin="0,0,0,185"', 'Margin="0,0,0,40"') };
         fs.writeFileSync(path.join(pu, 'ui.json'), JSON.stringify({ edits: [far] }, null, 2));
+        fs.mkdirSync(path.join(pu, 'test'), { recursive: true });
+        fs.writeFileSync(path.join(pu, 'test', 'preview.lua'), 'screen("shown", function() return { Panel = { IsVisible = true, EcLine = "Live" } } end)\n');
         r = spawnSync(process.execPath, [CLI, 'preview', pu, '--json'], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gx } });
         j = JSON.parse(r.stdout);
         ok(j.findings.some((x) => /ECLine overlaps the game's paPanel/.test(x.text)), 'the browser measures where the feature\'s line landed: on top of the game\'s panel (' + JSON.stringify(j.findings).slice(0, 300) + ')');
+        fs.rmSync(path.join(pu, 'test', 'preview.lua'));
+        r = spawnSync(process.execPath, [CLI, 'preview', pu, '--json'], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gx } });
+        j = JSON.parse(r.stdout);
+        ok(!j.findings.some((x) => /overlaps/.test(x.text)), 'with no scene values every control counts as shown, so no overlap is claimed');
       } else console.log('  (no Edge or Chrome: measured screen notes not checked)');
       r = spawnSync(process.execPath, [CLI, 'preview', pu], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: '' } });
       ok(/run ec-feature game pull/.test(r.stdout + r.stderr), 'without the game\'s XAML, preview says how to get it');

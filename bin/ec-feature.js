@@ -535,7 +535,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  fast = ${r.recipe.fast ? 'true' : 'false'},`,
     `  writes = { ${(r.recipe.writes || []).map((w) => luaString(w)).join(', ')} },`,
     `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
-    `  settings = { ${Object.entries(r.recipe.settings).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
+    `  settings = { ${Object.entries(r.recipe.settings || {}).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
     `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
     `  store = ${r.recipe.store ? 'true' : 'false'},`,
     `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
@@ -545,7 +545,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  match = ${r.recipe.match ? 'true' : 'false'},`,
     `  imagesWanted = ${r.recipe.images ? 'true' : 'false'},`,
     // the controls, as Extra Cover checks a live change (f.setSettings)
-    `  controls = { ${Object.entries(r.recipe.controls || {}).map(([k, c]) => `${k} = { kind = ${luaString(typeof r.recipe.settings[k] === 'number' ? 'number' : typeof r.recipe.settings[k] === 'boolean' ? 'toggle' : c.type || 'choice')}${c.min !== undefined ? `, min = ${luaValue(c.min)}, max = ${luaValue(c.max)}` : ''}${c.choices ? `, choices = { ${c.choices.map((v) => luaString(v)).join(', ')} }` : ''}${c.maxLength ? `, maxLength = ${c.maxLength}` : ''} }`).join(', ')} },`,
+    `  controls = { ${Object.entries(r.recipe.controls || {}).map(([k, c]) => `${k} = { kind = ${luaString(typeof (r.recipe.settings || {})[k] === 'number' ? 'number' : typeof (r.recipe.settings || {})[k] === 'boolean' ? 'toggle' : c.type || 'choice')}${c.min !== undefined ? `, min = ${luaValue(c.min)}, max = ${luaValue(c.max)}` : ''}${c.choices ? `, choices = { ${c.choices.map((v) => luaString(v)).join(', ')} }` : ''}${c.maxLength ? `, maxLength = ${c.maxLength}` : ''} }`).join(', ')} },`,
     `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
     // line hooks by event: whether one of them may answer "return"
     `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,
@@ -908,11 +908,16 @@ const commands = {
       traces = [t];
     }
     let result = { scenes: [], screens: [] };
-    const work = r.uiOnly ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
+    // a feature made only of UI edits runs its screen scenes against an empty
+    // module (it has no Lua of its own); with no scenes it needs no runner
+    const runs = !r.uiOnly || names.length > 0;
+    const lua = runs ? (r.lua || findLua({ untrusted: [dir] })) : null;
+    if (runs && !lua) die('LuaJIT is needed to run test/preview.lua: install it and put it on PATH, or set EC_LUAJIT to its full path.');
+    const work = runs ? fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-')) : null;
     if (work) try {
       const out = path.join(work, 'preview.json');
-      const cfg = mockConfig(r, work, { names, fixtures, traces, preview: { out, frames, trace: traces.length > 0, at } });
-      const run = runLua(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { timeout: TEST_TIMEOUT_MS });
+      const cfg = mockConfig(r.uiOnly ? { ...r, source: 'local M = {}\nreturn M\n', map: [] } : r, work, { names, fixtures, traces, preview: { out, frames, trace: traces.length > 0, at } });
+      const run = runLua(lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { timeout: TEST_TIMEOUT_MS });
       if (run.error && run.error.code === 'ETIMEDOUT') die(`preview stopped after ${TEST_TIMEOUT_MS / 1000} s: look for a loop that never ends.`);
       if (run.status !== 0 || !fs.existsSync(out)) die(`The feature could not be drawn:\n${(run.stdout || '') + (run.stderr || '')}`.trim());
       result = JSON.parse(fs.readFileSync(out, 'utf8'));
@@ -939,7 +944,7 @@ const commands = {
           if (!targets.includes(host)) { result.screenRenders.push({ name: sc.name, file: host, html: '', error: `${sc.file} is not a screen this feature's ui.json changes (${targets.join(', ')})` }); continue; }
           try {
             const out = ScreenPreview.renderScreen({ xamlRoot, file: host, hostFile: host, edits: r.recipe.ui, data: sc.data === undefined ? null : sc.data, ctrlFile: index.ctrlFile, editedFiles: edited, width: screenSize.w, height: screenSize.h });
-            result.screenRenders.push({ name: sc.name, file: host, html: out.html, notes: out.notes, width: out.width, height: out.height });
+            result.screenRenders.push({ name: sc.name, file: host, html: out.html, notes: out.notes, width: out.width, height: out.height, noData: out.noData });
           } catch (err) { result.screenRenders.push({ name: sc.name, file: host, html: '', error: err.message }); }
         }
       }
