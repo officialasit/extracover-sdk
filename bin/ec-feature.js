@@ -264,6 +264,7 @@ const luaString = (s) => `"${String(s).replace(/[\\"\u0000-\u001f\u007f]/g, (c) 
 // (noesis/workspace/ copied out of the game, e.g. by a HUD tool). Without it,
 // the edits are checked for form only: Extra Cover checks them on install.
 function checkUi(edits, dir, props = []) {
+  for (const n of Ui.fontNotes(edits)) say(`Note: ${n}`);
   // EC_GAME_UI, else the game/xaml folder ec-feature game pull made
   const pulled = dir ? path.join(dir, 'game', 'xaml') : null;
   const root = process.env.EC_GAME_UI || (pulled && fs.existsSync(path.join(pulled, 'views')) ? pulled : null);

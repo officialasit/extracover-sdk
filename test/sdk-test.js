@@ -1382,6 +1382,19 @@ try {
   const exOut = Ui.apply(exStock, Ui.read(exUi).edits, 'views/hud/papitchcondition.xaml');
   Ui.wellFormed(exOut);
   ok(exOut.includes('Color="#0B3D2E"') && exOut.includes('x:Name="HeaderText" FontWeight="SemiBold"') && !Ui.read(exUi).problems.length, 'the pitch-report-accent example applies and stays well-formed');
+  // Text with its own Style and no font draws nothing in the game (2026-12-13):
+  // check notes it; a Style based on a game text style, a FontFamily, a plain
+  // TextBlock (the game's own default style) and the examples pass.
+  const fe = (text) => [UE('views/hud/x.xaml', '<A/>', 'after', text)];
+  const own = '<TextBlock x:Name="T" Text="{Binding X}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Visible" /></Style></TextBlock.Style></TextBlock>';
+  ok(Ui.fontNotes(fe(own)).length === 1 && /TextBlock T has its own Style with no font/.test(Ui.fontNotes(fe(own))[0]), 'a TextBlock with its own Style and no font is noted, once');
+  ok(!Ui.fontNotes(fe(own.replace('TargetType="TextBlock"', 'TargetType="TextBlock" BasedOn="{StaticResource Display_M}"'))).length, 'a Style based on a game text style: no note');
+  ok(!Ui.fontNotes(fe(own.replace('<Setter Property="Visibility"', '<Setter Property="FontFamily" Value="{StaticResource Technor}" /><Setter Property="Visibility"'))).length, 'a Style that sets a FontFamily: no note');
+  ok(!Ui.fontNotes(fe(own.replace('x:Name="T"', 'x:Name="T" FontFamily="{StaticResource Technor}"'))).length && !Ui.fontNotes(fe('<TextBlock Text="a" /><TextBlock Style="{StaticResource Display_M}">b</TextBlock>')).length, 'a FontFamily on the TextBlock, a plain TextBlock or a named Style: no note');
+  for (const ex of fs.readdirSync(path.join(__dirname, '..', 'examples'))) {
+    const p = path.join(__dirname, '..', 'examples', ex, 'ui.json');
+    if (fs.existsSync(p)) ok(!Ui.fontNotes(Ui.read(JSON.parse(fs.readFileSync(p, 'utf8'))).edits).length, `examples/${ex}: every TextBlock it adds has a font`);
+  }
   // A feature made only of UI edits: no hooks.json, no src, no Lua.
   const onlyUi = path.join(tmp, 'only-ui');
   fs.mkdirSync(onlyUi);

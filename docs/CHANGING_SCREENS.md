@@ -138,6 +138,11 @@ Things to get right in the XAML:
 - **Showing it only when the game shows its own.** Bind to the game's own
   flag rather than keeping your own: a style with a `DataTrigger` on
   `IsVisible` (see the example's `ui.json`).
+- **A font for your text.** The game's own TextBlock style sets the font, and
+  every TextBlock gets it unless it names another. A TextBlock with its own
+  `<Style>` replaces it: base that Style on one of the game's text styles
+  (`BasedOn="{StaticResource Display_M}"`; the rest are in
+  `resources/styles/textstyles_bigant.xaml`), or the game draws no text.
 - **Sharing the screen.** Add next to a named element (`before` or `after`)
   rather than replacing a block, and keep each `find` short. Score HUD packs
   and other features may change the same file.
@@ -152,7 +157,8 @@ ec-feature dev        # build, install in developer mode, watch the log
 
 `check` notes a binding your edits add that names nothing on the screen's view
 model (or your `props`), with a near name when there is one: in the game, such
-a binding shows nothing, with no error.
+a binding shows nothing, with no error. It also notes a TextBlock whose own
+Style has no font.
 
 Live reload (`ec-feature dev`) takes changes to `src/` without restarting the
 game. A change to `ui.json` or `hooks.json` needs a new build: run
@@ -160,6 +166,9 @@ game. A change to `ui.json` or `hooks.json` needs a new build: run
 
 ## When it shows nothing
 
+- Your text has no font: a TextBlock with its own Style that is not based on
+  one of the game's (`check` says so). The value is there, but nothing is
+  drawn.
 - The binding names nothing: run `check` (it says so), or `ec-feature screens
   <screen> --all` to see every binding and what it reads.
 - The data is somewhere else: the element sits inside a list template or a
