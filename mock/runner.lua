@@ -886,7 +886,10 @@ end
 -- the game, replayed in order with what the game passed. Each answer and
 -- error must be as it was. What the feature reads by itself (ctx.match, the
 -- store, time, update) is the test's, not the game's.
-local function replay(list)
+-- replay(list): every call checked against the game. replay(list, upto)
+-- (ec-feature preview --trace): the first `upto` calls, unchecked, and the
+-- feature as they left it.
+local function replay(list, upto)
 	local recs = {}
 	for i = 2, #list do recs[#recs + 1] = list[i] end
 	local first = recs[1]
@@ -900,7 +903,8 @@ local function replay(list)
 		if #shown < 8 then shown[#shown + 1] = string.format("  #%d %s%s: %s", tonumber(r.seq) or 0, tostring(r.call), r.name ~= nil and (" " .. tostring(r.name)) or "", what) end
 	end
 	local function text(v) local t = inspectWrite(v, nil) if #t > 160 then t = t:sub(1, 157) .. "..." end return t end
-	for _, r in ipairs(recs) do
+	for i, r in ipairs(recs) do
+		if upto and i > upto then break end
 		local args = type(r.args) == "table" and r.args or { n = 0 }
 		local n = tonumber(args.n) or #args
 		local before = f.faults()
@@ -931,6 +935,7 @@ local function replay(list)
 			elseif not why and r.answer ~= nil and got ~= nil and text(got) ~= text(r.answer) then differs(r, "answered " .. text(got) .. ", in the game " .. text(r.answer)) end
 		end
 	end
+	if upto then return f, #recs end
 	if count > 0 then
 		error(string.format("%d of %d calls differ from the game:\n%s%s\n  (a trace holds values, not the game's functions: a call to one, obj:method(), fails in a replay. What the feature reads by itself, ctx.match, the store and time, is the test's.)", count, #recs, table.concat(shown, "\n"), count > #shown and string.format("\n  (%d more)", count - #shown) or ""), 0)
 	end
@@ -973,6 +978,20 @@ if cfg.preview then
 		return "null"
 	end
 	local MAX_PIXELS = 512 * 512
+	if cfg.preview.trace then
+		local tr = cfg.traces[1]
+		local chunk = tr and loadfile(tr.file)
+		if chunk then setfenv(chunk, {}) end
+		local ran, list = false, nil
+		if chunk then ran, list = pcall(chunk) end
+		if ran and type(list) == "table" then
+			local at = tonumber(cfg.preview.at)
+			local total = #list - 1
+			scene(string.format("%s, after %d of %d calls", tr.name, math.min(at or total, total), total), function() return (replay(list, at or total)) end)
+		else
+			scene(tostring(tr and tr.name or "trace"), function() error("not a trace", 0) end)
+		end
+	end
 	if #scenes == 0 then scene("as it loads", function() return load_feature{} end) end
 	local frames = tonumber(cfg.preview.frames) or 1
 	local results = {}

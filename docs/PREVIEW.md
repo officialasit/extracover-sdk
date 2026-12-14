@@ -12,6 +12,7 @@ ec-feature preview                      # preview/index.html
 ec-feature preview --shot preview.png   # and preview.png (one per scene: preview-1.png, ...)
 ec-feature preview --background my-screenshot.png   # draw over a screenshot of the game
 ec-feature preview --frames 30          # call draw 30 times first (for fades and movement)
+ec-feature preview --trace first-match --at 40   # a match as it went, up to its 40th call
 ec-feature preview --json               # the notes and counts as JSON, for coding agents
 ```
 
@@ -38,6 +39,16 @@ end)
 
 With no `test/preview.lua`, preview draws the feature as it loads (in a
 match). `ec-feature test` ignores scenes.
+
+## A match you played
+
+`--trace <name>` plays `traces/<name>.trace` (saved by `ec-feature trace`
+after a match in developer mode) and draws the feature as the match left
+it: its settings, the events and the key presses, in order. `--at N` stops
+after the first N calls (the setup counts as one), so you can step through
+the match. A trace holds what the game passed to the feature, not what the
+feature reads by itself: `ctx.match`, the store and time are the pretend
+game's, as in tests.
 
 ## The notes
 

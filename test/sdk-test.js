@@ -1552,6 +1552,31 @@ try {
         ok(r.status !== 0 && /plain folder/.test(r.stdout + r.stderr) && !fs.readdirSync(elsewhere).length, 'preview/ that is a link is refused, and nothing is written through it');
         fs.unlinkSync(path.join(pv, 'preview'));
       }
+      // --trace <name> --at N: a match as it went, played up to a call
+      fs.mkdirSync(path.join(pv, 'traces'), { recursive: true });
+      fs.writeFileSync(path.join(pv, 'traces', 'game.trace'), [
+        '{ trace = 1, id = "corner-tally", version = "1.0.0" }',
+        '{ seq = 1, t = 0.010, call = "setup", args = { { seconds = 4 }, n = 1 } }',
+        '{ seq = 2, t = 1.000, call = "gameEvent", name = "BoundaryCrossEvent", args = { {}, n = 1 } }',
+        '{ seq = 3, t = 2.000, call = "gameEvent", name = "BoundaryCrossEvent", args = { {}, n = 1 } }',
+        '{ seq = 4, t = 3.000, call = "gameEvent", name = "FallOfWicketEvent", args = { {}, n = 1 } }',
+        ''].join('\n'));
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--trace', 'game', '--json'], { encoding: 'utf8' });
+      fs.rmSync(path.join(pv, 'preview'), { recursive: true, force: true });
+      j = JSON.parse(r.stdout);
+      const ts = j.scenes.find((x) => /traces\/game\.trace, after 4 of 4 calls/.test(x.name));
+      ok(r.status === 0 && ts && ts.texts === 1 && !ts.error, `--trace plays the whole match, then draws (${r.stdout.slice(0, 300)})`);
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--trace', 'game', '--at', '0', '--json'], { encoding: 'utf8' });
+      fs.rmSync(path.join(pv, 'preview'), { recursive: true, force: true });
+      j = JSON.parse(r.stdout);
+      ok(j.scenes.some((x) => /after 0 of 4 calls/.test(x.name) && x.texts === 0), '--at 0: before anything happened, nothing drawn');
+      const html2 = (() => { spawnSync(process.execPath, [CLI, 'preview', pv, '--trace', 'game', '--at', '2'], { encoding: 'utf8' }); return fs.readFileSync(path.join(pv, 'preview', 'index.html'), 'utf8'); })();
+      ok(html2.includes('BOUNDARIES 1   WICKETS 0'), '--at 2: the state after the first boundary');
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--trace', 'nope'], { encoding: 'utf8' });
+      ok(r.status !== 0 && /No traces\/nope\.trace/.test(r.stdout + r.stderr), 'a trace that is not there says how to make one');
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--at', '2'], { encoding: 'utf8' });
+      ok(r.status !== 0 && /--at N goes with --trace/.test(r.stdout + r.stderr), '--at needs --trace');
+      fs.rmSync(path.join(pv, 'traces'), { recursive: true, force: true });
       const tpl = path.join(tmp, 'pv-tpl');
       cli('init', 'pv-tpl', tpl);
       r = spawnSync(process.execPath, [CLI, 'preview', tpl], { encoding: 'utf8' });
