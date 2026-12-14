@@ -37,7 +37,7 @@ and where each is, and `ec-feature docs <page>` prints one.
    `test/*_test.lua` that stand in for the game with plain tables and cover
    the behaviour, including the "do nothing" paths.
 5. Loop until clean: `ec-feature check` (or `check --json`: `problems` carry `file` and `line`), then `ec-feature test`. `ec-feature doctor` says what this computer is missing; `ec-feature docs troubleshooting` explains each message.
-   For an overlay, also `ec-feature preview --shot preview.png --json`: look at the PNG and fix its notes before the person plays (scenes in `test/preview.lua`; `ec-feature docs preview`).
+   For an overlay or ui.json, also `ec-feature preview --shot preview.png --json`: look at the PNGs and fix their notes before the person plays (scenes in `test/preview.lua`; ask the person for a screenshot of the screen for `--background`; `ec-feature docs preview`).
 6. `ec-feature dev` (or `build`), and tell the person to confirm it in Extra
    Cover (developer mode on), play, and report what they saw; `dev` shows the
    feature's log (`%TEMP%\extracover-feature-<id>.log`) as it grows. While it

@@ -874,7 +874,20 @@ local function scene(name, fn)
 	scenes[#scenes + 1] = { name = name, fn = fn }
 end
 
-local api = { scene = scene, test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value, fixtures = fixtures }
+-- screen(name, [file,] fn) (ec-feature preview, test/preview.lua): fn
+-- returns the values the screen shows (its view model as a table: the
+-- feature's own properties set as its hooks set them, the game's as you
+-- give them); preview draws the screen ui.json edits with them. file: the
+-- screen (views/hud/prematchhud.xaml) when the feature edits more than one.
+local screens = {}
+local function screen(name, a, b)
+	local file, fn = a, b
+	if type(a) == "function" then file, fn = nil, a end
+	if type(name) ~= "string" or type(fn) ~= "function" or (file ~= nil and type(file) ~= "string") then error('screen("name", [file,] function() ... return values end)', 2) end
+	screens[#screens + 1] = { name = name, file = file, fn = fn }
+end
+
+local api = { scene = scene, screen = screen, test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value, fixtures = fixtures }
 for _, file in ipairs(cfg.tests) do
 	local chunk, err = loadfile(file)
 	if not chunk then print("FAIL " .. file .. ": " .. tostring(err)) os.exit(1) end
@@ -992,7 +1005,33 @@ if cfg.preview then
 			scene(tostring(tr and tr.name or "trace"), function() error("not a trace", 0) end)
 		end
 	end
-	if #scenes == 0 then scene("as it loads", function() return load_feature{} end) end
+	if #scenes == 0 and cfg.overlay then scene("as it loads", function() return load_feature{} end) end
+	-- plain values only (a view model's own fields), at most 8 deep and 4000 in all
+	local function plain(v, depth, budget)
+		local t = type(v)
+		if t == "string" or t == "boolean" then return v end
+		if t == "number" then return (v ~= v or v == math.huge or v == -math.huge) and 0 or v end
+		if t ~= "table" or depth > 8 or budget.n <= 0 then return nil end
+		local out = {}
+		for k, x in pairs(v) do
+			budget.n = budget.n - 1
+			if budget.n <= 0 then break end
+			if type(k) == "string" or type(k) == "number" then
+				local y = plain(x, depth + 1, budget)
+				if y ~= nil then out[tostring(k)] = y end
+			end
+		end
+		return out
+	end
+	local shown = {}
+	for _, sc in ipairs(screens) do
+		local res = { name = sc.name, file = sc.file }
+		local ok, v = pcall(sc.fn)
+		if not ok then res.error = where(v)
+		elseif type(v) ~= "table" then res.error = "the screen scene did not return the screen's values (a table)"
+		else res.data = plain(v, 1, { n = 4000 }) end
+		shown[#shown + 1] = res
+	end
 	local frames = tonumber(cfg.preview.frames) or 1
 	local results = {}
 	for _, sc in ipairs(scenes) do
@@ -1023,7 +1062,7 @@ if cfg.preview then
 		results[#results + 1] = res
 	end
 	local out = io.open(cfg.preview.out, "wb")
-	out:write(json({ scenes = results }))
+	out:write(json({ scenes = results, screens = shown }))
 	out:close()
 	os.exit(0)
 end

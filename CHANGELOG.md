@@ -25,7 +25,10 @@ All notable changes to the Extra Cover SDK. The format follows
   the game: `preview/index.html` with notes (off screen, text wider than its
   width, caps, errors) and, with `--shot`, a PNG by headless Edge or Chrome.
   Scenes in `test/preview.lua` (`scene(name, fn)`); `--trace <name> --at N`
-  draws a match you played as it stood after N calls. `docs/PREVIEW.md`.
+  draws a match you played as it stood after N calls. Screens a feature's
+  `ui.json` changes are drawn too, from the pulled XAML with the game's
+  styles, at the player's resolution, with `screen(name, fn)` values and
+  measured notes (off screen, on a game control). `docs/PREVIEW.md`.
 - **For coding agents**: `ec-feature init` puts an `AGENTS.md` in the
   feature folder (and a `CLAUDE.md` that loads it), so Claude, Codex, Cursor
   or any coding agent started there has the workflow and the rules.

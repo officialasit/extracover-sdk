@@ -1594,6 +1594,59 @@ try {
       }
     }
   }
+  // ec-feature preview of ui.json: a stand-in game screen (no game files in the repo)
+  {
+    const SP = require('../lib/screen-preview.js');
+    const ScreensL = require('../lib/screens.js');
+    const gx = path.join(tmp, 'fake-xaml');
+    const put = (rel, text) => { const p = path.join(gx, ...rel.split('/')); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
+    const NS = 'xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008"';
+    put('resources/fonts.xaml', '<ResourceDictionary ' + NS + '>\n  <FontFamily x:Key="Technor">../Fonts/#Technor, ../Fonts/x.otf#Noto Sans CJK JP,</FontFamily>\n  <FontFamily x:Key="Chorus">../Fonts/#TeXGyreChorus</FontFamily>\n</ResourceDictionary>\n');
+    put('resources/colours_bigant.xaml', '<ResourceDictionary ' + NS + '>\n  <Color x:Key="Blue">#FF0559C3</Color>\n  <SolidColorBrush x:Key="BlueBrush" Color="{StaticResource Blue}"/>\n</ResourceDictionary>\n');
+    put('resources/styles/textstyles_bigant.xaml', '<ResourceDictionary ' + NS + '>\n  <Style TargetType="{x:Type TextBlock}"><Setter Property="FontFamily" Value="{StaticResource Chorus}"/><Setter Property="Foreground" Value="Red"/></Style>\n  <Style x:Key="Display_XL" TargetType="{x:Type TextBlock}"><Setter Property="FontFamily" Value="{StaticResource Technor}"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="40"/><Setter Property="Foreground" Value="White"/></Style>\n  <Style x:Key="Display_M" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Display_XL}"><Setter Property="FontSize" Value="22"/></Style>\n</ResourceDictionary>\n');
+    put('views/hud/papanel.xaml', '<UserControl x:Class="Workspace.Views.HUD.paPanel" ' + NS + ' xmlns:controls="clr-namespace:Workspace.Controls" d:DesignWidth="1300" d:DesignHeight="140" Visibility="{Binding IsVisible, Converter={StaticResource BooleanToVisibilityConverter}}">\n  <controls:paResolutionScaledViewbox><Grid Width="1300" Height="140"/></controls:paResolutionScaledViewbox>\n</UserControl>\n');
+    put('views/hud/myscreen.xaml', '<UserControl x:Class="Workspace.Views.HUD.MyScreen" ' + NS + ' xmlns:local="clr-namespace:Workspace.Views.HUD" d:DesignWidth="1920" d:DesignHeight="1080">\r\n  <Grid>\r\n    <Grid>\r\n      <Grid.RowDefinitions>\r\n        <RowDefinition Height="0.05*" />\r\n        <RowDefinition Height="0.6*" />\r\n        <RowDefinition Height="0.13*" />\r\n        <RowDefinition Height="0.05*" />\r\n      </Grid.RowDefinitions>\r\n      <local:paPanel DataContext="{Binding Panel}" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" />\r\n      <TextBlock x:Name="Marker" Grid.Row="2" Text="game" />\r\n    </Grid>\r\n  </Grid>\r\n</UserControl>\r\n');
+    const index = ScreensL.xamlIndex(gx);
+    const line = (extra) => ({ file: 'views/hud/myscreen.xaml', find: '<TextBlock x:Name="Marker"', action: 'before', text: '<TextBlock x:Name="ECLine" Grid.Row="1" DataContext="{Binding Panel}" Text="{Binding EcLine}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,185" FontSize="32"' + extra + '/>\n      ' });
+    const styled = line(' Style="{StaticResource Display_M}"');
+    const tr = SP.applyTracked(fs.readFileSync(path.join(gx, 'views', 'hud', 'myscreen.xaml'), 'utf8'), [styled], 'views/hud/myscreen.xaml');
+    ok(tr.ranges.length === 1 && tr.text.slice(tr.ranges[0][0], tr.ranges[0][1]).startsWith('<TextBlock x:Name="ECLine"') && !tr.text.includes('\r'), 'the edits applied with their ranges (LF), so preview knows what the feature added');
+    ok(SP.color('{StaticResource BlueBrush}', SP.readResources(gx)) === 'rgba(5,89,195,1.000)' && SP.color('#80FFFFFF', new Map()) === 'rgba(255,255,255,0.502)', 'brushes resolve through the game\'s colour keys; #AARRGGBB keeps its alpha');
+    const rs = (edit, data, size = {}) => SP.renderScreen({ xamlRoot: gx, file: 'views/hud/myscreen.xaml', edits: [edit], data, ctrlFile: index.ctrlFile, editedFiles: new Map([['views/hud/myscreen.xaml', true]]), ...size });
+    let o = rs(styled, { Panel: { IsVisible: true, EcLine: 'Live from Pallekele' } });
+    ok(o.yours.length === 1 && o.yours[0].name === 'ECLine' && /Live from Pallekele/.test(o.html) && /Technor/.test(o.html) && /font-size:32px/.test(o.html) && /font-weight:700/.test(o.html), 'the feature\'s line: its scene value, the game\'s style (BasedOn chain) and its own size');
+    ok(/minmax\(0, 0\.0602fr\) minmax\(0, 0\.7229fr\)/.test(o.html), 'star rows that add up to less than 1 share all the height, as in the game');
+    ok(/data-name="paPanel" style="[^"]*width:1300px;height:140px/.test(o.html), 'a game control is outlined at its design size where its grid places it');
+    o = rs(styled, { Panel: { IsVisible: false, EcLine: 'x' } });
+    ok(!/data-name="paPanel"/.test(o.html), 'a control hidden by its own IsVisible is left out');
+    o = rs(styled, { Panel: { IsVisible: true, EcLine: 'x' } }, { width: 2560, height: 1440 });
+    ok(/width:2560px;height:1440px/.test(o.html) && /data-name="paPanel" style="[^"]*width:1733\.33\d*px;height:186\.66\d*px/.test(o.html) && /font-size:32px/.test(o.html), 'at 2560x1440 the screen is in pixels: the game\'s scaled viewbox grows, the feature\'s 32px text does not');
+    o = rs(line(''), { Panel: { IsVisible: true, EcLine: 'x' } });
+    ok(/Chorus/.test(o.html) && /color:red/.test(o.html), 'a TextBlock with no style of its own gets the game\'s default TextBlock style');
+    const own = line('');
+    o = rs({ ...own, text: own.text.replace('/>', '><TextBlock.Style><Style TargetType="TextBlock"/></TextBlock.Style></TextBlock>') }, { Panel: { IsVisible: true, EcLine: 'x' } });
+    ok(o.notes.some((n2) => /ECLine: no font/.test(n2)) && /ec-nofont/.test(o.html), 'a Style of its own with no font: noted, and drawn as the game draws it (no text)');
+    o = rs(styled, null);
+    ok(/\{EcLine\}/.test(o.html) && /data-name="paPanel"/.test(o.html), 'with no scene values, bindings show their names and every control shows');
+    // the command: a feature made only of UI edits, on the stand-in game
+    if (findLua()) {
+      const pu = path.join(tmp, 'pv-ui');
+      cli('init', 'pv-ui', pu, '--ui');
+      fs.writeFileSync(path.join(pu, 'ui.json'), JSON.stringify({ edits: [styled] }, null, 2));
+      let r = spawnSync(process.execPath, [CLI, 'preview', pu, '--json'], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gx } });
+      let j = null; try { j = JSON.parse(r.stdout); } catch { /* shown below */ }
+      ok(r.status === 0 && j && j.screens.length === 1 && j.screens[0].file === 'views/hud/myscreen.xaml' && !j.screens[0].error, 'preview draws the screen a UI-only feature changes (' + (r.stdout + r.stderr).slice(0, 300) + ')');
+      if (j && j.measured) {
+        const far = { ...styled, text: styled.text.replace('Margin="0,0,0,185"', 'Margin="0,0,0,40"') };
+        fs.writeFileSync(path.join(pu, 'ui.json'), JSON.stringify({ edits: [far] }, null, 2));
+        r = spawnSync(process.execPath, [CLI, 'preview', pu, '--json'], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gx } });
+        j = JSON.parse(r.stdout);
+        ok(j.findings.some((x) => /ECLine overlaps the game's paPanel/.test(x.text)), 'the browser measures where the feature\'s line landed: on top of the game\'s panel (' + JSON.stringify(j.findings).slice(0, 300) + ')');
+      } else console.log('  (no Edge or Chrome: measured screen notes not checked)');
+      r = spawnSync(process.execPath, [CLI, 'preview', pu], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: '' } });
+      ok(/run ec-feature game pull/.test(r.stdout + r.stderr), 'without the game\'s XAML, preview says how to get it');
+    }
+  }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
