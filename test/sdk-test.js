@@ -295,6 +295,12 @@ try {
     ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
     const { luaVersion } = require('../lib/lua.js');
     const v = luaVersion(lua);
+    // LuaJIT finds jit/ beside the program (some builds keep it there, not in lua/jit/)
+    const { runLua } = require('../lib/lua.js');
+    const lp = runLua(lua, ['-e', 'io.write(package.path)']);
+    ok(lp.status === 0 && lp.stdout.toLowerCase().startsWith(path.join(path.dirname(path.resolve(lua)), '?.lua').toLowerCase()), `the program's own folder is first on LUA_PATH (${lp.stdout.slice(0, 80)})`);
+    const own = runLua(lua, ['-e', 'io.write(package.path)'], { env: { LUA_PATH: 'mine/?.lua' } });
+    ok(own.stdout === 'mine/?.lua', 'a LUA_PATH the caller sets wins');
     // ctx.store in tests
     const p8 = path.join(tmp, 'p8');
     cli('init', 'p-eight', p8);
