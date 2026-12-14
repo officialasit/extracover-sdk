@@ -1158,7 +1158,9 @@ try {
     const bjo = JSON.parse(bj.stdout);
     ok(bj.status === 1 && bjo.ok === false && bjo.problems.some((p) => p.file === 'src/feature.lua' && p.line === 2 && /"os"/.test(p.message)), `check --json gives each problem's file and line (${bj.stdout.slice(0, 200)})`);
     const doc = spawnSync(process.execPath, [CLI, 'doctor', path.join(EX, 'extra-reviews')], { encoding: 'utf8', env: { ...process.env, EC_LUAJIT: lua } });
-    ok(/LuaJIT/.test(doc.stdout) && /Node\.js/.test(doc.stdout) && /game\/\s+not pulled/.test(doc.stdout) && doc.status === 0, `doctor lists what is ready (${doc.stdout.trim().split('\n').pop()})`);
+    // its exit code says whether anything is left to fix (git or gh may be
+    // missing on the machine running the tests, as in the SDK zip's own test)
+    ok(/LuaJIT/.test(doc.stdout) && /Node\.js/.test(doc.stdout) && /game\/\s+not pulled/.test(doc.stdout) && (doc.status === 0) === /Ready to make features/.test(doc.stdout), `doctor lists what is ready, and exits 1 only with something to fix (${doc.stdout.trim().split('\n').pop()})`);
     const docNo = spawnSync(process.execPath, [CLI, 'doctor'], { encoding: 'utf8', cwd: tmp, env: { ...process.env, EC_LUAJIT: 'relative-luajit', PATH: '' } });
     ok(docNo.status === 1 && /FIX\s+LuaJIT/.test(docNo.stdout), 'and says what to fix when LuaJIT is missing');
 
