@@ -1,21 +1,24 @@
 # Intro Tagline
 
-Adds a broadcast-style line under the game's pre-match introduction, in the
-player's own words: by default **Live from** and the ground, or the two teams,
-or the words alone. The line comes and goes with the introduction.
+Adds a broadcast-style line above the game's pre-match pitch report, in the
+player's own words: by default **Live from** and the ground, or the words
+alone. The line comes and goes with the pitch report, which offline matches
+show at the coin toss.
 
 It is the example that [Changing a game screen](../../docs/CHANGING_SCREENS.md)
 walks through, step by step, from `ec-feature screens` to the game.
 
 - **`hooks.json` `props`** adds a text property, `EcTagline`, to
-  `NVMPreMatchIntro`, the view model the game gives the introduction.
-- **`hooks.json` `hooks`**: an event hook after `NVMPreMatchIntro.populate`,
-  the game's own function that fills the introduction in. It gets the view
-  model as `self`, then the two teams and the match details.
-- **`ui.json`** adds one `TextBlock` to `views/hud/prematchhud.xaml`, right
-  after the introduction control. Its `DataContext` is the introduction, so it
-  binds `EcTagline` directly, and a style shows it only while the game's own
-  `IsVisible` is true.
+  `NVMPitchCondition`, the view model the game gives the pitch report.
+- **`hooks.json` `hooks`**: an event hook after
+  `NVMPitchCondition.setPitchCondition`, the game's own function that fills
+  the pitch report in. It gets the view model as `self`, then the engine, the
+  ground details and the weather forecast.
+- **`ui.json`** adds one `TextBlock` to `views/hud/prematchhud.xaml`, in the
+  pitch report's row, just before the coin toss control. Its `DataContext` is
+  the pitch report, so it binds `EcTagline` directly; a style based on the
+  game's `Display_M` text style gives it the game's font, and shows it only
+  while the game's own `IsVisible` is true.
 - **`feature.json` `controls`**: a text box (the words) and a list (what follows
   them). A change made while the game runs is used at the next match.
 
@@ -26,8 +29,13 @@ ec-feature check examples/intro-tagline
 ec-feature test examples/intro-tagline
 ```
 
-**Before you rely on it:** the line's place (`Margin="0,0,0,120"`, centred at
-the bottom) has not been seen in the game yet. Try it in developer mode and
-move it with the `Margin` in `ui.json`. Another pack that changes the same
-introduction line in `prematchhud.xaml` cannot be installed with this one
+**Why not the introduction card?** The game also fills in a pre-match
+introduction (`NVMPreMatchIntro`) at every match, but shows it only in online
+matches. A line there is never seen offline, though the hook runs and the log
+looks right. Check where the game calls `show()` before you pick a screen.
+
+**Before you rely on it:** the line's place (`Margin="0,0,0,150"`, centred
+just above the pitch report) has not been seen in the game yet. Try it in
+developer mode and move it with the `Margin` in `ui.json`. Another pack that
+changes the same part of `prematchhud.xaml` cannot be installed with this one
 (Extra Cover names it).

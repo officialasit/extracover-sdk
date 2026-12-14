@@ -1,10 +1,10 @@
 {
   "file": "app/noesis/hud/nvm_prematchhud.lua",
-  "anchors": [{ "line": "function NVMPreMatchIntro.populate(", "count": 1 }],
+  "anchors": [{ "line": "function NVMPitchCondition.setPitchCondition(", "count": 1 }],
   "hooks": [
-    { "target": "NVMPreMatchIntro.populate", "when": "after", "call": "event", "event": "introFilled" }
+    { "target": "NVMPitchCondition.setPitchCondition", "when": "after", "call": "event", "event": "pitchReportFilled" }
   ],
   "props": [
-    { "file": "app/noesis/hud/nvm_prematchhud.lua", "class": "NVMPreMatchIntro", "add": { "EcTagline": "string" } }
+    { "file": "app/noesis/hud/nvm_prematchhud.lua", "class": "NVMPitchCondition", "add": { "EcTagline": "string" } }
   ]
 }

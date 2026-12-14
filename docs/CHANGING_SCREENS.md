@@ -11,7 +11,7 @@ of a **view model**: a class in the game's Lua whose properties the XAML binds
 
 This page walks through the second, building
 [examples/intro-tagline](../examples/intro-tagline/): a line of the player's
-own under the pre-match introduction. The rules for each file are in
+own above the pre-match pitch report. The rules for each file are in
 [FORMAT.md](FORMAT.md) ("Showing your values in the game's UI" and "ui.json").
 
 ## 1. Get your game's files
@@ -57,18 +57,31 @@ each one is given:
 ```
 View model: NVMPreMatchHud
     MatchIntro  NVMPreMatchIntro
-      HomeTeam  NVMTeam
-      Location  text
+      ...
+    PitchCondition  NVMPitchCondition
+      PitchType  text
+      Wind  text
       IsVisible  true/false
       ...
 Made of these controls (their view model, where it can be told):
   views/hud/pamatchintroductioncontrol.xaml  NVMPreMatchIntro  from {Binding MatchIntro}
+  views/hud/papitchcondition.xaml  NVMPitchCondition  from {Binding PitchCondition}
   ...
 ```
 
-So the introduction is a control with `NVMPreMatchIntro` as its data. That is
-the class to add a property to. `ec-feature screens NVMPreMatchIntro` shows
-it on its own, with a ready `props` line.
+So the pitch report is a control with `NVMPitchCondition` as its data. That
+is the class to add a property to. `ec-feature screens NVMPitchCondition`
+shows it on its own, with a ready `props` line.
+
+**Check that the game shows it.** A view model being filled in does not mean
+its screen is on. Search `game/lua` for where the game calls the screen's
+`show()` and read what leads there. The pre-match introduction above
+(`NVMPreMatchIntro`) is filled in at every match but shown only in online
+matches (`PreMatchInformationRuleState`); offline matches play the intro
+reel instead. The pitch report is shown at the coin toss, offline too
+(`CoinTossAnimateRuleState` calls `pitchConditionHud:populate`, then
+`show()`). A line added to a screen that is never shown is never seen,
+however right the log looks.
 
 ## 3. Add a property
 
@@ -76,7 +89,7 @@ In `hooks.json`:
 
 ```json
 "props": [
-  { "file": "app/noesis/hud/nvm_prematchhud.lua", "class": "NVMPreMatchIntro", "add": { "EcTagline": "string" } }
+  { "file": "app/noesis/hud/nvm_prematchhud.lua", "class": "NVMPitchCondition", "add": { "EcTagline": "string" } }
 ]
 ```
 
@@ -90,28 +103,29 @@ functions are the best place to hook: they run when its data changes, and get
 the view model as `self`.
 
 ```
-ec-feature find NVMPreMatchIntro.populate
+ec-feature find NVMPitchCondition.setPitchCondition
 ```
 
 prints where it is defined and the `target` to hook. An event hook after it:
 
 ```json
-"anchors": [{ "line": "function NVMPreMatchIntro.populate(", "count": 1 }],
+"anchors": [{ "line": "function NVMPitchCondition.setPitchCondition(", "count": 1 }],
 "hooks": [
-  { "target": "NVMPreMatchIntro.populate", "when": "after", "call": "event", "event": "introFilled" }
+  { "target": "NVMPitchCondition.setPitchCondition", "when": "after", "call": "event", "event": "pitchReportFilled" }
 ]
 ```
 
-`onEvent("introFilled", self, ...)` then gets the view model and the
+`onEvent("pitchReportFilled", self, ...)` then gets the view model and the
 function's other arguments. Read the function in `game/lua` to see what they
-are (here: the two teams and the match details).
+are (here: the engine, the ground details and the weather forecast).
 
 ## 5. Set it
 
 ```lua
-function M.onEvent(name, vm, _, home, away, info)
-	if name ~= "introFilled" then return end
-	ui.set(vm, "EcTagline", "Live from " .. ground(info))
+function M.onEvent(name, vm, _, groundInfo)
+	if name ~= "pitchReportFilled" then return end
+	local ok, why = ui.set(vm, "EcTagline", "Live from " .. groundInfo.groundDisplayName)
+	if not ok then log("could not set the tagline: " .. tostring(why)) end
 end
 ```
 
@@ -130,11 +144,11 @@ ec-feature ui-diff views/hud/prematchhud.xaml game/xaml/views/hud/prematchhud.xa
 Things to get right in the XAML:
 
 - **Where the data is.** A binding reads the data of the element it is on.
-  Inside the introduction control the data is `NVMPreMatchIntro`; on the
+  Inside the pitch report control the data is `NVMPitchCondition`; on the
   pre-match screen itself it is `NVMPreMatchHud`. Either bind the full path
-  (`{Binding MatchIntro.EcTagline}`) or give your element the data you want,
-  as the game does for its controls:
-  `<TextBlock DataContext="{Binding MatchIntro}" Text="{Binding EcTagline}" />`.
+  (`{Binding PitchCondition.EcTagline}`) or give your element the data you
+  want, as the game does for its controls:
+  `<TextBlock DataContext="{Binding PitchCondition}" Text="{Binding EcTagline}" />`.
 - **Showing it only when the game shows its own.** Bind to the game's own
   flag rather than keeping your own: a style with a `DataTrigger` on
   `IsVisible` (see the example's `ui.json`).
@@ -151,7 +165,7 @@ Things to get right in the XAML:
 
 ```
 ec-feature check      # the edits fit your game's XAML; bindings that name nothing are noted
-ec-feature test       # f.viewModel("NVMPreMatchIntro") makes a pretend view model
+ec-feature test       # f.viewModel("NVMPitchCondition") makes a pretend view model
 ec-feature dev        # build, install in developer mode, watch the log
 ```
 
@@ -174,6 +188,9 @@ game. A change to `ui.json` or `hooks.json` needs a new build: run
 - The data is somewhere else: the element sits inside a list template or a
   style, where the data is a list item. Move it out, or bind with a full path
   from an element outside.
+- The screen is never shown: the game fills its view model in but does not
+  call its `show()` in your kind of match (step 2). Your log looks right and
+  nothing appears.
 - Your hook never runs: `ec-feature log` shows the feature's log. Add
   `ctx.log` in `onEvent` to see the call.
 - The value is set before the screen exists: set it again when the view model

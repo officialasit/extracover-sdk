@@ -3,7 +3,7 @@
   "name": "Intro Tagline",
   "version": "1.0.0",
   "author": "Extra Cover SDK example",
-  "description": "Adds a broadcast-style line, written by the player, under the game's pre-match introduction (\"Live from\" and the ground, or the teams). It comes and goes with the introduction.",
+  "description": "Adds a broadcast-style line, written by the player, above the game's pre-match pitch report (\"Live from\" and the ground, or the words alone). It comes and goes with the pitch report.",
   "runsIn": "anywhere",
   "settings": {
     "tagline": "Live from",
@@ -14,16 +14,15 @@
       "label": "Tagline",
       "type": "text",
       "maxLength": 40,
-      "help": "Your own words, shown under the introduction. Empty shows nothing."
+      "help": "Your own words, shown above the pitch report. Empty shows nothing."
     },
     "follow": {
       "label": "Then",
       "choices": [
         "ground",
-        "teams",
         "nothing"
       ],
-      "help": "What follows your words: the ground, the two teams, or nothing."
+      "help": "What follows your words: the ground, or nothing."
     }
   }
 }

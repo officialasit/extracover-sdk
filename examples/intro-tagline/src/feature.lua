@@ -1,59 +1,48 @@
--- Intro Tagline: a line of the player's own under the pre-match introduction.
+-- Intro Tagline: a line of the player's own above the pre-match pitch report.
 --
 -- How the pieces fit (docs/CHANGING_SCREENS.md walks through finding them):
 --   hooks.json "props"  adds a text property, EcTagline, to the view model the
---                       game gives the introduction (NVMPreMatchIntro);
+--                       game gives the pitch report (NVMPitchCondition);
 --   ui.json             adds a TextBlock to the pre-match screen, with the
---                       introduction as its DataContext, bound to EcTagline and
+--                       pitch report as its DataContext, bound to EcTagline and
 --                       shown only while the game's own IsVisible is true;
---   this file           fills EcTagline in when the game fills the
---                       introduction in (an event hook after its populate).
+--   this file           fills EcTagline in when the game fills the pitch
+--                       report in (an event hook after its setPitchCondition).
+--
+-- Why the pitch report: offline matches show it at the coin toss. The game's
+-- other pre-match card (NVMPreMatchIntro) is filled in at every match but
+-- shown only online, so a line there is never seen offline.
 --
 -- The file, class, function and XAML anchor are the game's own (Cricket 26).
 
 ---@type ExtraCoverFeature
 local M = {}
 
-local ui, settings
+local ui, settings, log
 
 ---@param ctx ExtraCoverContext
-function M.setup(ctx) ui, settings = ctx.ui, ctx.settings end
+function M.setup(ctx) ui, settings, log = ctx.ui, ctx.settings, ctx.log end
 
--- A team's name from the game's team view model (FullName, else ShortName).
-local function teamName(team)
-	if type(team) ~= "table" and type(team) ~= "userdata" then return nil end
-	local ok, name = pcall(function() return team.FullName or team.ShortName end)
-	if ok and type(name) == "string" and name ~= "" then return name end
-	return nil
-end
-
--- The ground: from the match details the game passed in, else from the end
--- of the introduction's own Location text ("<match type> - <ground>").
-local function groundName(info, location)
-	local ok, g = pcall(function() return info.groundInfo.groundDisplayName end)
+-- The ground's name from the ground details the game passed in.
+local function groundName(groundInfo)
+	local ok, g = pcall(function() return groundInfo.groundDisplayName end)
 	if ok and type(g) == "string" and g ~= "" then return g end
-	if type(location) == "string" then return location:match(" %- (.+)$") end
 	return nil
 end
 
--- The line: the player's words, then the ground, the teams or nothing.
+-- The line: the player's words, then the ground or nothing.
 -- A name the game did not give is left out; extra spaces are closed up.
-function M.line(words, follow, names)
+function M.line(words, follow, ground)
 	if type(words) ~= "string" or words == "" then return "" end
-	local tail = ""
-	if follow == "ground" then tail = names.ground or ""
-	elseif follow == "teams" and names.home and names.away then tail = names.home .. " v " .. names.away end
+	local tail = follow == "ground" and ground or ""
 	return ((words .. " " .. tail):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
 end
 
--- after NVMPreMatchIntro.populate(self, engine, home, away, matchDetails)
-function M.onEvent(name, vm, _, home, away, info)
-	if name ~= "introFilled" then return end
-	ui.set(vm, "EcTagline", M.line(settings.tagline, settings.follow, {
-		home = teamName(home) or teamName(vm.HomeTeam),
-		away = teamName(away) or teamName(vm.AwayTeam),
-		ground = groundName(info, vm.Location),
-	}))
+-- after NVMPitchCondition.setPitchCondition(self, engine, groundInfo, weatherForecast)
+function M.onEvent(name, vm, _, groundInfo)
+	if name ~= "pitchReportFilled" then return end
+	local ok, why = ui.set(vm, "EcTagline", M.line(settings.tagline, settings.follow, groundName(groundInfo)))
+	if not ok then log("could not set the tagline: " .. tostring(why)) end
 end
 
 return M
