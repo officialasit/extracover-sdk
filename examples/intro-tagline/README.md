@@ -34,8 +34,8 @@ introduction (`NVMPreMatchIntro`) at every match, but shows it only in online
 matches. A line there is never seen offline, though the hook runs and the log
 looks right. Check where the game calls `show()` before you pick a screen.
 
-**Before you rely on it:** the line's place (`Margin="0,0,0,150"`, centred
-just above the pitch report) has not been seen in the game yet. Try it in
-developer mode and move it with the `Margin` in `ui.json`. Another pack that
-changes the same part of `prematchhud.xaml` cannot be installed with this one
-(Extra Cover names it).
+**Its place:** `Margin="0,0,0,185"` puts the line centred between the coin
+toss's coin and the pitch report's header, as seen in game at 2560x1440
+(2026-12-14; 150 overlapped the header). Move it with the `Margin` in
+`ui.json`. Another pack that changes the same part of `prematchhud.xaml`
+cannot be installed with this one (Extra Cover names it).
