@@ -25,7 +25,7 @@
 [![GameBanana: Extra Cover Mods](https://img.shields.io/badge/GameBanana-Extra%20Cover%20Mods-FFB547)](https://gamebanana.com/mods/cats/49896)
 
 **[Quick start](#quick-start)** · **[What you can build](#what-you-can-build)** · **[Tutorial](docs/TUTORIAL.md)** · **[Designing a feature](docs/DESIGNING.md)** · **[Examples](examples/)** · **[Reference](docs/REFERENCE.md)**<br>
-[Finding hooks](docs/FINDING_HOOKS.md) · [Changing a game screen](docs/CHANGING_SCREENS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Porting a mod](docs/PORTING.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
+[Finding hooks](docs/FINDING_HOOKS.md) · [Changing a game screen](docs/CHANGING_SCREENS.md) · [Previewing](docs/PREVIEW.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Porting a mod](docs/PORTING.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -205,6 +205,7 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | `ec-feature agents [folder]` | Add `AGENTS.md` and `CLAUDE.md` to a feature made before `init` wrote them, or refresh them after an SDK update. Your notes below the last line of `AGENTS.md` are kept; an `AGENTS.md` of your own is never overwritten. |
 | `ec-feature trace [folder]` | Save the trace Extra Cover kept while you played in developer mode (each call that reached the feature, what the game passed, what it answered) as `traces/<name>.trace`. `ec-feature test` replays every trace there and fails when an answer or error differs. `--name <name>`, `--old` (the session before), `--from <file>`. |
 | `ec-feature fixture [folder]` | Turn the values `ctx.debug.inspect` wrote to the log while you played into `test/fixtures.lua`, so tests run on what the game really passed. `--all` keeps every value, `--only <labels>`, `--from <log>` reads a log you were sent. |
+| `ec-feature preview [folder]` | What `draw(canvas, dt)` puts on screen, without the game: `preview/index.html` at 1920x1080 with notes (off screen, text wider than its width, caps, errors). `--shot <png>`: a picture by headless Edge or Chrome; scenes in `test/preview.lua`; `--json` for agents. [docs/PREVIEW.md](docs/PREVIEW.md) |
 | `ec-feature screens [name] [folder]` | The game's screens (XAML) and the view model each shows: every property you can bind, with its type; with `game/xaml`, the controls a screen is made of and the bindings that name nothing. `--all` lists every binding. |
 | `ec-feature find <name> [folder]` | Search `game/lua` for a function (where it is defined, called and registered, with the `target` to hook it) or an event (where it is sent and who listens). `--events` lists every event name, `--text` searches plain text, `--all` prints every match. |
 | `ec-feature dev [folder]` | Build, hand the pack to Extra Cover (as a double-click would), and show the feature's log as it grows. While it runs, a save in `src/` reaches the game live (developer mode); `--push` sends `src/` once. |

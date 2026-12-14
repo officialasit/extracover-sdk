@@ -1502,6 +1502,62 @@ try {
     const g2 = LV.gained(lvFile, g1.pos);
     ok(g1.text === 'ok ' && g2.text === '😀', 'a character still being written is read whole, next time');
   }
+  // ec-feature preview: findings, the page, and the command on an example
+  {
+    const Preview = require('../lib/preview.js');
+    const fx = Preview.findings({ scenes: [
+      { name: 'a', boxes: [{ x: 1900, y: 10, w: 100, h: 20, colour: [1, 1, 1, 1] }], texts: [{ x: 10, y: 10, text: 'x'.repeat(80), size: 'small', width: 100, colour: [1, 1, 1, 0] }], images: [] },
+      { name: 'b', boxes: [], texts: [], images: [] },
+      { name: 'c', error: 'boom' },
+      { name: 'd', boxes: Array.from({ length: 64 }, () => ({ x: 0, y: 0, w: 1, h: 1 })), texts: [], images: [{ x: 0, y: 0, w: 10, h: 10, picture: true }] },
+    ] });
+    const of = (sc) => fx.filter((x) => x.scene === sc).map((x) => x.text).join(' | ');
+    ok(/box 1 .* off the 1920x1080 screen/.test(of('a')) && /wider than its width 100/.test(of('a')) && /does not cut it/.test(of('a')) && /fully transparent/.test(of('a')), `preview notes: off screen, wider than its width (not cut), transparent (${of('a')})`);
+    ok(/draws nothing/.test(of('b')) && /error: boom/.test(of('c')) && /64 boxes: the cap/.test(of('d')) && /larger than 512x512/.test(of('d')), `preview notes: nothing drawn, errors, caps, big pictures (${of('b')} | ${of('d')})`);
+    ok(!Preview.findings({ scenes: [{ name: 'ok', boxes: [{ x: 40, y: 40, w: 330, h: 52, colour: [0, 0, 0, 1] }], texts: [{ x: 62, y: 47, text: 'BOUNDARIES 1   WICKETS 0', size: 'small', width: 300, colour: [1, 1, 1, 1] }], images: [] }] }).length, 'corner-tally\'s panel has no notes (its text fits, as in game)');
+    const evil = Preview.page({ scenes: [{ name: '<b>x</b>', boxes: [], texts: [{ x: 0, y: 0, text: '</script><script>alert(1)</script>', size: 'small', width: 10 }], images: [] }] }, { id: 'p<x>' });
+    const scriptPart = evil.slice(evil.indexOf('<script>') + 8, evil.lastIndexOf('</script>'));
+    ok(/Content-Security-Policy" content="default-src 'none'/.test(evil) && !scriptPart.includes('</script') && !evil.includes('<b>x</b>') && evil.includes('&lt;b&gt;x&lt;/b&gt;') && !evil.includes('<title>p<x>'), 'the preview page: strict CSP, a feature\'s text cannot end the script, names are escaped');
+    const one = Preview.page({ scenes: [{ name: 'a', boxes: [], texts: [], images: [] }, { name: 'b', boxes: [], texts: [], images: [] }] }, { single: 1 });
+    ok((one.match(/<canvas /g) || []).length === 1 && one.includes('id="c1"') && one.includes('width: 1920px'), 'a page for one scene (the PNG) holds that scene alone, at 1920x1080');
+    ok(Preview.findBrowser({ EC_BROWSER: 'relative/chrome.exe' }) === null, 'EC_BROWSER must be a full path');
+    const plua = findLua();
+    if (!plua) console.log('  (LuaJIT not found: preview command checks skipped)');
+    else {
+      const pv = path.join(tmp, 'pv-corner');
+      fs.cpSync(path.join(ROOT, 'examples', 'corner-tally'), pv, { recursive: true });
+      let r = spawnSync(process.execPath, [CLI, 'preview', pv, '--json'], { encoding: 'utf8' });
+      let j = null; try { j = JSON.parse(r.stdout); } catch { /* shown below */ }
+      ok(r.status === 0 && j && j.scenes.length === 2 && j.scenes[0].boxes === 2 && j.scenes[0].texts === 1 && !j.findings.length && fs.existsSync(path.join(pv, 'preview', 'index.html')), `preview --json draws corner-tally's two scenes, with no notes (${r.stdout.slice(0, 200)}${r.stderr.slice(0, 200)})`);
+      const html = fs.readFileSync(path.join(pv, 'preview', 'index.html'), 'utf8');
+      ok(html.includes('BOUNDARIES 4   WICKETS 2') && html.includes('four boundaries and two wickets'), 'the page holds what each scene drew');
+      r = spawnSync(process.execPath, [CLI, 'test', pv], { encoding: 'utf8' });
+      ok(r.status === 0 && /4 passed, 0 failed/.test(r.stdout), 'ec-feature test ignores test/preview.lua');
+      fs.writeFileSync(path.join(pv, 'test', 'preview.lua'), 'scene("broken", function() return 1 end)\nscene("throws", function() error("bad scene") end)\n');
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--json'], { encoding: 'utf8' });
+      j = JSON.parse(r.stdout);
+      ok(j.findings.some((x) => x.scene === 'broken' && /did not return the feature/.test(x.text)) && j.findings.some((x) => x.scene === 'throws' && /bad scene/.test(x.text)), 'a scene that returns nothing or throws is a note, not a crash');
+      fs.rmSync(path.join(pv, 'test', 'preview.lua'));
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--json'], { encoding: 'utf8' });
+      j = JSON.parse(r.stdout);
+      ok(j.scenes.length === 1 && j.scenes[0].name === 'as it loads' && j.findings.some((x) => /draws nothing/.test(x.text)), 'no scenes: the feature as it loads (corner-tally shows nothing until something happens)');
+      const tpl = path.join(tmp, 'pv-tpl');
+      cli('init', 'pv-tpl', tpl);
+      r = spawnSync(process.execPath, [CLI, 'preview', tpl], { encoding: 'utf8' });
+      ok(r.status !== 0 && /no "overlay": true/.test(r.stdout + r.stderr), 'a feature with no overlay: preview says what it previews');
+      ok(fs.readFileSync(path.join(tpl, '.gitignore'), 'utf8').includes('preview/'), 'a new feature keeps preview/ out of git');
+      const browser = Preview.findBrowser();
+      if (!browser) console.log('  (no Edge or Chrome: preview --shot not checked)');
+      else {
+        fs.cpSync(path.join(ROOT, 'examples', 'corner-tally', 'test', 'preview.lua'), path.join(pv, 'test', 'preview.lua'));
+        const png = path.join(tmp, 'shot.png');
+        r = spawnSync(process.execPath, [CLI, 'preview', pv, '--shot', png], { encoding: 'utf8', timeout: 180000 });
+        const p1 = path.join(tmp, 'shot-1.png');
+        const head = fs.existsSync(p1) ? fs.readFileSync(p1).subarray(0, 24) : Buffer.alloc(0);
+        ok(r.status === 0 && head.subarray(1, 4).toString() === 'PNG' && head.readUInt32BE(16) === 1920 && head.readUInt32BE(20) === 1080, `--shot writes a 1920x1080 PNG per scene (${r.stdout.slice(-200)})`);
+      }
+    }
+  }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

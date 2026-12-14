@@ -17,6 +17,7 @@
 //   ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]
 //                                   write ui.json edits from your edited copy of a game XAML file
 //   ec-feature screens [name] [folder] the game's screens, their view models and what they bind
+//   ec-feature preview [folder]     what the feature draws, as a page and a PNG, without the game
 //   ec-feature trace [folder] [--name <name>] [--old] [--from <file>]
 //                                   save what reached the feature in the game; test replays it
 //   ec-feature docs [page] [--path]  the SDK's docs: each page and where it is, or one page
@@ -45,6 +46,7 @@ const Find = require('../lib/find.js');
 const Screens = require('../lib/screens.js');
 const Inspect = require('../lib/inspect.js');
 const Fixture = require('../lib/fixture.js');
+const Preview = require('../lib/preview.js');
 const Trace = require('../lib/trace.js');
 const Agents = require('../lib/agents.js');
 const Png = require('../lib/png.js');
@@ -510,6 +512,56 @@ function watchSource(dir, built) {
   } catch (err) { say(`Live reload: cannot watch src/ (${err.message}).`); }
 }
 
+// The mock runner's config for a feature (test and preview): the source as
+// Extra Cover compiles it, its recipe, and the test or scene files to run
+// (absolute paths). Written into `work`; returns the config file.
+function mockConfig(r, work, { names = [], fixtures = false, traces = [], preview = null } = {}) {
+  const cfg = path.join(work, 'config.lua');
+  // the source as Extra Cover compiles it (with its modules), and a map back to src/
+  const inspectFile = path.join(work, 'inspect.lua');
+  fs.writeFileSync(inspectFile, Inspect.SOURCE);
+  const featureFile = path.join(work, 'feature.lua');
+  fs.writeFileSync(featureFile, r.source);
+  fs.writeFileSync(cfg, [
+    'return {',
+    `  feature = ${luaString(featureFile)},`,
+    `  map = { ${(r.map || []).map((m) => `{ file = ${luaString(m.file)}, from = ${m.from}, to = ${m.to} }`).join(', ')} },`,
+    `  data = { ${Object.keys(r.data || {}).sort().map((n) => `[${luaString(n)}] = ${luaString(path.join(r.dir, 'data', n))}`).join(', ')} },`,
+    // decoded pictures, as raw RGBA files in the work folder
+    `  images = { ${Object.keys(r.images || {}).sort().map((n, i) => { const raw = path.join(work, `image-${i}.rgba`); fs.writeFileSync(raw, r.images[n].rgba); return `[${luaString(n)}] = { ${r.images[n].width}, ${r.images[n].height}, ${luaString(raw)} }`; }).join(', ')} },`,
+    `  files = ${r.recipe.files ? 'true' : 'false'},`,
+    `  pictures = ${r.recipe.pictures ? 'true' : 'false'},`,
+    `  fast = ${r.recipe.fast ? 'true' : 'false'},`,
+    `  writes = { ${(r.recipe.writes || []).map((w) => luaString(w)).join(', ')} },`,
+    `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
+    `  settings = { ${Object.entries(r.recipe.settings).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
+    `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
+    `  store = ${r.recipe.store ? 'true' : 'false'},`,
+    `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
+    `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
+    `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
+    `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
+    `  match = ${r.recipe.match ? 'true' : 'false'},`,
+    `  imagesWanted = ${r.recipe.images ? 'true' : 'false'},`,
+    // the controls, as Extra Cover checks a live change (f.setSettings)
+    `  controls = { ${Object.entries(r.recipe.controls || {}).map(([k, c]) => `${k} = { kind = ${luaString(typeof r.recipe.settings[k] === 'number' ? 'number' : typeof r.recipe.settings[k] === 'boolean' ? 'toggle' : c.type || 'choice')}${c.min !== undefined ? `, min = ${luaValue(c.min)}, max = ${luaValue(c.max)}` : ''}${c.choices ? `, choices = { ${c.choices.map((v) => luaString(v)).join(', ')} }` : ''}${c.maxLength ? `, maxLength = ${c.maxLength}` : ''} }`).join(', ')} },`,
+    `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
+    // line hooks by event: whether one of them may answer "return"
+    `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,
+    // how each hook calls the feature, for f.match: where it runs, whether it resets first
+    `  runsIn = ${luaString(r.recipe.runsIn || 'offline')},`,
+    `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true} }`).join(', ')} },`,
+    `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
+    `  tests = { ${names.map((n) => luaString(n)).join(', ')} },`,
+    `  preview = ${preview ? `{ out = ${luaString(preview.out)}, frames = ${preview.frames} }` : 'nil'},`,
+    `  inspect = ${luaString(inspectFile)},`,
+    `  fixtures = ${fixtures ? luaString(path.join(r.dir, 'test', 'fixtures.lua')) : 'nil'},`,
+    `  traces = { ${traces.map((t, i) => { const f = path.join(work, `trace-${i}.lua`); fs.writeFileSync(f, Trace.toLua(t.trace)); return `{ name = ${luaString(`traces/${t.name}`)}, file = ${luaString(f)}, cut = ${t.trace.cut} }`; }).join(', ')} },`,
+    '}',
+  ].join('\n'));
+  return cfg;
+}
+
 const commands = {
   game(sub, ...rest) {
     if (sub !== 'pull') die('Usage: ec-feature game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]');
@@ -752,48 +804,7 @@ const commands = {
     if (replayOnly && !traces.length) die('No traces to replay: traces/ has no .trace file.');
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
     try {
-      const cfg = path.join(work, 'config.lua');
-      // the source as Extra Cover compiles it (with its modules), and a map back to src/
-      const inspectFile = path.join(work, 'inspect.lua');
-      fs.writeFileSync(inspectFile, Inspect.SOURCE);
-      const featureFile = path.join(work, 'feature.lua');
-      fs.writeFileSync(featureFile, r.source);
-      fs.writeFileSync(cfg, [
-        'return {',
-        `  feature = ${luaString(featureFile)},`,
-        `  map = { ${(r.map || []).map((m) => `{ file = ${luaString(m.file)}, from = ${m.from}, to = ${m.to} }`).join(', ')} },`,
-        `  data = { ${Object.keys(r.data || {}).sort().map((n) => `[${luaString(n)}] = ${luaString(path.join(dir, 'data', n))}`).join(', ')} },`,
-        // decoded pictures, as raw RGBA files in the work folder
-        `  images = { ${Object.keys(r.images || {}).sort().map((n, i) => { const raw = path.join(work, `image-${i}.rgba`); fs.writeFileSync(raw, r.images[n].rgba); return `[${luaString(n)}] = { ${r.images[n].width}, ${r.images[n].height}, ${luaString(raw)} }`; }).join(', ')} },`,
-        `  files = ${r.recipe.files ? 'true' : 'false'},`,
-        `  pictures = ${r.recipe.pictures ? 'true' : 'false'},`,
-        `  fast = ${r.recipe.fast ? 'true' : 'false'},`,
-        `  writes = { ${(r.recipe.writes || []).map((w) => luaString(w)).join(', ')} },`,
-        `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
-        `  settings = { ${Object.entries(r.recipe.settings).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
-        `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
-        `  store = ${r.recipe.store ? 'true' : 'false'},`,
-        `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
-        `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
-        `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
-        `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
-        `  match = ${r.recipe.match ? 'true' : 'false'},`,
-        `  imagesWanted = ${r.recipe.images ? 'true' : 'false'},`,
-        // the controls, as Extra Cover checks a live change (f.setSettings)
-        `  controls = { ${Object.entries(r.recipe.controls || {}).map(([k, c]) => `${k} = { kind = ${luaString(typeof r.recipe.settings[k] === 'number' ? 'number' : typeof r.recipe.settings[k] === 'boolean' ? 'toggle' : c.type || 'choice')}${c.min !== undefined ? `, min = ${luaValue(c.min)}, max = ${luaValue(c.max)}` : ''}${c.choices ? `, choices = { ${c.choices.map((v) => luaString(v)).join(', ')} }` : ''}${c.maxLength ? `, maxLength = ${c.maxLength}` : ''} }`).join(', ')} },`,
-        `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
-        // line hooks by event: whether one of them may answer "return"
-        `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,
-        // how each hook calls the feature, for f.match: where it runs, whether it resets first
-        `  runsIn = ${luaString(r.recipe.runsIn || 'offline')},`,
-        `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true} }`).join(', ')} },`,
-        `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
-        `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
-        `  inspect = ${luaString(inspectFile)},`,
-        `  fixtures = ${fixtures ? luaString(path.join(dir, 'test', 'fixtures.lua')) : 'nil'},`,
-        `  traces = { ${traces.map((t, i) => { const f = path.join(work, `trace-${i}.lua`); fs.writeFileSync(f, Trace.toLua(t.trace)); return `{ name = ${luaString(`traces/${t.name}`)}, file = ${luaString(f)}, cut = ${t.trace.cut} }`; }).join(', ')} },`,
-        '}',
-      ].join('\n'));
+      const cfg = mockConfig(r, work, { names: names.map((n) => path.join(testDir, n)), fixtures, traces });
       const run = runLua(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { stdio: 'inherit', timeout: TEST_TIMEOUT_MS });
       if (run.error && run.error.code === 'ETIMEDOUT') die(`Tests stopped after ${TEST_TIMEOUT_MS / 1000} s: look for a loop that never ends.`);
       process.exitCode = run.status === 0 ? 0 : 1;
@@ -837,6 +848,82 @@ const commands = {
     return r;
   },
 
+  // What the feature draws, without the game: preview/index.html (every
+  // scene at 1920x1080 with its findings) and, with --shot, a PNG per scene
+  // by a headless Edge or Chrome. Scenes: test/preview.lua (scene(...)),
+  // else the feature as it loads.
+  preview(...rest) {
+    const shot = option(rest, '--shot');
+    const bg = option(rest, '--background');
+    const framesOpt = option(rest, '--frames');
+    const asJson = flag(rest, '--json');
+    const usage = 'Usage: ec-feature preview [folder] [--shot <file.png>] [--background <screenshot.png>] [--frames N] [--json]';
+    if (rest.some((a) => a.startsWith('--')) || rest.length > 1) die(usage);
+    const frames = framesOpt === null ? 1 : Number(framesOpt);
+    if (!Number.isInteger(frames) || frames < 1 || frames > 600) die('--frames is a whole number from 1 to 600 (draw calls before the picture is taken).');
+    const dir = path.resolve(rest[0] || '.');
+    const r = asJson ? inspect(dir) : commands.check(dir);
+    if (r.problems && r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
+    if (r.uiOnly || !r.recipe.overlay) die('preview draws what draw(canvas, dt) puts on the overlay: this feature has no "overlay": true. (Screen edits in ui.json are not previewed yet.)');
+    if (!r.lua) die('LuaJIT is needed to run the feature: install it and put it on PATH, or set EC_LUAJIT to its full path.');
+    // test/preview.lua: plain Lua, run like a test file (scene(...) instead of test(...))
+    let names = [];
+    const sceneFile = readInside(dir, 'test/preview.lua', LIMITS.test, { optional: true });
+    if (sceneFile) { try { plainLua(utf8(sceneFile, 'test/preview.lua'), 'test/preview.lua'); } catch (err) { die(`  - ${err.message}`); } names = [path.join(dir, 'test', 'preview.lua')]; }
+    let fixtures = false;
+    try { const fx = readInside(dir, 'test/fixtures.lua', LIMITS.fixtures, { optional: true }); if (fx) { Fixture.checkFile(utf8(fx, 'test/fixtures.lua')); fixtures = true; } }
+    catch (err) { die(`  - ${err.message}`); }
+    let background = null;
+    if (bg !== null) {
+      const file = path.resolve(bg);
+      let bytes;
+      try { bytes = fs.readFileSync(file); } catch { die(`--background: cannot read ${file}`); }
+      if (bytes.length > 16 * 1024 * 1024) die('--background: at most 16 MB.');
+      const mime = bytes.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'image/png' : bytes[0] === 0xff && bytes[1] === 0xd8 ? 'image/jpeg' : null;
+      if (!mime) die('--background: a PNG or JPEG screenshot.');
+      background = `data:${mime};base64,${bytes.toString('base64')}`;
+    }
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
+    let result;
+    try {
+      const out = path.join(work, 'preview.json');
+      const cfg = mockConfig(r, work, { names, fixtures, preview: { out, frames } });
+      const run = runLua(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { timeout: TEST_TIMEOUT_MS });
+      if (run.error && run.error.code === 'ETIMEDOUT') die(`preview stopped after ${TEST_TIMEOUT_MS / 1000} s: look for a loop that never ends.`);
+      if (run.status !== 0 || !fs.existsSync(out)) die(`The feature could not be drawn:\n${(run.stdout || '') + (run.stderr || '')}`.trim());
+      result = JSON.parse(fs.readFileSync(out, 'utf8'));
+    } finally {
+      fs.rmSync(work, { recursive: true, force: true });
+    }
+    const list = Preview.findings(result);
+    // preview/ in the feature folder: made from the feature alone, but kept
+    // out of git with game/ (the template's .gitignore)
+    const outDir = path.join(dir, 'preview');
+    fs.mkdirSync(outDir, { recursive: true });
+    const html = path.join(outDir, 'index.html');
+    fs.writeFileSync(html, Preview.page(result, { id: r.recipe.id, background }));
+    const shots = [];
+    if (shot !== null) {
+      const browser = Preview.findBrowser();
+      if (!browser) die('--shot needs Edge or Chrome (or EC_BROWSER set to one, full path). The page is written: preview/index.html');
+      const scenesN = (result.scenes || []).length;
+      const base = path.resolve(shot).replace(/\.png$/i, '');
+      for (let i = 0; i < scenesN; i++) {
+        const one = path.join(outDir, `scene-${i + 1}.html`);
+        fs.writeFileSync(one, Preview.page(result, { id: r.recipe.id, background, single: i }));
+        const png = scenesN === 1 ? `${base}.png` : `${base}-${i + 1}.png`;
+        const s2 = Preview.screenshot(browser, one, png);
+        shots.push({ scene: result.scenes[i].name, png, ok: s2.ok, error: s2.error });
+      }
+    }
+    if (asJson) { process.stdout.write(JSON.stringify({ page: html, shots, findings: list, scenes: (result.scenes || []).map((s) => ({ name: s.name, boxes: (s.boxes || []).length, texts: (s.texts || []).length, images: (s.images || []).length, error: s.error || null, log: s.log || [] })) }, null, 2) + '\n'); return result; }
+    say(`Preview: ${html}`);
+    for (const sc of result.scenes || []) say(`  ${sc.name}: ${(sc.boxes || []).length} box(es), ${(sc.texts || []).length} text(s), ${(sc.images || []).length} image(s)${sc.error ? ' (error)' : ''}`);
+    for (const s2 of shots) say(s2.ok ? `PNG: ${s2.png}` : `No PNG for ${s2.scene}: ${s2.error}`);
+    if (list.length) { say('Findings:'); list.forEach((x) => say(`  - ${x.scene}: ${x.text}`)); } else say('No findings.');
+    say('A guide only: the game\'s fonts and textures are not drawn here. Check the result in game before you ship.');
+    return result;
+  },
   'ui-diff'(file, stockPath, editedPath, folder) {
     if (!file || !stockPath || !editedPath) die('Usage: ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]\n  file: the game path under noesis/workspace/, e.g. hud/prematchhud.xaml');
     if (!Ui.FILE_RE.test(file)) die('The file is a game XAML path under noesis/workspace/ (a-z, 0-9, _ and /, ending .xaml), e.g. hud/prematchhud.xaml');
@@ -1206,6 +1293,8 @@ function help() {
   say('  fixture [folder]     test/fixtures.lua from the values ctx.debug.inspect wrote in the game (--all, --only <labels>, --from <log>)');
   say('  trace [folder]       traces/<name>.trace from what reached the feature in the game (developer mode);');
   say('                       test replays each one (--name <name>, --old, --from <file>)');
+  say('  preview [folder]     what draw(canvas) puts on screen, without the game: preview/index.html with findings');
+  say('                       (--shot <png>: a picture by headless Edge/Chrome; scenes in test/preview.lua; --json)');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
   say('  docs [page]          the SDK\'s docs: every page and where it is, or one page printed (--path)');

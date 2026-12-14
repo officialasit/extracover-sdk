@@ -12,6 +12,7 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [Format](docs/FORMAT.md): the same rules, explained
 - [Finding hook points](docs/FINDING_HOOKS.md): choosing game files, functions, events and anchors
 - [Changing a game screen](docs/CHANGING_SCREENS.md): ec-feature screens, props, a hook and ui.json, step by step
+- [Previewing what a feature draws](docs/PREVIEW.md): ec-feature preview, a page and a PNG of draw(canvas) without the game, with notes; scenes in test/preview.lua
 - [Traces](docs/FORMAT.md#traces-replay-a-match-in-your-tests): ec-feature trace saves what reached the feature in a match you played; ec-feature test replays it
 - [Porting a mod](docs/PORTING.md): turning a hand-installed mod into a feature; patterns for holding a game step and changing one request
 - [Game updates](docs/GAME_UPDATES.md): what survives an update and how to write for it

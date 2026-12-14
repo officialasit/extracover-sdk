@@ -865,7 +865,16 @@ local function game_value(fields, name)
 	return v
 end
 
-local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value, fixtures = fixtures }
+-- scene(name, fn) (ec-feature preview, test/preview.lua): fn sets the
+-- feature up as it should look and returns it (load_feature, then events,
+-- f.setMatch, f.press ...); preview draws it. Ignored by ec-feature test.
+local scenes = {}
+local function scene(name, fn)
+	if type(name) ~= "string" or type(fn) ~= "function" then error('scene("name", function() ... return f end)', 2) end
+	scenes[#scenes + 1] = { name = name, fn = fn }
+end
+
+local api = { scene = scene, test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value, fixtures = fixtures }
 for _, file in ipairs(cfg.tests) do
 	local chunk, err = loadfile(file)
 	if not chunk then print("FAIL " .. file .. ": " .. tostring(err)) os.exit(1) end
@@ -933,6 +942,71 @@ for _, tr in ipairs(cfg.traces or {}) do
 	local ran, list = pcall(chunk)
 	if not ran or type(list) ~= "table" then print("FAIL " .. tr.name .. ": not a trace") os.exit(1) end
 	test(string.format("replay %s (%d calls%s)", tr.name, #list - 1, tr.cut > 0 and string.format(", %d with values cut short", tr.cut) or ""), function() replay(list) end)
+end
+-- ec-feature preview: draw each scene and write what it drew as JSON
+if cfg.preview then
+	local function esc(v) return (v:gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end)) end
+	local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	local function b64(data)
+		local out = {}
+		for i = 1, #data, 3 do
+			local a, b, c = data:byte(i, i + 2)
+			local n = a * 65536 + (b or 0) * 256 + (c or 0)
+			local q = { math.floor(n / 262144) % 64, math.floor(n / 4096) % 64, math.floor(n / 64) % 64, n % 64 }
+			out[#out + 1] = B64:sub(q[1] + 1, q[1] + 1) .. B64:sub(q[2] + 1, q[2] + 1) .. (b and B64:sub(q[3] + 1, q[3] + 1) or "=") .. (c and B64:sub(q[4] + 1, q[4] + 1) or "=")
+		end
+		return table.concat(out)
+	end
+	local json
+	local function isArray(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n == #t end
+	json = function(v)
+		local t = type(v)
+		if t == "number" then return (v ~= v or v == math.huge or v == -math.huge) and "0" or string.format("%.4f", v):gsub("%.?0+$", "") end
+		if t == "boolean" then return tostring(v) end
+		if t == "string" then return '"' .. esc(v) .. '"' end
+		if t == "table" then
+			local out = {}
+			if isArray(v) then for i = 1, #v do out[i] = json(v[i]) end return "[" .. table.concat(out, ",") .. "]" end
+			for k, x in pairs(v) do out[#out + 1] = '"' .. esc(tostring(k)) .. '":' .. json(x) end
+			return "{" .. table.concat(out, ",") .. "}"
+		end
+		return "null"
+	end
+	local MAX_PIXELS = 512 * 512
+	if #scenes == 0 then scene("as it loads", function() return load_feature{} end) end
+	local frames = tonumber(cfg.preview.frames) or 1
+	local results = {}
+	for _, sc in ipairs(scenes) do
+		local res = { name = sc.name, boxes = {}, texts = {}, images = {} }
+		local ok, f = pcall(sc.fn)
+		if not ok then res.error = where(f)
+		elseif type(f) ~= "table" or type(f.draw) ~= "function" then res.error = "the scene did not return the feature (return f)"
+		else
+			local drew
+			local ok2, err = pcall(function() for _ = 1, frames do drew = f.draw(1 / 60) end end)
+			if not ok2 then res.error = where(err) end
+			local n, last = f.faults()
+			if n and n > 0 then res.faults, res.lastFault = n, tostring(last) end
+			res.log = f.log
+			if drew then
+				res.boxes, res.texts = drew.boxes, drew.texts
+				for _, im in ipairs(drew.images) do
+					local e = { x = im.x, y = im.y, w = im.w, h = im.h, alpha = im.alpha, texture = im.texture }
+					local tex = im.picture and im.picture.picture and im.picture.picture.texture
+					if im.picture then
+						e.picture = true
+						if tex and tex.width * tex.height <= MAX_PIXELS then e.pw, e.ph, e.rgba = tex.width, tex.height, b64(tex.pixels) end
+					end
+					res.images[#res.images + 1] = e
+				end
+			end
+		end
+		results[#results + 1] = res
+	end
+	local out = io.open(cfg.preview.out, "wb")
+	out:write(json({ scenes = results }))
+	out:close()
+	os.exit(0)
 end
 if #tests == 0 then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
 
