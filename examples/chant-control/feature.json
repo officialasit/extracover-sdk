@@ -1,0 +1,12 @@
+{
+  "id": "chant-control",
+  "name": "Chant Control",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "The crowd's chants as you like them: off, as the game has them, or more often.",
+  "settings": { "chants": "more" },
+  "controls": {
+    "chants": { "label": "Crowd chants", "choices": ["off", "game", "more"], "help": "off: no chants. game: as the game has them. more: the crowd chants more often" }
+  },
+  "debug": true
+}

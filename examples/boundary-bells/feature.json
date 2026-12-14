@@ -1,0 +1,13 @@
+{
+  "id": "boundary-bells",
+  "name": "Boundary Bells",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Its own sounds in your matches: bells on every boundary, a falling chime on every wicket, and if you like, a wooden tock in place of the bat hit sound.",
+  "settings": { "bells": true, "tock": false },
+  "controls": {
+    "bells": { "label": "Bells and chimes", "help": "A bell on each boundary and a chime on each wicket" },
+    "tock": { "label": "Replace the bat hit sound", "help": "A wooden tock instead of the game's own bat sound when the bat meets the ball" }
+  },
+  "sounds": { "boundary": "boundary.wav", "wicket": "wicket.wav", "tock": "tock.wav" }
+}

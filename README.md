@@ -24,8 +24,8 @@
 [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/zfvrW5uDj9)
 [![GameBanana: Extra Cover Mods](https://img.shields.io/badge/GameBanana-Extra%20Cover%20Mods-FFB547)](https://gamebanana.com/mods/cats/49896)
 
-**[Quick start](#quick-start)** · **[What you can build](#what-you-can-build)** · **[Tutorial](docs/TUTORIAL.md)** · **[Examples](examples/)** · **[Reference](docs/REFERENCE.md)**<br>
-[Finding hooks](docs/FINDING_HOOKS.md) · [Porting a mod](docs/PORTING.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
+**[Quick start](#quick-start)** · **[What you can build](#what-you-can-build)** · **[Tutorial](docs/TUTORIAL.md)** · **[Designing a feature](docs/DESIGNING.md)** · **[Examples](examples/)** · **[Reference](docs/REFERENCE.md)**<br>
+[Finding hooks](docs/FINDING_HOOKS.md) · [Changing a game screen](docs/CHANGING_SCREENS.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Porting a mod](docs/PORTING.md) · [Format](docs/FORMAT.md) · [Compatibility](docs/COMPATIBILITY.md) · [For AI agents](AGENTS.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -46,23 +46,29 @@ safely beside every other mod.
 | React to match moments the game announces (a boundary, a wicket, a delivery) | `events` in `hooks.json`, `onGameEvent` | [boundary-tally](examples/boundary-tally/) |
 | Change what the game does: new arguments, skip a function, replace its result | `prefix` and `postfix` hooks | [steady-hands](examples/steady-hands/) |
 | Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
-| Settings players can change in Extra Cover (slider, switch, list) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
+| Settings players can change in Extra Cover, even while the game runs (slider, switch, list, text, colour) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
+| Read the score and the players | `"match": true`, `ctx.match.get()` | [format](docs/FORMAT.md#the-score-and-the-players) |
+| React to a key or controller button | `"input": ["k"]`, `onInput(name)`, `ctx.input.down(name)` | [format](docs/FORMAT.md#keys-and-buttons) |
 | Show a debug panel while you work (developer mode only) | `"debug": true`, `ctx.debug.set(key, value)` | [reference](docs/REFERENCE.md#ctx) |
+| Test on what the game really passes | `ctx.debug.inspect(value, label)`, then `ec-feature fixture` | [format](docs/FORMAT.md#from-the-game-into-your-tests-inspect-and-fixture) |
+| Turn a match you played into a test | `ec-feature trace`; `test` replays it | [format](docs/FORMAT.md#traces-replay-a-match-in-your-tests) |
 | Play your own sounds (WAV, in matches) | `"sounds"` in feature.json, `ctx.sound.play(name)` | [reference](docs/REFERENCE.md#ctx) |
 | Play, stop and check the game's own sounds | `"sound": true`, `ctx.sound.play(name)`, `stop`, `isPlaying` | [pitch-wind-note](examples/pitch-wind-note/) |
-| Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json` | [pitch-wind-note](examples/pitch-wind-note/) |
+| Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json`; [Changing a game screen](docs/CHANGING_SCREENS.md) walks through it | [intro-tagline](examples/intro-tagline/) |
 | Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff`; with no Lua at all if that is all it does | [pitch-report-accent](examples/pitch-report-accent/) |
 | Split code into modules, ship data files | `src/<name>.lua` + `use("name")`, `data/` + `ctx.data` | [pitch-tips](examples/pitch-tips/) |
 | Keep files on the player's PC | `"files": true`, `ctx.files` (a folder of its own) | [pitch-tips](examples/pitch-tips/) |
 | Make pictures from pixels, read a texture's pixels | `"pictures": true`, `ctx.pictures` | [reference](docs/REFERENCE.md#ctxpictures) |
 | Set a field on a game object, put back automatically | `writes` in `hooks.json`, `ctx.game.set` | [reference](docs/REFERENCE.md#ctx) |
+| Act in the middle of a game function or a local function | `lines` in `hooks.json`, `line(name, ...)` | [format](docs/FORMAT.md#line-hooks) |
 
 Not possible: more than 3 sounds of your own in the game at once, changing the game's native engine
-code, hooking local functions, or reaching files outside the feature's own
+code, editing the game's own lines (a line hook calls the feature at a line instead), or reaching files outside the feature's own
 folder. To find
-the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md);
+the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md); to change a game
+screen, [docs/CHANGING_SCREENS.md](docs/CHANGING_SCREENS.md);
 every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 
 ## Why use it
@@ -85,8 +91,34 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
   other mods ([details](docs/GAME_UPDATES.md)).
 - **Your work, your credit.** You publish on GameBanana yourself; Extra Cover
   shows your name on every install.
-- **Agent-friendly.** [`AGENTS.md`](AGENTS.md) lets Claude, Codex or any coding
-  agent drive the whole workflow.
+- **Agent-friendly.** Every feature folder comes with an `AGENTS.md` (and a
+  `CLAUDE.md` that loads it), so Claude, Codex, Cursor or any coding agent
+  started there designs, tests and builds the feature the right way
+  ([working with a coding agent](#working-with-a-coding-agent)).
+
+## Working with a coding agent
+
+Most features are made with a coding agent. Start it in the feature folder:
+`ec-feature init` put an `AGENTS.md` there (and a `CLAUDE.md` for Claude
+Code), with the workflow, the capability to use for each need and the rules
+a feature must keep. The agent reads the SDK's docs with `ec-feature docs`.
+
+1. `ec-feature game pull`, so the agent can read your own game's files.
+2. Ask for the design first:
+
+   > Read AGENTS.md. I want a feature that plays a short cheer when a batter
+   > reaches 50. Write DESIGN.md first, find the moments in my game files,
+   > and ask me what you need. No code until I agree the design.
+
+3. Agree the design brief, then let it write the code and tests and loop on
+   `ec-feature check` and `ec-feature test`.
+4. Play it with `ec-feature dev`, tell the agent what you saw, and keep a
+   good match as a test with `ec-feature trace`.
+
+[Designing a feature](docs/DESIGNING.md) is the whole method, with the brief
+and recipes for common ideas. A feature made before an SDK update gets the
+newest instructions with `ec-feature agents` (your own notes at the end of
+`AGENTS.md` are kept).
 
 ## Requirements
 
@@ -94,13 +126,13 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 |---|---|
 | [Node.js](https://nodejs.org) 18 or newer | runs the `ec-feature` command |
 | [LuaJIT](https://luajit.org) on `PATH`, or `EC_LUAJIT` set to its full path (the Windows download already has it, in `luajit/`) | runs your tests and checks your code compiles. The game uses **2.1.0-beta3**: newer builds accept syntax it refuses, and `check` warns when it runs on another version ([details](docs/COMPATIBILITY.md#luajit-version)) |
-| Optional: VS Code with the Lua extension | autocomplete for the feature API, from the template's `types/` folder |
+| Optional: VS Code with the Lua extension | autocomplete for the feature API and the test helpers, from the template's `types/` folder |
 | Cricket 26 and [Extra Cover](https://github.com/officialasit/extracover-releases) | to try your feature in the game |
 
 ## Quick start
 
 ```sh
-git clone <this repository> extracover-sdk
+git clone https://github.com/officialasit/extracover-sdk.git
 node extracover-sdk/bin/ec-feature.js init my-feature
 cd my-feature
 node ../extracover-sdk/bin/ec-feature.js check
@@ -142,7 +174,10 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 2. Run `ec-feature submit` in the feature folder. It runs `test`, then, with the
    [GitHub CLI](https://cli.github.com) logged in (`gh auth login`):
    - adds `officialasit` as a collaborator on your repository, so the source
-     can be read and the signed build put back there;
+     can be read and the signed build put back there as a release (GitHub
+     only lets collaborators with write access make releases, so that is the
+     access asked for; nothing else is ever pushed, and you can remove it once
+     your signed build is out);
    - opens a **Signing request** issue on this repository with your repository,
      commit, folder, feature id and version. The issue is public; your code is not.
 
@@ -158,13 +193,21 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | Command | What it does |
 |---|---|
 | `ec-feature init <id> [folder]` | Start a feature from the template. |
-| `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. |
-| `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks. |
+| `ec-feature add <module> [folder]` | Copy a module of the SDK's [library](library/) (timers, saved data with versions, messages between parts) into `src/`. `--list` says what there is. |
+| `ec-feature doctor [folder]` | Is this computer ready: Node.js, LuaJIT (and whether it is the game's version), Extra Cover, the game, developer mode, git, gh, and `game/` in a feature folder. Each missing piece comes with its fix. |
+| `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. `--json` prints one JSON object (problems with file and line) for editors and scripts. |
+| `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks, and replay every trace in `traces/`. `--replay-only` replays the traces alone, as the signing review does. |
 | `ec-feature build [folder]` | `check`, then write `dist/<id>-<version>.c26pack` (unsigned). |
 | `ec-feature submit [folder]` | `test`, then open a signing request on GitHub (see above). |
 | `ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]` | Write `ui.json` edits that turn the game's XAML file into your edited copy. |
 | `ec-feature game pull [folder]` | Your game's Lua (decompiled) and XAML into `game/`, read by the Extra Cover you have installed. `check` then tests hooks and UI edits against them. |
-| `ec-feature dev [folder]` | Build, hand the pack to Extra Cover (as a double-click would), and show the feature's log as it grows. |
+| `ec-feature docs [page]` | The SDK's docs from any folder: each page and where it is, or one page printed (`design`, `reference`, `hooks`, ...). `--path` prints where. |
+| `ec-feature agents [folder]` | Add `AGENTS.md` and `CLAUDE.md` to a feature made before `init` wrote them, or refresh them after an SDK update. Your notes below the last line of `AGENTS.md` are kept; an `AGENTS.md` of your own is never overwritten. |
+| `ec-feature trace [folder]` | Save the trace Extra Cover kept while you played in developer mode (each call that reached the feature, what the game passed, what it answered) as `traces/<name>.trace`. `ec-feature test` replays every trace there and fails when an answer or error differs. `--name <name>`, `--old` (the session before), `--from <file>`. |
+| `ec-feature fixture [folder]` | Turn the values `ctx.debug.inspect` wrote to the log while you played into `test/fixtures.lua`, so tests run on what the game really passed. `--all` keeps every value, `--only <labels>`, `--from <log>` reads a log you were sent. |
+| `ec-feature screens [name] [folder]` | The game's screens (XAML) and the view model each shows: every property you can bind, with its type; with `game/xaml`, the controls a screen is made of and the bindings that name nothing. `--all` lists every binding. |
+| `ec-feature find <name> [folder]` | Search `game/lua` for a function (where it is defined, called and registered, with the `target` to hook it) or an event (where it is sent and who listens). `--events` lists every event name, `--text` searches plain text, `--all` prints every match. |
+| `ec-feature dev [folder]` | Build, hand the pack to Extra Cover (as a double-click would), and show the feature's log as it grows. While it runs, a save in `src/` reaches the game live (developer mode); `--push` sends `src/` once. |
 | `ec-feature log [folder]` | Follow the feature's log live while you play: the last lines first, then new ones as the game writes them, with Extra Cover's own lines about the feature (installs, refusals) merged in. Errors are red, warnings yellow and cost lines dim, a new session is marked, and Ctrl+C prints a summary. `--lines N`, `--grep text`, `--id <id>` (from any folder), `--no-app`. |
 
 Every command exits non-zero on a problem, so they slot straight into CI.

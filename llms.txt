@@ -1,31 +1,42 @@
 # Extra Cover SDK
 
-> Build, test and package Lua "features" for Extra Cover, the Cricket 26 mod manager. A feature is one Lua module plus two JSON files (feature.json, hooks.json); Extra Cover runs it inside the game from hooks on named game functions and from the game's own match events. Zero dependencies: Node.js 18+ and LuaJIT.
+> Build, test and package Lua "features" for Extra Cover, the Cricket 26 mod manager. A feature is one Lua module plus two JSON files (feature.json, hooks.json); Extra Cover runs it inside the game from hooks on named game functions and from the game's own match events. Every example uses the game's real files and functions. Zero dependencies: Node.js 18+ and LuaJIT (`ec-feature doctor` checks both).
 
-Start with the one-page reference; read AGENTS.md before writing code for someone.
+Start with the one-page reference; read AGENTS.md before writing code for someone, and design the feature (docs/DESIGNING.md) before writing it. In a feature folder, `ec-feature docs` lists these pages and where they are on disk, and `ec-feature docs <page>` prints one.
 
 ## Docs
 
 - [Reference](docs/REFERENCE.md): every field, call, answer and limit on one page
-- [Agent instructions](AGENTS.md): workflow, which capability to use, hard rules
+- [Agent instructions](AGENTS.md): workflow, which capability to use, hard rules (every feature folder has a copy)
+- [Designing a feature](docs/DESIGNING.md): the design brief, the lightest capability for each need, recipes for common ideas
 - [Format](docs/FORMAT.md): the same rules, explained
 - [Finding hook points](docs/FINDING_HOOKS.md): choosing game files, functions, events and anchors
+- [Changing a game screen](docs/CHANGING_SCREENS.md): ec-feature screens, props, a hook and ui.json, step by step
+- [Traces](docs/FORMAT.md#traces-replay-a-match-in-your-tests): ec-feature trace saves what reached the feature in a match you played; ec-feature test replays it
 - [Porting a mod](docs/PORTING.md): turning a hand-installed mod into a feature; patterns for holding a game step and changing one request
 - [Game updates](docs/GAME_UPDATES.md): what survives an update and how to write for it
 - [Tutorial](docs/TUTORIAL.md): a first feature, end to end
 - [Compatibility](docs/COMPATIBILITY.md): versions and what counts as breaking
+- [Troubleshooting](docs/TROUBLESHOOTING.md): what each `check`, `test` and install message means and the fix
 
 ## Examples
 
 - [boundary-tally](examples/boundary-tally/): game events, saved data, a switch
-- [steady-hands](examples/steady-hands/): prefix and postfix hooks, a slider
-- [over-pace](examples/over-pace/): one feature over two game files
+- [steady-hands](examples/steady-hands/): prefix and postfix hooks (a bigger catching circle), a slider and a switch
+- [over-pace](examples/over-pace/): one feature over two game files (the over rules and the score bar)
 - [corner-tally](examples/corner-tally/): drawing on screen from game events
 - [pitch-tips](examples/pitch-tips/): modules, data files, a folder of its own
+- [intro-tagline](examples/intro-tagline/): your own line on a game screen (props, a view model's own function, a bound TextBlock), walked through in docs/CHANGING_SCREENS.md
+- [pitch-wind-note](examples/pitch-wind-note/): a game sound, a value shown in a game screen
+- [pitch-report-accent](examples/pitch-report-accent/): an interface (XAML) edit only
+- [extra-reviews](examples/extra-reviews/): a line hook inside a game function (DRS reviews per innings), with a slider
+- [chant-control](examples/chant-control/): game fields with ctx.game.set, an optional hook, the debug panel, a list setting
+- [boundary-bells](examples/boundary-bells/): sounds of its own, replacing the game's bat sound, an optional hook
 - [template](template/): what `ec-feature init` creates
+- [library](library/): reviewed modules `ec-feature add` copies into a feature (timers, versioned saved data, messages between parts)
 
 ## Optional
 
 - [Resources](docs/RESOURCES.md): Lua, LuaJIT and XAML references
-- [Types](template/types/extracover.lua): Lua Language Server definitions of the API
+- [Types](template/types/extracover.lua): Lua Language Server definitions of the API; [test types](template/types/extracover-test.lua) for the test helpers
 - [Changelog](CHANGELOG.md)

@@ -1,0 +1,42 @@
+name: Capability request
+description: Something features cannot do yet, and the shape it could take
+labels: [capability]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A capability needs code in Extra Cover as well as in the SDK, so it is agreed here first.
+        Check docs/PORTING.md ("What a feature cannot do") and the patterns there: some needs are already covered.
+  - type: textarea
+    id: feature
+    attributes:
+      label: The feature that needs it
+      description: What it does for players. A link to its repository or a port helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you tried with the SDK as it is
+      description: Hooks, patterns or workarounds, and where each falls short.
+    validations:
+      required: true
+  - type: textarea
+    id: shape
+    attributes:
+      label: The shape you would like
+      description: The fields in feature.json or hooks.json, the ctx calls or answers, and a short example of a feature using them.
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: What could go wrong
+      description: Could it change play online or in ranked matches, keep game objects too long, touch files, or slow the game? How would a reviewer check it?
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Game build and SDK version
+      description: Output of `ec-feature --version`, and the game build you looked at.

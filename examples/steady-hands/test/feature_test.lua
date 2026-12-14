@@ -1,28 +1,39 @@
 -- f.prefix / f.postfix return the answer Extra Cover would act on (or nothing).
 
-test("eases the difficulty by the chosen amount", function()
-	local f = load_feature{ settings = { help = 0.5 } }
-	local verb, self, d = f.prefix("chance", {}, 0.8)
-	expect_eq(verb, "args")
-	expect_near(d, 0.4)
+test("the circle is bigger by the chosen amount", function()
+	local f = load_feature{ settings = { bigger = 0.5 } }
+	local verb, scale = f.postfix("circle", { n = 1, 1 })
+	expect_eq(verb, "replace")
+	expect_near(scale, 1.5)
+	local _, perk = f.postfix("circle", { n = 1, 1.2 })
+	expect_near(perk, 1.8, 1e-9, "a Safe Hands circle grows too")
 end)
 
 test("0 leaves the game alone", function()
-	local f = load_feature{ settings = { help = 0 } }
-	expect_eq(f.prefix("chance", {}, 0.8), nil)
+	local f = load_feature{ settings = { bigger = 0 } }
+	expect_eq(f.prefix("circle", {}), nil)
+	expect_eq(f.postfix("circle", { n = 1, 1 }), nil)
 end)
 
-test("the result never falls below the floor", function()
-	local f = load_feature()
-	local verb, p = f.postfix("chance", { n = 1, 0.01 })
-	expect_eq(verb, "replace")
-	expect_eq(p, 0.05)
-	expect_eq(f.postfix("chance", { n = 1, 0.6 }), nil, "a normal result stands")
+test("the same circle for every fielder skips the game's own function", function()
+	local f = load_feature{ settings = { bigger = 0.25, everyone = true } }
+	local verb, scale = f.prefix("circle", {})
+	expect_eq(verb, "skip")
+	expect_near(scale, 1.25)
+	expect_eq(f.postfix("circle", { n = 1, 1.25 }), nil, "and the postfix does not grow it again")
 end)
 
 test("anything unexpected leaves the game alone", function()
-	local f = load_feature()
-	expect_eq(f.prefix("chance", {}, "hard"), nil)
-	expect_eq(f.postfix("chance", { n = 0 }), nil)
+	local f = load_feature{ settings = { bigger = 0.5 } }
+	expect_eq(f.postfix("circle", { n = 0 }), nil)
+	expect_eq(f.postfix("circle", { n = 1, "big" }), nil)
+	expect_eq(f.postfix("circle", { n = 1, -1 }), nil)
 	expect_eq(f.errors(), 0)
+end)
+
+test("outside an offline match the game's own circle stands", function()
+	local f = load_feature{ settings = { bigger = 0.5, everyone = true } }
+	f.match{ offline = false }
+	expect_eq(f.prefix("circle", {}), nil)
+	expect_eq(f.postfix("circle", { n = 1, 1 }), nil)
 end)

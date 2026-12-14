@@ -1,58 +1,91 @@
 # Instructions for coding agents
 
-You are helping someone build an Extra Cover feature with this SDK. Read
-[docs/REFERENCE.md](docs/REFERENCE.md) first: it is every field, call and
-limit on one page. [docs/FORMAT.md](docs/FORMAT.md) explains the same rules,
-[docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md) how to choose game functions,
-[docs/PORTING.md](docs/PORTING.md) how to turn an existing mod into a feature,
-and [examples/](examples/) has small complete features to copy from.
+You are helping someone build an Extra Cover feature with this SDK. A
+feature lives in a folder of its own, made by `ec-feature init`, which puts
+these instructions there too, as `AGENTS.md` (with a `CLAUDE.md` that loads
+it); `ec-feature agents` adds them to a feature made before that. Changing
+the SDK itself instead: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Read [docs/REFERENCE.md](docs/REFERENCE.md) first: it is every field, call and
+limit on one page. [docs/DESIGNING.md](docs/DESIGNING.md) is how to design a
+feature before writing it, [docs/FORMAT.md](docs/FORMAT.md) explains the
+rules, [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md) how to choose game
+functions, [docs/CHANGING_SCREENS.md](docs/CHANGING_SCREENS.md) how to change
+a game screen (XAML), [docs/PORTING.md](docs/PORTING.md) how to turn an
+existing mod into a feature, and [examples/](examples/) has small complete
+features to copy from. From any folder, `ec-feature docs` lists these pages
+and where each is, and `ec-feature docs <page>` prints one.
 
 ## Workflow
 
 1. `ec-feature init <id>` (or work in the existing feature folder).
-2. Work out with the person what the feature should do, then pick the
-   capabilities it needs (table below). Ask before using `prefix`/`postfix`,
+2. **Design before code** (`ec-feature docs design`). Work out with the
+   person what the player sees and when, find those moments in their game
+   files (step 3), and pick the lightest capabilities that do it (table
+   below). Write the design brief as `DESIGN.md` and get their yes before
+   writing code. Ask before using `prefix`/`postfix`, line hooks,
    `runsIn: "anywhere"` or `store`: each gets a closer signing review.
 3. Get **their** game files with `ec-feature game pull` (Extra Cover and the
    game on their PC; it fills `game/lua` and `game/xaml`, never committed).
-   Find the functions to hook there (docs/FINDING_HOOKS.md). Copy anchor lines
+   Find the functions to hook there (`ec-feature docs hooks`); `ec-feature find <name>` says
+   where a function is defined, called and registered, or who sends an event; `ec-feature screens`
+   says which screen shows which view model and what it can bind (for `props` and ui.json). Copy anchor lines
    exactly; `check` then verifies every anchor and target against `game/lua`.
    If you cannot see the game files, ask for the relevant ones; never guess
    names.
 4. Write `src/feature.lua` against the module interface, and tests in
    `test/*_test.lua` that stand in for the game with plain tables and cover
    the behaviour, including the "do nothing" paths.
-5. Loop until clean: `ec-feature check`, then `ec-feature test`.
+5. Loop until clean: `ec-feature check` (or `check --json`: `problems` carry `file` and `line`), then `ec-feature test`. `ec-feature doctor` says what this computer is missing; `ec-feature docs troubleshooting` explains each message.
 6. `ec-feature dev` (or `build`), and tell the person to confirm it in Extra
    Cover (developer mode on), play, and report what they saw; `dev` shows the
-   feature's log (`%TEMP%\extracover-feature-<id>.log`) as it grows.
+   feature's log (`%TEMP%\extracover-feature-<id>.log`) as it grows. While it
+   runs, saves to `src/` reach the game live (`ec-feature dev --push` sends
+   once): iterate without restarting the game. feature.json or hooks.json
+   changes need `dev` again.
+7. When something the person saw is wrong, write a failing test for it
+   first, then fix it. After a match that went right, `ec-feature trace`
+   keeps it as a test that `ec-feature test` replays.
 
 ## Which capability
 
+Examples are folders in the SDK's `examples/` (`ec-feature docs examples`
+says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
+
 | The feature needs to | Use | Example |
 |---|---|---|
-| Run as the game runs | an `update` hook | template |
-| Know when something happens (a call it can hook) | an `event` hook, `reset` on the match start | template |
+| Run as the game runs | an `update` hook | the template |
+| Know when something happens (a call it can hook) | an `event` hook, `reset` on the match start | the template |
 | React to a match moment the game announces | `events` in hooks.json, `onGameEvent` | boundary-tally |
 | Change a function's arguments or skip it | a `prefix` hook | steady-hands |
 | Change what a function returns | a `postfix` hook | steady-hands |
+| Act in the middle of a function, in a `local function`, or flip a flag the game sets | a line hook (`lines` in hooks.json, `line(name, ...)`); `canReturn` only if it must end the function; `check` prints where it landed | extra-reviews |
 | Hooks in more than one game file | `more` in hooks.json | over-pace |
-| Settings the player can change | `controls` in feature.json | steady-hands, boundary-tally |
+| Settings the player can change (live, also text and colour) | `controls` in feature.json; `onSettings` | steady-hands, boundary-tally |
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
 | Play one of the game's own sounds | `"sound": true`, `ctx.sound.play(name)` | pitch-wind-note |
+| Play sounds of its own, or replace one of the game's | `sounds` in feature.json (WAVs in `data/`), `ctx.sound.play(name)`; a `prefix` answering `"skip"` on the function that plays the game's | boundary-bells |
+| Read the score and players | `"match": true`, `ctx.match.get()` (any field may be nil); tests use `f.setMatch` | docs/FORMAT.md |
+| React to keys or controller buttons | `"input"` in feature.json (up to 8 names), `onInput(name)`, `ctx.input.down(name)`; tests use `f.press` / `f.hold` | docs/FORMAT.md |
+| See what it is doing while you play | `"debug": true`, `ctx.debug` rows and notes (developer mode only) | chant-control |
+| Test on what the game really passes | `ctx.debug.inspect(value, label)` while playing, then `ec-feature fixture`; tests read `fixtures` | docs/FORMAT.md |
+| Keep a match the person played as a test | `ec-feature trace` after they play in developer mode; `test` replays `traces/` | docs/FORMAT.md |
 | Show a value in one of the game's screens | `props` in hooks.json + `ctx.ui.set(vm, name, value)` + a `{Binding EcName}` in ui.json | pitch-wind-note |
 | Act online, ranked or co-op | `"runsIn": "anywhere"`, only if it cannot change play | boundary-tally |
 | Change the game's interface (XAML) | `ui.json` edits from `ec-feature ui-diff` (never a whole game file); no hooks.json or src/ if that is all | pitch-report-accent |
 | Split the code into modules | `src/<name>.lua`, loaded with `use("name")`; each compiles on its own | pitch-tips |
+| Timers, versioned saved data, messages between parts | `ec-feature add timers` / `saved` / `bus` (the SDK's library, copied into `src/`) | library/ |
 | Ship data with the feature (tables, text) | files in `data/`, read with `ctx.data.read(name)` | pitch-tips |
 | Keep files on the player's PC (records, caches, files the player edits) | `"files": true`, `ctx.files` (its own folder only) | pitch-tips |
-| Make a picture from pixels, or read a texture's pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | REFERENCE.md |
-| Set a field on a game object | `writes` in hooks.json + `ctx.game.set(obj, field, value)`; put back at reset | REFERENCE.md |
-| Use a game module the hooked files do not import | `imports` in hooks.json (never call `import` yourself) | REFERENCE.md |
+| Make a picture from pixels, or read a texture's pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | docs/REFERENCE.md |
+| Set a field on a game object | `writes` in hooks.json + `ctx.game.set(obj, field, value)`; put back at reset | chant-control |
+| Use a game module the hooked files do not import | `imports` in hooks.json (never call `import` yourself) | docs/REFERENCE.md |
 
-It **cannot** add its own sound files, change native engine code, hook
-local functions, or reach files outside its own folder. Say so rather than
+It **cannot** bring more than 3 sounds of its own, change sound banks,
+native engine code or game data archives, edit game lines (a line hook only
+calls the feature and acts on its answer), replace a whole game file, or reach files outside its own
+folder (the full list: docs/PORTING.md, "What a feature cannot do"). Say so rather than
 attempting a workaround. Pictures it makes from pixels (`ctx.pictures`) are
 the way to show its own art.
 
@@ -61,7 +94,7 @@ the way to show its own art.
 - Never use `io`, `os`, `ffi`, `debug`, `require`, `package`, `load*`,
   `dofile`, `getfenv`, `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`,
   `collectgarbage`, `newproxy`, `module`, the game loader's `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`, `import`, `register`, `importGameSpecific`, `loadTemp`, `reloadPackages`, `reloadPackage`, `unloadPackage`, `addPackage`, `loadDataFile`, `registerOnReload`, `createTempLoadedTable`, `destroyTempLoadedTable`, `hasTempLoadedTable`, `popTempClassesTable`,
-  `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites` or `__ecFeatureDebug`, and never try to reach them
+  `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites`, `__ecFeatureDebug` or `__ecLines`, and never try to reach them
   another way: not as fields (`x.io`, `x["os"]`), not through game modules,
   metatables or names built from strings. Log with `ctx.log`.
 - The restricted environment catches mistakes; the signing review is the
@@ -93,8 +126,8 @@ the way to show its own art.
 - Lua 5.1 plus `bit` (LuaJIT 2.1.0-beta3): no operators or keywords from
   newer Lua or newer LuaJIT (`&`, `|`, `~`, `//`, `!=`, `continue`).
   `ec-feature check` compiles with the game's dialect when your LuaJIT matches.
-- One file, plain Lua text: no `#` first line, no byte 27 (write `"\27"`).
-- Write for game updates ([docs/GAME_UPDATES.md](docs/GAME_UPDATES.md)):
+- Each source file is plain Lua text: no `#` first line, no byte 27 (write `"\27"`).
+- Write for game updates (docs/GAME_UPDATES.md):
   anchor on real names and strings, mark hooks the feature can live without
   `"optional": true`, and check the type of every argument and result you use.
 - Never invent hook targets: each must be defined exactly once in the real
@@ -107,5 +140,5 @@ the way to show its own art.
 
 `ec-feature check` and `ec-feature test` pass, the tests cover the feature's
 behaviour (not just that it loads), every game name came from the person's
-game files, and the person has the built `.c26pack` with instructions to try
-it in developer mode.
+game files, `DESIGN.md` says what was built, and the person has the built
+`.c26pack` with instructions to try it in developer mode.

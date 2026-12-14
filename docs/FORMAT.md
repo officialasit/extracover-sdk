@@ -24,6 +24,7 @@ code, [examples/](../examples/).
 | `controls` | no | Up to 16 settings players may change in Extra Cover (see *Settings players can change*). |
 | `store` | no | `true` gives your code `ctx.store`, a few values kept between sessions (see *Remembering things*). |
 | `overlay` | no | `true` lets your code draw on screen (see *Drawing on screen*). |
+| `images` | no | `true` lets `draw` show pictures with `canvas.image` (needs `overlay`). |
 | `sound` | no | `true` gives your code `ctx.sound`, to play the game's own sounds (see *Playing the game's sounds*). |
 
 ### Drawing on screen
@@ -47,6 +48,24 @@ bar and the middle of the screen, and cheap (it runs every frame); never
 keep `canvas`. A feature that only draws needs no hooks: set `file` to
 `sim/hud/emotesdisplay_hud.lua` and `hooks` to `[]`. In tests, `f.draw(dt)`
 runs one frame and returns what was drawn.
+
+With `"images": true` in feature.json (beside `"overlay": true`), pictures
+too, 16 a frame: one of the game's own UI textures by its name in the
+game's `uitextures` table (`intermediatelua/convant/uitextures.lua` in
+`game/lua`, the names before `= { texture = ... }`), or a picture your
+feature made with `ctx.pictures`:
+
+```lua
+canvas.image("BowlingHUD_RightPanel", 1500, 40, 213, 195)        -- the game's own
+canvas.image(logo, 40, 100, 64, 64, { alpha = 0.8 })              -- your picture, once ready
+```
+
+`w` and `h` are the size it is drawn at. A picture may cover boxes and text
+drawn in the same place. `canvas.image` was seen working in game on
+2026-12-13 and is on in Extra Cover from that release. An older Extra Cover
+returns `false` and "not switched on" (draw so that the feature still reads
+well without it); `load_feature{ images = false }` tests that case.
+Without `"images": true` it returns `false` and says so.
 
 ### Remembering things
 
@@ -99,6 +118,51 @@ In tests, `f.playing()` lists your sounds still playing, `f.finishSound(name)`
 ends one as the game would, and `f.gameSound(name, true)` pretends the game is
 playing a sound of its own.
 
+### The score and the players
+
+With `"match": true`, `ctx.match.get()` returns the match as the score bar
+reads it: a fresh table each time, `nil` outside a match.
+
+```lua
+local m = ctx.match.get()
+if m and m.striker then
+  canvas.text(40, 40, m.striker.name .. " " .. (m.striker.runs or 0) .. " (" .. (m.striker.balls or 0) .. ")")
+end
+```
+
+Fields: `innings`, `overs` (completed), `balls` (legal balls this over),
+`runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`, and
+`striker`, `nonStriker` and `bowler` with their names and figures. Any of them
+can be `nil` (a game update can move one), so check before you use them. In
+tests, `f.setMatch{ ... }` sets what it returns.
+
+### Keys and buttons
+
+A feature can react to up to 8 keys or controller buttons, named in
+`feature.json`:
+
+```json
+"input": ["k", "triangle"]
+```
+
+```lua
+function M.onInput(name)                   -- each press, during a match
+  if name == "k" then showTable = not showTable end
+end
+function M.draw(canvas)
+  if ctx.input.down("triangle") then ... end   -- held right now
+end
+```
+
+Keyboard `a`-`z`, `0`-`9` and `F1`-`F12`; on a pad `cross`, `circle`,
+`square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`. Extra Cover reads
+them once a frame during a match, from the game's own keyboard and pad, so
+the game still gets every press too: pick keys the game does not use at that
+moment (a toggle on `k` is fine; `cross` while batting plays a shot as well).
+`start` is the game's pause and cannot be named. The review checks what each
+does is plain to the player. In tests, `f.press("k")` presses one and
+`f.hold("triangle", true)` holds one.
+
 ### A debug panel
 
 With `"debug": true`, `ctx.debug` shows what your feature is doing in a panel
@@ -121,6 +185,85 @@ hides the panel, `ctx.debug.on()` says whether the panel is built in. The panel
 is built only while developer mode is on in Extra Cover: players never see
 it, and `ctx.debug` does nothing for them, so you can leave the calls in. Several
 features' panels stack. In tests, `f.debug()` returns its rows and notes.
+
+#### From the game into your tests: inspect and fixture
+
+`ctx.debug.inspect(value, label)` writes a value to the feature's log as Lua
+text, tables and all (6 levels deep, 100 entries a table, 6000 characters),
+with a game class's name as a comment. It writes again only when the value
+changes, so it can sit in `update`:
+
+```lua
+function M.postfix(name, args)
+  if ctx.debug.inspect then                -- nil on an older Extra Cover
+    ctx.debug.inspect(args[1], "batter")   -- what the game passed, as Lua
+  end
+end
+```
+
+`check` notes a call that is not guarded like this.
+
+Play a match in developer mode, then run `ec-feature fixture`: it reads the
+log and writes `test/fixtures.lua`, the last value of each label (`--all`:
+every distinct value). Tests read it as `fixtures`:
+
+```lua
+test("works on a real batter", function()
+  local f = load_feature{}
+  expect_eq(f.prefix("getScale", { fixtures.batter }), "skip")
+end)
+```
+
+Functions and the game's own objects (userdata) cannot be written down: they
+are `nil` there, with a comment saying what was. Inspect a field of such an
+object (`obj.runs`) instead. Running `fixture` again refreshes the labels in
+the log and keeps the others; it never replaces a `test/fixtures.lua` you
+wrote yourself. Like the rest of `ctx.debug`, inspect writes nothing for
+players. In tests, `f.inspected("batter")` is the text it wrote.
+
+#### Traces: replay a match in your tests
+
+While developer mode is on, Extra Cover keeps a trace of a feature you built
+yourself (never a signed one): each call that reached it, with what the game
+passed and what the feature answered. That covers setup, resets, events,
+game events, input, prefix, postfix and line calls, but not `update` or
+`draw`. It keeps 25 calls of each kind a match and starts a fresh trace
+each session. Nothing in the feature changes for it.
+
+After a match, run `ec-feature trace`. It copies the trace into
+`traces/<date and time>.trace` (`--name first-test` names it, `--old` takes
+the session before). From then on `ec-feature test` replays every trace in
+`traces/`: the same calls, in order, with the same arguments. It fails when
+an answer or an error differs from the game's:
+
+```
+  FAIL replay traces/first-test.trace (212 calls): 2 of 212 calls differ from the game:
+  #41 prefix getScale: answered { "skip", 0.8, n = 2 }, in the game false
+  #97 event ballBowled: an error now, none in the game: onEvent: src/feature.lua:30: ...
+```
+
+So a match you played becomes a test. A change that makes the feature act
+differently on what the game really passed shows up before you play again.
+Keep a trace once the feature behaves as you want. After you change its
+behaviour on purpose, take a new one.
+
+Commit your traces: the signing review reads `traces/` and, once the code
+has been read, replays them on the exact code it signs. A trace of the
+version you submit, from a real match, is the best evidence that the feature
+does what it says. For a feature with prefix, postfix or line hooks, expect
+to be asked for one. `ec-feature test --replay-only` runs the replay alone,
+as the review does: no test file runs.
+
+What a trace holds, and what it does not:
+- Values, as `ctx.debug.inspect` writes them: tables 6 levels deep, 100
+  entries a table, 6000 characters. Functions and the game's own objects
+  are `nil`, so code that calls a method of a game object (`obj:method()`)
+  fails in a replay. Read fields where you can (they replay), or test that
+  code with plain tables.
+- Only the calls. What the feature reads by itself (`ctx.match`, the store,
+  files, time) is the test's, not the game's.
+- What the game passed, such as team and player names. Keep the traces in
+  your repository only if you are happy to share that.
 
 ### Your own sounds
 
@@ -159,6 +302,8 @@ setting's own value is the default.
 | a number | a slider | `label`, `min`, `max`, optional `step`. The default must be inside `min`–`max`. |
 | `true`/`false` | a switch | `label` |
 | text | a list | `label`, `choices`: 2–12 texts, each once, including the default |
+| text | a text box | `label`, `"type": "text"`, optional `maxLength` (1–64, default 32; the default must fit) |
+| `"#RRGGBB"` | a colour picker | `label`, `"type": "colour"` |
 
 Every control may have a `help` line. Labels are up to 40 characters and help
 up to 160, of letters, digits, spaces and `. , ' ( ) % & / + ? ! : -`.
@@ -173,8 +318,24 @@ up to 160, of letters, digits, spaces and `. , ' ( ) % & / + ? ! : -`.
 
 A player's choice reaches your code in `ctx.settings`, like any setting.
 Extra Cover only ever passes a value inside the control (a number in range,
-`true`/`false`, one of the choices), so make sure every value in range is
-safe: the signing review checks it.
+`true`/`false`, one of the choices, text up to `maxLength` with no control or
+line characters, a `#RRGGBB` colour), so make sure every value in range is
+safe: the signing review checks it. Treat a text box's value as text: show
+it, compare it, never build code, a path or a pattern from it.
+
+`ctx.colour(hex, alpha)` (there only when the feature has a colour control)
+turns a colour setting into what canvas takes:
+
+```lua
+canvas.box(40, 40, 200, 8, ctx.colour(ctx.settings.tint, 0.8))
+```
+
+**Changed while the game runs.** A player can change settings without
+closing Cricket 26. The game takes them at the next match: before your
+`reset`, `ctx.settings` already holds the new values and `onSettings(settings)`
+is called (only when something changed). Read `ctx.settings` when you use a
+value rather than copying it once in `setup`, or copy it again in
+`onSettings`. Tests: `f.setSettings{ key = value }`, then `f.reset()`.
 
 ### Files of its own
 
@@ -201,11 +362,12 @@ file system and frees every picture at the feature's reset.
 | Field | Required | Rule |
 |---|---|---|
 | `file` | yes | One game Lua file, as its path in the game's gameplay scripts: `a-z`, `0-9`, `_` and `/`, ending `.lua`, at most 120 characters. |
-| `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line, up to 160 characters); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
-| `hooks` | yes | 1–16 hooks, below. |
-| `more` | no | Up to 3 further game files, each `{ "file", "anchors", "hooks" }` with the same rules. Each file appears once, and all files together hold at most 16 hooks. |
+| `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line or part of one, up to 160 characters; it is found anywhere in the file, so a long signature needs only its distinctive start); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
+| `hooks` | yes | 1–48 hooks, below (may be empty, or left out, when the file has line hooks). |
+| `lines` | no | 1–16 line hooks: calls to your code at one line **inside** a game function (see *Line hooks*). |
+| `more` | no | Up to 11 further game files (12 in all), each `{ "file", "anchors", "hooks", "lines" }` with the same rules. Each file appears once, and all files together hold at most 48 hooks and 16 line hooks. |
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
-| `props` | no | Up to 4 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
+| `props` | no | Up to 8 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
 
 ### Game events
 
@@ -245,9 +407,74 @@ A hook:
 | `call` | `"update"`: calls `update(dt, ...)`. `"event"`: calls `onEvent(event, ...)`. `"prefix"` (with `when: "before"`): calls `prefix(event, ...)`, which may change the call. `"postfix"` (with `when: "after"`): calls `postfix(event, results, ...)`, which may change the results. See *Changing what the game does* below. |
 | `event` | For `event`, `prefix` and `postfix` hooks: a name of letters and digits, passed to your function so one function can serve several hooks. |
 | `reset` | Optional `true`: call `reset()` first (put it on the hook that starts a match). |
-| `optional` | Optional `true`: if a game update removes this function, leave this hook out and keep the rest of the feature working, instead of the whole feature needing an update. |
+| `optional` | Optional `true`: the feature works without this hook. If a game update removes its function, the hook is left out and the rest of the feature keeps working, instead of the whole feature needing an update. Its errors are its own: 25 switch off only this hook until the next match, where any other hook's errors count for the whole feature. |
+| `runsIn` | Optional `"anywhere"`: this hook also runs outside an ordinary offline match, in menus, the front end and while a match is set up. If it changes play, ask `ctx.offline(matchInData)` first. It runs in every mode, online included, players are told so, and the review reads it closely. |
 
 The same target can be hooked once `before` and once `after`.
+
+### Line hooks
+
+A hook runs before or after a **whole** game function. When what you need
+happens in the middle of one (a value the game works out and then uses, a
+step in a `local function`, a flag it sets and never shows), hook that
+**line** instead:
+
+```json
+"lines": [
+  {
+    "at": "local var_4_8 = arg_4_2:getOffer()",
+    "side": "after",
+    "target": "CareerOffer.respond",
+    "locals": ["var_4_8", "arg_4_1"],
+    "event": "offer"
+  }
+]
+```
+
+| Field | Rule |
+|---|---|
+| `at` | Text of one line of the game file (1–160 characters, may be part of the line). The numbers in numbered names are ignored when matching, their kind is not: `var_4_8` matches any `var_N_M`, never an `arg_`. A name written twice must be the same local both times. It matches whole words at its ends: `score = 1` is not found in `highscore = 10`. |
+| `side` | `"before"` or `"after"` that line. |
+| `target` | Optional. The function the line is in, named as for hooks. With it, `at` must be found exactly once **inside that function**; without it, exactly once in the whole file (how a line in a `local function`, which has no name you can target, is reached). |
+| `locals` | Up to 8 numbered names (`var_4_8`, `arg_4_1`, `iter_2_0`) your code gets, in this order. Each must appear in `at`, or be an argument of the `target` (`arg_N_K`: K is its position, 0 first). Nothing else: your code sees only what the line itself uses. |
+| `event` | A name of letters and digits, passed first so one `line` function can serve several line hooks. |
+| `canReturn` | Optional `true`: `line` may also answer `"return"` and end the function there. Needs a `target`, and the line must be in the target itself, not in a function written inside it. |
+| `optional`, `runsIn` | As for hooks. |
+
+Your module's `line(name, ...)` gets the event and the locals, and answers:
+
+| Return | Effect |
+|---|---|
+| nothing | The game carries on as it would without you. |
+| `"set", v1, v2, ...` | The listed locals get these values, in order (only as many as you give). |
+| `"return", r1, ...` | Only with `canReturn`: the function returns these values now. |
+
+Anything else, an error, a feature switched off, or a match the feature may
+not act in: the game carries on as stock. To flip one flag the game sets,
+hook the line that sets it, `after`, and answer `"set", true`.
+
+What to know:
+
+- `before` a line that declares a local (`local var_4_8 = ...`) is refused
+  for that local: it does not exist yet. Use `after`.
+- The numbers in names change between game builds; Extra Cover finds the
+  line with them ignored and maps your locals by their position on it, so a
+  renumbering alone changes nothing. If the line itself changes, the feature
+  needs an update (or the line hook is left out, if `optional`).
+- Hook a line where a statement ends (`after`) or starts (`before`): not
+  after a `return`, `break` or `goto`, not after a line that runs on (ends in
+  `{`, `(`, `,`, `=`, an operator, `and`/`or`), and not before a line that
+  continues the one above. These are refused with the reason; anything else
+  Lua will not take fails to compile. `ec-feature check` compiles your game's file with every
+  line hook in it and tells you, and prints where each one landed and what
+  your locals are called in your game.
+- Extra Cover adds one line of its own code at the hooked line, never yours,
+  and no line moves. The signing review reads every answer `line` gives,
+  most closely `"return"`.
+
+A complete feature with a line hook and its tests:
+[examples/extra-reviews](../examples/extra-reviews/). When `check` refuses a line
+hook, [TROUBLESHOOTING.md](TROUBLESHOOTING.md) says what each reason means.
 
 ### Showing your values in the game's UI
 
@@ -279,6 +506,28 @@ screen updates as it does for the game's own. It returns `false` and a reason
 otherwise. In ui.json, bind it like the game's own: `Text="{Binding EcWindNote}"`.
 In tests, `f.viewModel("NVMPitchCondition")` makes a pretend view model of
 that class. See `examples/pitch-wind-note`.
+
+[Changing a game screen](CHANGING_SCREENS.md) walks through all of it with
+an example.
+
+#### Which screen shows which view model: `ec-feature screens`
+
+```
+ec-feature screens                      # every screen the game opens, with its view model
+ec-feature screens prematchhud          # one screen: what it offers to bind, its controls
+ec-feature screens NVMPitchCondition    # one view model: its properties, where it is shown
+```
+
+It reads your `game/lua` (and `game/xaml`, from `ec-feature game pull`): the
+screens the game opens and the view model each gets, every property with its
+type (text, true/false, number, picture, list, or another view model, shown
+nested), and with the XAML the controls a screen is made of, the view model
+each control is given (its `DataContext`) and any binding that names a
+property its view model does not have. It ends with the classes `props` can
+add to and a ready `props` line. A view model built into the game's own code
+(the in-match score HUD's, for one) is said to be one: its properties are not
+in `game/lua`, and `props` cannot add to it. Inside list templates and styles
+the data is each list item, so those bindings are not checked.
 
 In the game, `type(x)` on a game object (a class or view model) gives its
 class name, not `"table"`; `rawtype(x)` gives the plain answer. The test
@@ -324,7 +573,7 @@ store, overlay or sound, and no tests to run (`check` does everything). See
 {
   "edits": [
     {
-      "file": "hud/prematchhud.xaml",
+      "file": "views/hud/prematchhud.xaml",
       "find": "<TextBlock x:Name=\"Venue\"",
       "action": "before",
       "text": "<TextBlock Text=\"Pitch report\" />\n    "
@@ -335,7 +584,7 @@ store, overlay or sound, and no tests to run (`check` does everything). See
 
 | Field | Rule |
 |---|---|
-| `file` | The game file, as its path under `noesis/workspace/`: a-z, 0-9, `_` and `/`, ending `.xaml`. |
+| `file` | The game file, as its path under `noesis/workspace/` (and under `game/xaml/` after `ec-feature game pull`), e.g. `views/hud/prematchhud.xaml`: a-z, 0-9, `_` and `/`, ending `.xaml`. `ec-feature screens` lists the screens. |
 | `find` | Literal text from that file (1-4096 characters). No patterns. |
 | `action` | `"replace"` the found text, or put `text` `"before"` or `"after"` it. |
 | `text` | Your XAML (up to 128 KB; never a web or file address, network share or drive path). `replace` may use `""` to delete. |
@@ -367,7 +616,7 @@ Don't write the edits by hand. Copy the game file into `game/` twice (a stock
 copy and one you edit), edit yours, then:
 
 ```
-ec-feature ui-diff hud/prematchhud.xaml game/stock/prematchhud.xaml game/mine/prematchhud.xaml
+ec-feature ui-diff views/hud/prematchhud.xaml game/xaml/views/hud/prematchhud.xaml game/mine/prematchhud.xaml
 ```
 
 `game/` is in the template's `.gitignore`: the copies are the game's files,
@@ -382,6 +631,11 @@ and `check` also applies them to it.
 Keep `find` short: the less of the game's text you depend on, the fewer game
 updates break your feature. The signing review reads every edit's text.
 
+With `game/lua` there too, `check` also notes each `{Binding ...}` your edits
+add that names nothing on that screen's view model (or your own `props`):
+in the game such a binding shows nothing, with no error. It suggests a near
+name when there is one (`{Binding PitchTyp}`: did you mean `PitchType`?).
+
 ## The module
 
 `src/feature.lua` returns a table. Every function is optional.
@@ -394,6 +648,7 @@ updates break your feature. The signing review reads every edit's text.
 | `reset()` | Before a hook marked `reset`. |
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
 | `postfix(name, results, ...)` | From a `postfix` hook, after it. `results` is a copy of what it returned (`results.n` values). |
+| `line(name, ...)` | From a line hook, at its line: its event, then its `locals` (see *Line hooks*). |
 
 `ctx`: `id`, `version`, `settings` (from `feature.json`), `log(text)`.
 `log` writes to `%TEMP%\extracover-feature-<id>.log`: up to 2,000 lines per
@@ -423,6 +678,7 @@ closely, so keep them small and explain them in your description.
   `newproxy`, `module`, and the game loader's tables and functions (`LOADED`,
   `REGISTERED`, `import`, ...: the full list is in [REFERENCE.md](REFERENCE.md)).
   Don't reach them another way either (`x.io`, `x["os"]`): `check` refuses it.
+  A key in a table you build (`{ debug = true }`) is your own field and fine.
 - **Game modules are read-only.** A module a game file imports (such as
   `sidehelper`) reaches your code as a read-only view: read its values and
   call its functions, never change it.
@@ -435,7 +691,8 @@ closely, so keep them small and explain them in your description.
 - **State per match.** Keep it in your own tables and clear it in `reset()`.
   Never hold a game object after its match.
 - **Errors switch you off.** Each call runs protected. After 25 errors the
-  feature is off until the next `reset`. A feature that fails to load leaves
+  feature is off until the next `reset`. A hook marked `optional` counts its
+  own errors instead: 25 switch off only that hook, and the rest keeps running. A feature that fails to load leaves
   the game file as it was.
 - **Plain Lua text.** One file, at most 1 MB, no `#` first line and no byte 27
   (ESC: write `"\27"` in a string). Extra Cover compiles it with the game's
@@ -449,7 +706,7 @@ Files in `test/` ending `_test.lua`, run by `ec-feature test`:
 |---|---|
 | `test(name, fn)` | Declare a test. |
 | `expect(cond, msg)`, `expect_eq(actual, expected, msg)`, `expect_near(actual, expected, eps, msg)` | Assertions. |
-| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()`, `f.prefix(name, ...)` and `f.postfix(name, results, ...)` (they return the answer Extra Cover would act on, or nothing), `f.errors()`; with sound, `f.sounds()`; with props, `f.viewModel(class)`. |
+| `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()`, `f.prefix(name, ...)`, `f.postfix(name, results, ...)` and `f.line(name, ...)` (they return the answer Extra Cover would act on, or nothing; pass a line hook's locals in `hooks.json` order), `f.errors()`, `f.off()`, `f.stopped()` and `f.match{ offline = false }` (out of an offline match, where only `runsIn: "anywhere"` hooks reach the feature); with sound, `f.sounds()`; with props, `f.viewModel(class)`. The game's rules apply: 25 errors switch the feature off until a reset (an `optional` hook's switch off only that hook), the time limits switch it off for the session. The full list is in `REFERENCE.md`. |
 
 ## What `build` makes
 

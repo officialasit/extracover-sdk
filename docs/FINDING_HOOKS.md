@@ -25,7 +25,9 @@ turns the Lua into text:
 
 With packs applied, it reads Extra Cover's backups, so the files are stock.
 Mods installed by hand are not known to Extra Cover: verify the game in Steam
-first. `--only rules/prematch/,sim/hud/x.lua` pulls just those (adding to what
+first. Extra Cover backs a file up the first time a pack changes it, so if a
+hand-installed mod was already in the game then, the backup holds that mod:
+remove your packs in Extra Cover, verify in Steam, apply them again, then pull. `--only rules/prematch/,sim/hud/x.lua` pulls just those (adding to what
 is there), `--lua-only` and `--xaml-only` one kind. Run it again after a game
 update: `check` says when `game/` is from an older build.
 
@@ -35,6 +37,25 @@ every target defined exactly once.
 
 Keep these files to yourself: they are the game's, not yours to share. The
 template's `.gitignore` leaves `game/` out of git.
+
+### Search them with `ec-feature find`
+
+```
+ec-feature find getCatchingHudScale      # a function: where defined, called, registered
+ec-feature find BoundaryCrossEvent       # an event: who sends it, who listens
+ec-feature find --events                 # every event name, most used first
+ec-feature find --text "decisionReviews" # plain text
+```
+
+For a function it prints the `target` to write in hooks.json, or says why it
+cannot be hooked by name (a `local function`, or one inside another
+function: those take a line hook). It shows the first 20 matches of each
+kind; `--all` shows every one.
+
+For the game's screens, `ec-feature screens` maps each screen (XAML) to the
+view model the game gives it, and lists what you can bind. A view model's
+own functions (`NVMPitchCondition.setPitchCondition`) are good hooks: they
+run when the screen's data changes, and get the view model as `self`.
 
 ## 2. Read decompiled code
 
@@ -64,7 +85,8 @@ Name.fn = function(...)
 
 Up to four parts are allowed (`Name.part.fn`). These **cannot** be hooked:
 
-- `local function helper(...)`: a local is invisible outside its file.
+- `local function helper(...)`: a local is invisible outside its file. Reach
+  a line inside it with a line hook instead ([FORMAT.md → Line hooks](FORMAT.md#line-hooks)).
 - Functions built inside other functions (closures) and callbacks the game
   creates while running.
 
@@ -131,6 +153,12 @@ a file it no longer understands. Use one or two short, distinctive lines near
 your target, usually its `function ...(` line. The decompiler's numbered names
 (`var_10_3`, `arg_5_1`) are ignored when matching, but a line made mostly of
 them tells Extra Cover little: prefer lines with real names and strings.
+
+An anchor can be part of a line: it is found anywhere in the file. A long
+function signature (a dozen numbered arguments) needs only its start, such as
+`function ReplayUStatePlayingState.update(`. When `check` finds an anchor
+more or fewer times than `count`, it names the lines it found it on, so two
+similar lines are easy to tell apart.
 
 ## 8. After a game update
 

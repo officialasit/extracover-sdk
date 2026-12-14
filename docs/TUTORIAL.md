@@ -7,19 +7,24 @@ command is run from a terminal.
 ## 1. Install the tools
 
 - [Node.js](https://nodejs.org) 18 or newer.
-- [LuaJIT](https://luajit.org). The game uses **LuaJIT 2.1.0-beta3**; use that
-  version if you can (see [COMPATIBILITY.md](COMPATIBILITY.md)). Put it on your
-  `PATH`, or set `EC_LUAJIT` to the full path of `luajit.exe`.
+- LuaJIT **2.1.0-beta3**, the game's version. The SDK's Windows download
+  already has it (in `luajit/`), so skip this if you use that. Otherwise get
+  it from [luajit.org](https://luajit.org) and put it on your `PATH`, or set
+  `EC_LUAJIT` to the full path of `luajit.exe` (see
+  [COMPATIBILITY.md](COMPATIBILITY.md)).
 - [Extra Cover](https://github.com/officialasit/extracover-releases) and Cricket 26.
 - Optional: VS Code with the **Lua** extension (Lua Language Server). The
-  template's `types/` folder then gives you autocomplete for the feature API.
+  template's `types/` folder then gives you autocomplete for the feature API and your tests.
 
 Get the SDK and check it runs:
 
 ```sh
-git clone <this repository> extracover-sdk
+git clone https://github.com/officialasit/extracover-sdk.git
 node extracover-sdk/bin/ec-feature.js --version
+node extracover-sdk/bin/ec-feature.js doctor
 ```
+
+`doctor` lists anything this computer is missing, each with its fix.
 
 ## 2. Start a feature
 
@@ -35,7 +40,7 @@ publish.
 ## 3. Choose where it runs
 
 This feature runs from functions in one of the game's Lua files (a feature
-can use up to four). Get your own copy of the game's scripts first (Extra
+can use up to twelve). Get your own copy of the game's scripts first (Extra
 Cover installed, and opened once so it found your game):
 
 ```sh
@@ -147,9 +152,18 @@ node ../extracover-sdk/bin/ec-feature.js test
 3. Play a short match. `dev` shows the feature's log
    (`%TEMP%\extracover-feature-match-timer.log`) as it grows; Ctrl+C stops it.
 
+4. Change the code while the game runs: leave `dev` running and save a file
+   in `src/`. `dev` checks it and sends it to the game, which loads it within
+   a second of your feature's next call, puts back what the old code changed,
+   and runs `setup` again. The log says `reloaded from feature-dev\...` (or why
+   not: a code that does not pass `check` is never sent). This covers `src/`
+   only: a change to `feature.json` or `hooks.json` needs `dev` again and
+   **Update** in Extra Cover. Needs an Extra Cover with live reload.
+
 Nothing in the log at all? The game never loaded your file: go back to step 3.
-An error in the log? Fix it, raise `version` in `feature.json`, build, and in
-Extra Cover disable the old one before installing the new one.
+An error in the log? Save the fix in `src/` (step 4), or raise `version` in
+`feature.json`, build, and in Extra Cover disable the old one before
+installing the new one.
 
 ## 7. Share it
 
@@ -168,7 +182,17 @@ The timer only watches. A feature can also:
 - offer settings players change in Extra Cover;
 - remember things between sessions;
 - draw on screen;
-- work across several game files.
+- work across several game files;
+- act at one line inside a game function (a line hook);
+- change the game's screens, show its own values in them, and play the
+  game's sounds.
 
 Each has a small complete example in [examples/](../examples/), and every
-field and limit is in [REFERENCE.md](REFERENCE.md).
+field and limit is in [REFERENCE.md](REFERENCE.md). Stuck on a message?
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+Before a bigger one, read [Designing a feature](DESIGNING.md): what to decide
+before any code, and recipes for common ideas. Working with a coding agent
+(Claude, Codex, Cursor...)? Start it in the feature folder: the `AGENTS.md`
+that `init` put there tells it how to work, and the README's "Working with a
+coding agent" shows how to ask.

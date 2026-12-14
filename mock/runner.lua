@@ -8,6 +8,21 @@
 
 local cfg = dofile(arg[1])
 
+-- ctx.debug.inspect's writer, Extra Cover's own (lib/inspect.js)
+local inspectWrite = dofile(cfg.inspect)
+
+-- test/fixtures.lua (ec-feature fixture writes it): plain values, read with
+-- nothing else in reach, as the global `fixtures` in every test file
+local fixtures = {}
+if cfg.fixtures then
+	local chunk, err = loadfile(cfg.fixtures)
+	if not chunk then print("FAIL test/fixtures.lua: " .. tostring(err)) os.exit(1) end
+	setfenv(chunk, {})
+	local ran, t = pcall(chunk)
+	if not ran or type(t) ~= "table" then print("FAIL test/fixtures.lua: " .. (ran and "it must return a table" or tostring(t))) os.exit(1) end
+	fixtures = t
+end
+
 local BLOCKED = {}
 for _, name in ipairs(cfg.blocked) do BLOCKED[name] = true end
 
@@ -18,6 +33,10 @@ local function copy(t) local o = {} for k, v in pairs(t or {}) do o[k] = v end r
 -- feature's code runs without the JIT, as in the game, unless feature.json says
 -- "fast" (then nothing can stop a runaway loop, here or in the game).
 local CALL_LIMIT = 1
+-- and its other limits: over WINDOW seconds a feature may take at most HEAVY of
+-- the time (past that it is off for the session too), and MAX_ERRORS errors
+-- switch it off until the next reset.
+local WINDOW, HEAVY, MAX_ERRORS = 5, 0.5, 25
 local sethook, gethook, getinfo = debug and debug.sethook, debug and debug.gethook, debug and debug.getinfo
 local function timed(name, fn, ...)
 	local t0 = os.clock()
@@ -35,6 +54,7 @@ local function timed(name, fn, ...)
 	keep(pcall(fn, ...))
 	if sethook then if type(oh) == "function" then sethook(oh, om, oc) else sethook() end end
 	local took = os.clock() - t0
+	res.took = took
 	if took > CALL_LIMIT then res.stop = string.format("%s took %.2f s: Extra Cover stops a call past %d s and switches the feature off", name, took, CALL_LIMIT) end
 	return res
 end
@@ -42,7 +62,7 @@ end
 -- An error message from the joined source (src/feature.lua and its modules)
 -- names the file and line it came from.
 local function where(msg)
-	return (tostring(msg):gsub("feature%.lua:(%d+):", function(n)
+	return (tostring(msg):gsub("%f[%w/]feature%.lua:(%d+):", function(n)
 		n = tonumber(n)
 		for _, m in ipairs(cfg.map or {}) do if n >= m.from and n <= m.to then return m.file .. ":" .. (n - m.from + 1) .. ":" end end
 		return "feature.lua:" .. n .. ":"
@@ -173,7 +193,58 @@ local function load_feature(opts)
 	-- ctx.debug, with Extra Cover's limits (16 rows, keys 24 and values 80
 	-- characters, the last 5 notes). In the game the panel shows only in
 	-- developer mode; here f.debug() returns what it would show.
-	local dbg = { rows = {}, order = {}, notes = {}, shown = true }
+	-- ctx.input: the keys and buttons feature.json "input" names. In the game
+	-- Extra Cover reads them each frame of a match; here f.press(name) is a
+	-- press (onInput, with the key held during it) and f.hold(name, on) holds one.
+	local held, inputNames = {}, {}
+	for _, k in ipairs(cfg.input or {}) do inputNames[k] = true end
+	if cfg.input and #cfg.input > 0 then
+		ctx.input = { down = function(name) return type(name) == "string" and held[name] == true end }
+	end
+	-- ctx.match.get(): a copy of what f.setMatch gave (nil until then, as
+	-- outside a match in the game), with what Extra Cover copies: numbers,
+	-- true/false and text of up to 64 characters, in the fields it knows.
+	-- Only the fields Extra Cover reads, each as it reads it: numbers within
+	-- +-1e9 (tonumber, as the game's own may be text), freeHit and completed
+	-- true only when true, names and teams text of up to 64 characters.
+	-- Anything else is left out, as in the game.
+	local matchNow
+	local N, B, T = "n", "b", "t"
+	local MATCH_FIELDS = { innings = N, overs = N, balls = N, wickets = N, runs = N, freeHit = B, completed = B, fieldingTeam = T, battingTeam = T }
+	local PLAYER_FIELDS = {
+		striker = { name = T, runs = N, balls = N }, nonStriker = { name = T, runs = N, balls = N },
+		bowler = { name = T, overs = N, wickets = N, runs = N },
+	}
+	local function field(kind, v)
+		if kind == N then v = tonumber(v) if v and v == v and v > -1e9 and v < 1e9 then return v end return nil end
+		if kind == B then return v == true end
+		if type(v) == "string" then return (v:gsub("%c", " "):sub(1, 64)) end
+		return nil
+	end
+	local function copyMatch(t)
+		if type(t) ~= "table" then return nil end
+		local o = {}
+		for k, kind in pairs(MATCH_FIELDS) do if t[k] ~= nil then o[k] = field(kind, t[k]) end end
+		for k, fields in pairs(PLAYER_FIELDS) do
+			if type(t[k]) == "table" then
+				local p = {}
+				for pk, kind in pairs(fields) do if t[k][pk] ~= nil then p[pk] = field(kind, t[k][pk]) end end
+				o[k] = p
+			end
+		end
+		return o
+	end
+	if cfg.match then ctx.match = { get = function() return matchNow and copyMatch(matchNow) or nil end } end
+	-- ctx.colour("#RRGGBB", alpha): a colour setting as canvas takes it (only
+	-- with a colour control, as in Extra Cover).
+	local hasColour = false
+	for _, c in pairs(cfg.controls or {}) do if c.kind == "colour" then hasColour = true end end
+	if hasColour then function ctx.colour(hex, a)
+		a = tonumber(a) or 1
+		if type(hex) ~= "string" or not hex:match("^#%x%x%x%x%x%x$") then return { 1, 1, 1, a } end
+		return { tonumber(hex:sub(2, 3), 16) / 255, tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255, a }
+	end end
+	local dbg = { rows = {}, order = {}, notes = {}, shown = true, last = {}, labels = 0, inspected = {} }
 	if cfg.debug then
 		local function txt(v, n) return (tostring(v == nil and "" or v):gsub("%c", " "):sub(1, n)) end
 		ctx.debug = {
@@ -202,6 +273,22 @@ local function load_feature(opts)
 			end,
 			show = function(on) dbg.shown = on ~= false return true end,
 			on = function() return true end,
+			-- the value as Lua text, as Extra Cover writes it to the log (in
+			-- developer mode, once while it is unchanged); f.inspected() reads it
+			inspect = function(value, label)
+				if label == nil then label = "value" end
+				if type(label) ~= "string" or #label > 40 or not label:match("^[%w_.%-]+$") then return false, "debug.inspect(value, label): the label is 1-40 letters, digits, _ . or -" end
+				local text = inspectWrite(value, getmetatable)
+				if dbg.last[label] == text then return true end
+				if dbg.last[label] == nil then
+					if dbg.labels >= 64 then return false, "at most 64 inspect labels" end
+					dbg.labels = dbg.labels + 1
+				end
+				dbg.last[label] = text
+				dbg.inspected[#dbg.inspected + 1] = { label, text }
+				ctx.debug.note("inspect " .. label .. " = " .. text)
+				return true
+			end,
 		}
 	end
 
@@ -234,14 +321,22 @@ local function load_feature(opts)
 	-- ctx.now(): seconds. Here: the time the dt you pass f.update adds up to.
 	ctx.now = function() return now end
 	-- ctx.offline(matchInData): Extra Cover's test for an ordinary offline match
-	-- (not online, co-op, ranked, nets, a tutorial or training). Here: true unless
-	-- the table you pass sets one of those flags, or offline = false.
+	-- (not online, co-op, ranked, nets, a tutorial or training, and one of the
+	-- plain offline modes). Here as there: false unless the table you pass has a
+	-- gameMode that is one of those modes (its name, e.g. "Career"; a game value
+	-- whose tostring gives the name works too) and none of those flags.
+	local OFFLINE_MODES = {}
+	for _, m in ipairs({ "Casual", "Competition", "Tournament", "Tour", "Career", "Management", "Ashes", "TheHundred", "CaribbeanPremierLeague", "WorldChampionship" }) do OFFLINE_MODES[m] = true end
 	ctx.offline = function(mid)
-		if type(mid) ~= "table" or mid.offline == false then return false end
-		for _, k in ipairs({ "onlineMultiplayer", "onlineCoopMultiplayer", "localCoopMultiplayer", "rankedMatch", "onlineRankedMode", "isNets", "tutorialMode", "trainingMode" }) do
-			if mid[k] then return false end
-		end
-		return true
+		local ok, yes = pcall(function()
+			if mid == nil then return false end
+			for _, k in ipairs({ "onlineMultiplayer", "onlineCoopMultiplayer", "localCoopMultiplayer", "rankedMatch", "onlineRankedMode", "isNets", "tutorialMode", "trainingMode" }) do
+				if mid[k] then return false end
+			end
+			local gm = mid.gameMode
+			return gm ~= nil and OFFLINE_MODES[tostring(gm)] == true
+		end)
+		return ok and yes == true
 	end
 
 	-- ctx.game.set, with Extra Cover's checks: only the fields hooks.json
@@ -451,6 +546,14 @@ local function load_feature(opts)
 		for i, n in ipairs(dbg.notes) do notes[i] = n end
 		return { shown = dbg.shown, rows = rows, notes = notes }
 	end
+	-- what ctx.debug.inspect wrote: f.inspected("label") is the latest text for
+	-- that label (or nil), f.inspected() every { label, text } in order
+	function f.inspected(label)
+		if label ~= nil then return dbg.last[label] end
+		local out = {}
+		for i, v in ipairs(dbg.inspected) do out[i] = { v[1], v[2] } end
+		return out
+	end
 	function f.playing() local out = {} for i, v in ipairs(own) do out[i] = v end return out end
 	function f.stops() local out = {} for i, v in ipairs(stops) do out[i] = v end return out end
 	function f.finishSound(name) local keep = {} for _, n in ipairs(own) do if n ~= name then keep[#keep + 1] = n end end own = keep end
@@ -466,47 +569,219 @@ local function load_feature(opts)
 		return vm
 	end
 	function f.stored() local out = {} for k, v in pairs(data) do out[k] = v end return out end
-	-- Calls as the hooks make them; an error counts like it would in the game.
-	local stopped
-	local function stop(why) if not stopped then stopped = why errors = errors + 1 log[#log + 1] = "switched off: " .. why restore() freePictures() own = {} end end
+	-- Calls as the hooks make them, with Extra Cover's rules: an error counts,
+	-- 25 switch the feature off until the next reset, a call past the time limit
+	-- switches it off for the session (f.stopped() says why).
+	local stopped, off = nil, false
+	local function undo() restore() freePictures() own = {} end
+	local function stop(why) if not stopped then stopped = why off = true log[#log + 1] = "switched off for this session: " .. why undo() end end
+	-- an optional hook's error (hk) counts for that hook alone: 25 switch off
+	-- just that hook until the next reset, as in the game
+	local hookErrors, hookOff = {}, {}
+	local faults, lastFault = 0, nil
+	local function fault(what, hk)
+		log[#log + 1] = what
+		faults, lastFault = faults + 1, what
+		if hk then
+			hookErrors[hk] = (hookErrors[hk] or 0) + 1
+			if hookErrors[hk] >= MAX_ERRORS and not hookOff[hk] then hookOff[hk] = true log[#log + 1] = "hook " .. hk .. " switched off after " .. MAX_ERRORS .. " errors (it is optional: the rest of the feature keeps running)" end
+			return
+		end
+		errors = errors + 1
+		if errors >= MAX_ERRORS and not off then off = true log[#log + 1] = "switched off after " .. MAX_ERRORS .. " errors" undo() end
+	end
 	function f.stopped() return stopped end
-	local function call(name, ...)
-		if stopped then return end
+	-- every error so far (optional hooks' too, never cleared) and the last one
+	function f.faults() return faults, lastFault end
+	-- f.off(): switched off (errors or time); f.off("prefix", name) and the
+	-- like: that optional hook switched off by its own errors
+	function f.off(how, event)
+		if how == nil then return off end
+		return hookOff[how .. ":" .. tostring(event)] == true
+	end
+	-- the share of the time it took: past HEAVY over WINDOW seconds, off for
+	-- the session. The time that passed is the test's own or the game time its
+	-- f.update(dt) calls stand for, whichever is more: a test has no frames
+	-- between calls, so a long loop of quick updates is not "heavy".
+	local cost = { win = os.clock(), sim = 0, used = 0 }
+	local function charge(r)
+		if r.stop then stop(r.stop) return end
+		cost.used = cost.used + (r.took or 0)
+		local t = os.clock()
+		local passed = math.max(t - cost.win, now - cost.sim)
+		if passed >= WINDOW then
+			local share = cost.used / passed
+			if share > HEAVY then stop(string.format("it took %d%% of the time for %.0f s (Extra Cover allows at most %d%%)", math.floor(share * 100 + 0.5), passed, HEAVY * 100)) end
+			cost.win, cost.sim, cost.used = t, now, 0
+		end
+	end
+	-- Where the feature may act. Tests start in an ordinary offline match;
+	-- f.match{ offline = false } leaves it (a menu, an online or ranked match,
+	-- nets...). Out of one, a call from a hook without runsIn "anywhere" does
+	-- not reach the feature, what it changed goes back at its next call (in the
+	-- game, the next frame: Extra Cover does the same), and a reset
+	-- that came meanwhile is delivered before its next allowed call.
+	local inMatch, wasAllowed, resetDue, settingsDue = true, true, false, false
+	local function allowed() return cfg.runsIn == "anywhere" or inMatch end
+	local function gate()
+		if allowed() then wasAllowed = true return true end
+		if wasAllowed then wasAllowed = false undo() end
+		return false
+	end
+	function f.match(m)
+		if type(m) ~= "table" or type(m.offline) ~= "boolean" then error("f.match{ offline = true or false }", 2) end
+		inMatch = m.offline
+	end
+	-- How the hooks calling this way (call, and event if given) run: gated
+	-- unless all of them have runsIn "anywhere", resetting first only if all of
+	-- them have reset: true. No such hook: gated, no reset.
+	-- The third answer is the hook's key when every such hook is optional
+	-- (its errors then count for it alone).
+	local function hookInfo(how, event)
+		local any, gated, reset, optional = false, false, true, true
+		for _, h in ipairs(cfg.hooks or {}) do
+			if h.call == how and (event == nil or h.event == event) then
+				any = true
+				if not h.anywhere then gated = true end
+				if not h.reset then reset = false end
+				if not h.optional then optional = false end
+			end
+		end
+		if not any then return true, false, nil end
+		return gated, reset, optional and (how .. ":" .. tostring(event)) or nil
+	end
+	local function run(name, fn, hk, ...)
+		local r = timed(name, fn, ...)
+		charge(r)
+		if not r[1] then fault(name .. ": " .. where(r[2]), hk) end
+		return r
+	end
+	local function dueReset()
+		if not resetDue or not allowed() then return end
+		resetDue = false
+		-- settings that changed at that reset come first, as at any reset
+		if settingsDue then settingsDue = false if type(mod.onSettings) == "function" then run("onSettings", mod.onSettings, nil, settings) end end
+		if type(mod.reset) == "function" then run("reset", mod.reset, nil) end
+	end
+	local function callH(hk, gated, name, ...)
+		if off or (hk and hookOff[hk]) then return end
+		if gated and name ~= "setup" and not gate() then if name == "reset" then resetDue = true end return end
+		if name == "reset" then resetDue = false elseif name == "onSettings" then settingsDue = false elseif name ~= "setup" then dueReset() if off then return end end
 		stepPictures()
 		local fn = mod[name]
 		if type(fn) ~= "function" then return end
-		local r = timed(name, fn, ...)
-		if r.stop then stop(r.stop) return end
-		if not r[1] then errors = errors + 1; log[#log + 1] = name .. ": " .. where(r[2]) end
+		run(name, fn, hk, ...)
 	end
-	function f.update(dt, ...) now = now + (tonumber(dt) or 0) call("update", dt, ...) end
-	function f.event(name, ...) call("onEvent", name, ...) end
-	function f.reset() if stopped then return end errors = 0; restore(); freePictures(); own = {}; call("reset") end
+	local function call(name, ...) return callH(nil, true, name, ...) end
+	-- f.setMatch{ innings = 1, overs = 3, balls = 2, runs = 24, wickets = 1, striker = { name = "...", runs = 10, balls = 8 }, ... }
+	function f.setMatch(t)
+		if not cfg.match then error("f.setMatch: feature.json has no \"match\": true", 2) end
+		matchNow = t
+	end
+	-- f.setSettings{ key = value, ... }: the player changes settings in Extra
+	-- Cover while the game runs. As there, each value is checked against its
+	-- control (one that does not fit is an error here, left out in the game),
+	-- ctx.settings changes in place, and at the next reset (f.reset, or a hook
+	-- with reset) the feature's onSettings(settings) runs before reset.
+	local pendingSettings
+	function f.setSettings(t)
+		if type(t) ~= "table" then error("f.setSettings{ key = value, ... }", 2) end
+		local next = {}
+		for k, v in pairs(t) do
+			local c = (cfg.controls or {})[k]
+			if not c then error("f.setSettings: feature.json has no control for \"" .. tostring(k) .. "\"", 2) end
+			local fits
+			if c.kind == "number" then fits = type(v) == "number" and v >= c.min and v <= c.max
+			elseif c.kind == "toggle" then fits = type(v) == "boolean"
+			elseif c.kind == "choice" then fits = false for _, ch in ipairs(c.choices) do if v == ch then fits = true end end
+			elseif c.kind == "text" then
+				-- as Extra Cover: maxLength characters, 4 bytes each at most,
+				-- no control, C1 or line-separator characters
+				fits = type(v) == "string" and #v <= c.maxLength * 4 and select(2, v:gsub("[^\128-\191]", "")) <= c.maxLength
+					and not v:find("[%z\1-\31\127]") and not v:find("\194[\128-\159]") and not v:find("\226\128[\168\169]")
+			elseif c.kind == "colour" then fits = type(v) == "string" and v:match("^#%x%x%x%x%x%x$") ~= nil end
+			if not fits then error("f.setSettings: " .. tostring(v) .. " does not fit the control \"" .. k .. "\"", 2) end
+			next[k] = v
+		end
+		pendingSettings = pendingSettings or {}
+		for k, v in pairs(next) do pendingSettings[k] = v end
+	end
+	-- A change taken while the feature is switched off or may not act stays
+	-- due until onSettings has run (at the next allowed reset), as in the game.
+	local function takeSettings()
+		if pendingSettings then
+			for k, v in pairs(pendingSettings) do if settings[k] ~= v then settings[k] = v settingsDue = true end end
+			pendingSettings = nil
+		end
+		if settingsDue then call("onSettings", settings) end
+	end
+	function f.press(name)
+		if not inputNames[name] then error("f.press: feature.json \"input\" does not name " .. tostring(name), 2) end
+		local was = held[name]
+		held[name] = true
+		local out = call("onInput", name)
+		held[name] = was
+		return out
+	end
+	function f.hold(name, on)
+		if not inputNames[name] then error("f.hold: feature.json \"input\" does not name " .. tostring(name), 2) end
+		held[name] = on ~= false or nil
+	end
+	-- a reset, as at the start of a match: what the feature changed goes back,
+	-- its error count and an error switch-off are cleared (a time stop is not)
+	local function doReset() undo() errors = 0 off = stopped ~= nil hookErrors, hookOff = {}, {} takeSettings() call("reset") end
+	-- load_feature{ replay = true } (a trace's replay): the trace holds every
+	-- reset the game made, so a hook with reset: true does not add one
+	local autoReset = opts.replay ~= true
+	function f.update(dt, ...)
+		local gated, reset, hk = hookInfo("update")
+		if reset and autoReset then doReset() end
+		now = now + (tonumber(dt) or 0)
+		callH(hk, gated, "update", dt, ...)
+	end
+	function f.event(name, ...)
+		local gated, reset, hk = hookInfo("event", name)
+		if reset and autoReset then doReset() end
+		callH(hk, gated, "onEvent", name, ...)
+	end
+	function f.reset() doReset() end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
 	function f.gameEvent(name, ...) call("onGameEvent", name, ...) end
 	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
 	-- and the values after it, or nil for "the game's own way". An error or a
 	-- verb it does not accept counts as an error and gives nil.
-	local function filter(fname, verbs, ...)
-		if stopped then return nil end
+	local function filter(fname, verbs, name, ...)
+		local gated, _, hk = hookInfo(fname, name)
+		if off or (hk and hookOff[hk]) or (gated and not gate()) then return nil end
+		dueReset()
+		if off then return nil end
 		stepPictures()
 		local fn = mod[fname]
 		if type(fn) ~= "function" then return nil end
-		local packed = timed(fname, fn, ...)   -- called exactly once
-		if packed.stop then stop(packed.stop) return nil end
+		local packed = run(fname, fn, hk, name, ...)   -- called exactly once
+		if off and stopped then return nil end
 		local count = packed.n
 		local ok, verb = packed[1], packed[2]
-		if not ok then errors = errors + 1; log[#log + 1] = fname .. ": " .. where(verb) return nil end
+		if not ok then return nil end
 		if verb == nil or verb == false then return nil end
-		if not verbs[verb] then errors = errors + 1; log[#log + 1] = fname .. ": answered " .. tostring(verb) return nil end
+		if not verbs[verb] then fault(fname .. ": answered " .. tostring(verb), hk) return nil end
 		return unpack(packed, 2, count)
 	end
 	function f.prefix(name, ...) return filter("prefix", { skip = true, args = true }, name, ...) end
 	function f.postfix(name, results, ...) return filter("postfix", { replace = true }, name, results, ...) end
+	-- a line hook (hooks.json "lines"), as Extra Cover reads M.line's answer:
+	-- "set", values (new values for its locals, in order) or, only for a line
+	-- hook with canReturn, "return", values. Pass the locals in hooks.json order.
+	function f.line(name, ...)
+		local canReturn = (cfg.lines or {})[name]
+		if canReturn == nil then error("f.line: hooks.json has no line hook with event " .. tostring(name), 2) end
+		return filter("line", canReturn and { set = true, ["return"] = true } or { set = true }, name, ...)
+	end
 	function f.errors() return errors end
 	-- f.draw(dt): calls draw(canvas, dt) as each frame does and returns what it
-	-- drew: { boxes = { {x, y, w, h, colour}, ... }, texts = { {x, y, text, size, align, width, colour}, ... } },
-	-- with Extra Cover's caps (64 boxes, 32 texts, 120 characters) and clamping.
+	-- drew: { boxes = { {x, y, w, h, colour}, ... }, texts = { {x, y, text, size, align, width, colour}, ... },
+	-- images = { {texture or picture, x, y, w, h, alpha}, ... } }, with Extra Cover's caps (64 boxes,
+	-- 32 texts, 120 characters, 16 images) and clamping.
 	-- The canvas does nothing outside draw(), as in the game.
 	local frame
 	local function n(v, lo, hi, d) v = tonumber(v) if not v or v ~= v then return d end if v < lo then return lo end if v > hi then return hi end return v end
@@ -530,15 +805,40 @@ local function load_feature(opts)
 			width = n(opts.width, 1, 1920, 600), colour = rgba(opts.colour) }
 		return true
 	end
+	-- canvas.image(src, x, y, w, h, opts): a name from the game's UI textures
+	-- (the mock cannot know which names the game has: any plain name draws) or
+	-- one of this feature's ready pictures; 16 a frame. On in Extra Cover
+	-- since it was seen in game (2026-12-13); load_feature{ images = false }
+	-- draws as an older Extra Cover does, where it returns false.
+	local imagesOn = opts.images ~= false
+	function canvas.image(src, x, y, w, h, opts)
+		if not frame then return false end
+		if not cfg.imagesWanted then return false, 'feature.json has no "images": true' end
+		if not imagesOn then return false, "images on the overlay are not switched on in this Extra Cover" end
+		if #frame.images >= 16 then return false end
+		local entry
+		if type(src) == "string" then
+			if #src > 80 or not src:match("^[%a_][%w_]*$") then return false, "not the name of one of the game's UI textures" end
+			entry = { texture = src }
+		else
+			if not (type(src) == "table" and alive[src]) then return false, "not a ready picture of this feature's" end
+			entry = { picture = src }
+		end
+		if type(opts) ~= "table" then opts = {} end
+		entry.x, entry.y, entry.w, entry.h = n(x, -1920, 3840, 0), n(y, -1080, 2160, 0), n(w, 0, 3840, 0), n(h, 0, 2160, 0)
+		entry.alpha = n(opts.alpha, 0, 1, 1)
+		frame.images[#frame.images + 1] = entry
+		return true
+	end
 	function f.draw(dt)
 		if not cfg.overlay then error("f.draw: feature.json has no \"overlay\": true", 2) end
-		frame = { boxes = {}, texts = {} }
+		frame = { boxes = {}, texts = {}, images = {} }
 		call("draw", canvas, dt or 0)
 		local out = frame
 		frame = nil
 		return out
 	end
-	call("setup", ctx)
+	callH(nil, false, "setup", ctx)
 	return f
 end
 
@@ -565,13 +865,74 @@ local function game_value(fields, name)
 	return v
 end
 
-local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value }
+local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value, fixtures = fixtures }
 for _, file in ipairs(cfg.tests) do
 	local chunk, err = loadfile(file)
 	if not chunk then print("FAIL " .. file .. ": " .. tostring(err)) os.exit(1) end
 	setfenv(chunk, setmetatable(copy(api), { __index = SAFE }))
 	local ran, why = pcall(chunk)
 	if not ran then print("FAIL " .. file .. ": " .. tostring(why)) os.exit(1) end
+end
+-- traces/*.trace (ec-feature trace): the calls that reached the feature in
+-- the game, replayed in order with what the game passed. Each answer and
+-- error must be as it was. What the feature reads by itself (ctx.match, the
+-- store, time, update) is the test's, not the game's.
+local function replay(list)
+	local recs = {}
+	for i = 2, #list do recs[#recs + 1] = list[i] end
+	local first = recs[1]
+	local settings = first and first.call == "setup" and type(first.args) == "table" and type(first.args[1]) == "table" and first.args[1] or nil
+	local start = {}
+	for k, v in pairs(settings or {}) do if cfg.settings[k] ~= nil and type(v) == type(cfg.settings[k]) then start[k] = v end end
+	local f = load_feature{ settings = start, replay = true }
+	local shown, count = {}, 0
+	local function differs(r, what)
+		count = count + 1
+		if #shown < 8 then shown[#shown + 1] = string.format("  #%d %s%s: %s", tonumber(r.seq) or 0, tostring(r.call), r.name ~= nil and (" " .. tostring(r.name)) or "", what) end
+	end
+	local function text(v) local t = inspectWrite(v, nil) if #t > 160 then t = t:sub(1, 157) .. "..." end return t end
+	for _, r in ipairs(recs) do
+		local args = type(r.args) == "table" and r.args or { n = 0 }
+		local n = tonumber(args.n) or #args
+		local before = f.faults()
+		local got, why = nil, nil
+		local ok, err = pcall(function()
+			if r.call == "reset" then
+				if type(args[1]) == "table" then
+					local change = {}
+					for k, v in pairs(args[1]) do if (cfg.controls or {})[k] and settings and v ~= f.ctx.settings[k] then change[k] = v end end
+					if next(change) then pcall(f.setSettings, change) end
+				end
+				f.reset()
+			elseif r.call == "event" then f.event(r.name, unpack(args, 1, n))
+			elseif r.call == "gameEvent" then f.gameEvent(r.name, unpack(args, 1, n))
+			elseif r.call == "input" then f.press(r.name)
+			elseif r.call == "prefix" or r.call == "postfix" or r.call == "line" then
+				local res = { n = 0 }
+				local function keep(...) res = { n = select("#", ...), ... } end
+				keep(f[r.call](r.name, unpack(args, 1, n)))
+				if res.n == 0 or res[1] == nil or res[1] == false then got = false else got = res end
+			end
+		end)
+		local after, last = f.faults()
+		if not ok then why = tostring(err) elseif after > before then why = last end
+		if r.call ~= "setup" then
+			if why and r.error == nil then differs(r, "an error now, none in the game: " .. tostring(why))
+			elseif not why and r.error ~= nil then differs(r, "no error now; in the game: " .. tostring(r.error))
+			elseif not why and r.answer ~= nil and got ~= nil and text(got) ~= text(r.answer) then differs(r, "answered " .. text(got) .. ", in the game " .. text(r.answer)) end
+		end
+	end
+	if count > 0 then
+		error(string.format("%d of %d calls differ from the game:\n%s%s\n  (a trace holds values, not the game's functions: a call to one, obj:method(), fails in a replay. What the feature reads by itself, ctx.match, the store and time, is the test's.)", count, #recs, table.concat(shown, "\n"), count > #shown and string.format("\n  (%d more)", count - #shown) or ""), 0)
+	end
+end
+for _, tr in ipairs(cfg.traces or {}) do
+	local chunk, err = loadfile(tr.file)
+	if not chunk then print("FAIL " .. tr.name .. ": " .. tostring(err)) os.exit(1) end
+	setfenv(chunk, {})
+	local ran, list = pcall(chunk)
+	if not ran or type(list) ~= "table" then print("FAIL " .. tr.name .. ": not a trace") os.exit(1) end
+	test(string.format("replay %s (%d calls%s)", tr.name, #list - 1, tr.cut > 0 and string.format(", %d with values cut short", tr.cut) or ""), function() replay(list) end)
 end
 if #tests == 0 then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
 

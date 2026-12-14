@@ -1,0 +1,28 @@
+{
+  "id": "intro-tagline",
+  "name": "Intro Tagline",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Adds a broadcast-style line, written by the player, above the game's pre-match pitch report (\"Live from\" and the ground, or the words alone). It comes and goes with the pitch report.",
+  "runsIn": "anywhere",
+  "settings": {
+    "tagline": "Live from",
+    "follow": "ground"
+  },
+  "controls": {
+    "tagline": {
+      "label": "Tagline",
+      "type": "text",
+      "maxLength": 40,
+      "help": "Your own words, shown above the pitch report. Empty shows nothing."
+    },
+    "follow": {
+      "label": "Then",
+      "choices": [
+        "ground",
+        "nothing"
+      ],
+      "help": "What follows your words: the ground, or nothing."
+    }
+  }
+}

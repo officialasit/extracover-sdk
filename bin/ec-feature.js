@@ -3,18 +3,24 @@
 
 // ec-feature: build an Extra Cover feature on your own machine.
 //   ec-feature init <id> [folder]   start a feature from the template
+//   ec-feature add <module> [folder] copy a module of the SDK's library into src/ (--list)
 //   ec-feature check [folder]       check feature.json, hooks.json, src/ and data/
-//   ec-feature test  [folder]       run test/*_test.lua against the mocks (needs LuaJIT)
+//   ec-feature test  [folder] [--replay-only]  run test/*_test.lua against the mocks and replay traces/ (needs LuaJIT)
 //   ec-feature build [folder]       make dist/<id>-<version>.c26pack (unsigned, developer mode)
 //   ec-feature submit [folder]      test, then open a signing request (GitHub issue)
 //   ec-feature game pull [folder] [--only <path,...>] [--lua-only|--xaml-only]
 //                                   your game's Lua (decompiled) and XAML into game/, through Extra Cover
-//   ec-feature dev [folder] [--no-open] [--no-watch]
+//   ec-feature dev [folder] [--no-open] [--no-watch] [--no-reload] [--push]
 //                                   build, hand the pack to Extra Cover, show the feature's log
 //   ec-feature log [folder | --id <id>] [--lines N] [--grep text] [--no-app]
 //                                   follow the feature's log live, with Extra Cover's lines about it
 //   ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]
 //                                   write ui.json edits from your edited copy of a game XAML file
+//   ec-feature screens [name] [folder] the game's screens, their view models and what they bind
+//   ec-feature trace [folder] [--name <name>] [--old] [--from <file>]
+//                                   save what reached the feature in the game; test replays it
+//   ec-feature docs [page] [--path]  the SDK's docs: each page and where it is, or one page
+//   ec-feature agents [folder]      add or refresh AGENTS.md and CLAUDE.md for coding agents
 // No dependencies beyond Node 18+; `test` needs LuaJIT on PATH or in EC_LUAJIT.
 //
 // A feature folder may come from someone else, so everything read from it is
@@ -28,24 +34,37 @@ const path = require('path');
 const { compose } = require('../lib/format.js');
 const { lint, notes: lintNotes, BLOCKED } = require('../lib/lint.js');
 const { zip } = require('../lib/zip.js');
-const { findLua, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
+const { findLua, findProgram, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
 const Submit = require('../lib/submit.js');
 const Ui = require('../lib/ui.js');
 const Bundle = require('../lib/bundle.js');
 const Game = require('../lib/game.js');
 const Stock = require('../lib/stock.js');
+const Lines = require('../lib/lines.js');
+const Find = require('../lib/find.js');
+const Screens = require('../lib/screens.js');
+const Inspect = require('../lib/inspect.js');
+const Fixture = require('../lib/fixture.js');
+const Trace = require('../lib/trace.js');
+const Agents = require('../lib/agents.js');
 const Png = require('../lib/png.js');
 const Wav = require('../lib/wav.js');
 const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
-const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024 };
+const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024, fixtures: 4 * 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
 
-const say = (m = '') => process.stdout.write(`${m}\n`);
-const die = (m) => { process.stderr.write(`${m}\n`); process.exit(1); };
+// check --json collects what would be printed (out.lines) and turns a stop
+// into a JsonStop, so one JSON object is all that is printed
+const out = { lines: null };
+class JsonStop extends Error {}
+// output piped into a program that stops reading (| head) ends quietly
+process.stdout.on('error', (err) => { if (err.code === 'EPIPE') process.exit(0); throw err; });
+const say = (m = '') => { if (out.lines) out.lines.push(String(m)); else process.stdout.write(`${m}\n`); };
+const die = (m) => { if (out.lines) { out.lines.push(String(m)); throw new JsonStop(String(m)); } process.stderr.write(`${m}\n`); process.exit(1); };
 
 class InputError extends Error {}
 
@@ -67,6 +86,28 @@ function readInside(dir, rel, max, { optional = false } = {}) {
 function utf8(buf, rel) {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
   catch { throw new InputError(`${rel} is not valid UTF-8 text`); }
+}
+
+// The feature's traces/*.trace, checked: [{ name, trace }]. Dies on one that
+// is not a trace of this feature as Extra Cover writes them.
+function readTraces(dir, id) {
+  const tdir = path.join(dir, 'traces');
+  let names = [];
+  try {
+    const st = fs.lstatSync(tdir);
+    if (st.isSymbolicLink() || !st.isDirectory()) die('traces must be a plain folder, not a link.');
+    names = fs.readdirSync(tdir).filter((n) => n.toLowerCase().endsWith('.trace')).sort();
+  } catch (err) { if (err.code !== 'ENOENT') throw err; }
+  const bad = names.find((n) => !Trace.NAME.test(n));
+  if (bad) die(`traces/${bad}: a trace's name is letters, digits, . _ and - (up to 64), ending .trace.`);
+  if (names.length > Trace.MAX_TRACES) die(`traces/ has ${names.length} traces: keep at most ${Trace.MAX_TRACES}.`);
+  return names.map((name) => {
+    let trace;
+    try { trace = Trace.parse(utf8(readInside(dir, `traces/${name}`, Trace.MAX_FILE), `traces/${name}`)); }
+    catch (err) { die(`traces/${name}: ${err.message}`); }
+    if (trace.id !== id) die(`traces/${name} is a trace of ${trace.id}, not of ${id}.`);
+    return { name, trace };
+  });
 }
 
 function readJson(dir, rel, { max = LIMITS.json, optional = false } = {}) {
@@ -162,6 +203,10 @@ function inspect(dir) {
     catch (err) { problems.push(`data/${file}: cannot be used as a sound: ${err.message}`); }
   }
   if (recipe.sounds) reviewNotes.unshift(`sounds: ${Object.keys(recipe.sounds).join(', ')}: own sounds, played in matches in place of the local multiplayer side-swap sounds: the review listens to every one`);
+  if (recipe.images) reviewNotes.unshift('images: canvas.image shows the game\'s own UI textures by name or pictures it made: the review checks every picture it shows');
+  if (recipe.controls && Object.values(recipe.controls).some((c) => c.type === 'text')) reviewNotes.unshift('controls: a text box: text the player types reaches the code: the review checks it is shown or compared, never used as code, a path or a pattern');
+  if (recipe.match) reviewNotes.unshift('ctx.match: reads the score and the players: the review checks it copes with any value being nil');
+  if (recipe.input) reviewNotes.unshift(`input: ${recipe.input.join(', ')}: react to keys or controller buttons during matches: the review checks what each does is plain to the player and does not get in the way of the game's own use of it`);
   if (recipe.debug) reviewNotes.unshift('debug: a debug panel Extra Cover draws while developer mode is on: the review checks its rows show nothing a player should not see');
   if (recipe.fast) reviewNotes.unshift('fast: its code keeps the JIT, so Extra Cover cannot stop a runaway loop in it: the review checks every loop is bounded');
   if (recipe.pictures) reviewNotes.unshift('ctx.pictures: makes pictures or reads a texture\'s pixels: the review checks what, and that it releases what it no longer shows');
@@ -218,11 +263,12 @@ const luaString = (s) => `"${String(s).replace(/[\\"\u0000-\u001f\u007f]/g, (c) 
 // UI edits against the game's own XAML, when EC_GAME_UI names a folder of it
 // (noesis/workspace/ copied out of the game, e.g. by a HUD tool). Without it,
 // the edits are checked for form only: Extra Cover checks them on install.
-function checkUi(edits, dir) {
+function checkUi(edits, dir, props = []) {
+  for (const n of Ui.fontNotes(edits)) say(`Note: ${n}`);
   // EC_GAME_UI, else the game/xaml folder ec-feature game pull made
   const pulled = dir ? path.join(dir, 'game', 'xaml') : null;
   const root = process.env.EC_GAME_UI || (pulled && fs.existsSync(path.join(pulled, 'views')) ? pulled : null);
-  if (!root) { say('Note: UI edits checked for form only. Run ec-feature game pull (or set EC_GAME_UI to a folder of the game\'s XAML) to check them against your game.'); return; }
+  if (!root) { say('Note: UI edits checked for form only. Run ec-feature game pull (or set EC_GAME_UI to a folder of the game\'s XAML) to check them against your game.'); return false; }
   const problems = [];
   for (const file of Ui.files(edits)) {
     let stock;
@@ -231,22 +277,40 @@ function checkUi(edits, dir) {
   }
   if (problems.length) { problems.forEach((p) => say(`  - ${p}`)); die(`${problems.length} UI problem(s) against ${root}.`); }
   say(`UI edits fit the game's XAML in ${root}.`);
+  // bindings that name nothing on the screen's view model (needs game/lua too)
+  const luaRoot = dir ? path.join(dir, 'game', 'lua') : null;
+  if (luaRoot && fs.existsSync(luaRoot)) {
+    try {
+      const lua = Screens.scanLua(luaRoot);
+      const ctxMap = Screens.contexts(lua, Screens.xamlIndex(root));
+      for (const file of Ui.files(edits)) {
+        const stock = utf8(readInside(root, file, LIMITS.xaml), file);
+        for (const n of Screens.bindingNotes(lua, ctxMap, file, stock, Ui.apply(stock, edits, file), props)) say(`Note: ${n}`);
+      }
+    } catch (err) { if (!(err instanceof Screens.ScreensError)) throw err; }
+  }
+  return true;
 }
 
 // hooks.json against game/lua (ec-feature game pull), as Extra Cover checks it
 // at install: anchors as often as stated, each target defined once.
 function checkHooks(r) {
   const root = path.join(r.dir, 'game', 'lua');
-  if (!fs.existsSync(root)) { say('Note: hooks not checked against your game. Run ec-feature game pull to check them.'); return; }
+  if (!fs.existsSync(root)) { say('Note: hooks not checked against your game. Run ec-feature game pull to check them.'); return false; }
   const parts = [r.recipe, ...(r.recipe.more || [])];
   const problems = [];
   const checked = [];
+  let lineNo = 1;
+  const placedSay = [];
   for (const part of parts) {
+    const firstLine = lineNo;
+    lineNo += (part.lines || []).length;
     let text;
     try { text = utf8(readInside(root, part.file, 8 * 1024 * 1024), part.file); }
-    catch { if (part.hooks.length || part.anchors.length) problems.push(`${part.file} is not in game/lua: pull it (ec-feature game pull --only ${part.file}), or check the path`); continue; }
+    catch { if (part.hooks.length || part.anchors.length || part.lines) problems.push(`${part.file} is not in game/lua: pull it (ec-feature game pull --only ${part.file}), or check the path`); continue; }
     problems.push(...Stock.checkPart(part, text));
     checked.push(part.file);
+    if (part.lines) problems.push(...checkLines(r, part, text, firstLine, placedSay));
   }
   // tune: each value's path against the game's data file (tunecheck.lua runs
   // the file in a stand-in game, as the signing review does)
@@ -282,7 +346,64 @@ function checkHooks(r) {
   }
   if (problems.length) { problems.forEach((p) => say(`  - ${p}`)); die(`${problems.length} hook problem(s) against your game's files.`); }
   if (checked.length) say(`Hooks fit your game's files (${checked.join(', ')}).`);
+  placedSay.forEach((l) => say(`  ${l}`));
   if (tuned.length) say(`Tuned values are in your game's files (${tuned.join(', ')}).`);
+  return true;
+}
+
+// Line hooks against the game's file, exactly as Extra Cover places them
+// (lib/lines.js is Extra Cover's own file): each found once, its locals
+// mapped, and the file with every snippet compiles and names no local that is
+// not one where it sits. Problems as text; where each landed goes in `out`.
+function checkLines(r, part, text, firstLine, out) {
+  const problems = [];
+  const entries = part.lines.map((l, i) => ({ key: `${r.recipe.id}#${firstLine + i}`, hook: l }));
+  const placed = Lines.apply(text, entries);
+  for (const p of placed.problems) problems.push(`${part.file}: ${p}`);
+  for (const k of placed.dropped) out.push(`Note: line hook ${k.split('#')[1]} (optional) is not in your game's ${part.file}: Extra Cover will leave it out`);
+  if (problems.length) return problems;
+  for (const pl of placed.placed) {
+    const n = Number(pl.key.split('#')[1]);
+    const l = part.lines[n - firstLine];
+    out.push(`line hook ${n} (${l.event}): ${l.side} line ${pl.line} of ${part.file}${l.target ? `, in ${l.target}` : ''}${l.locals.length ? `; ${l.locals.map((x, k) => (x === pl.names[k] ? x : `${x} is ${pl.names[k]} in your game`)).join(', ')}` : ''}`);
+  }
+  const lua = findLua({ untrusted: [r.dir] });
+  if (!lua) { out.push(`Note: ${part.file} with your line hooks was not compiled (LuaJIT not found).`); return problems; }
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-lines-'));
+  try {
+    // compiled and listed, never run
+    const listing = (name, t) => {
+      const src = path.join(tmp, `${name}.lua`), lst = path.join(tmp, `${name}.txt`);
+      fs.writeFileSync(src, t);
+      const res = runLua(lua, ['-bl', src, lst]);
+      return res.status === 0 ? { text: fs.readFileSync(lst, 'utf8') } : { error: (res.stderr || '').trim().replace(/^.*?\.lua:/, 'line ').slice(0, 200) };
+    };
+    // compiled only, for a LuaJIT without its jit.* library (no -bl listing)
+    const compiles = (name, t) => {
+      const src = path.join(tmp, `${name}.lua`);
+      fs.writeFileSync(src, t);
+      const res = runLua(lua, ['-e', 'local f, e = loadfile(os.getenv("EC_FEATURE_SRC")) if not f then io.stderr:write(e) os.exit(1) end'], { env: { EC_FEATURE_SRC: src } });
+      return res.status === 0 ? {} : { error: (res.stderr || '').trim().replace(/^.*?\.lua:/, 'line ').slice(0, 200) };
+    };
+    const stock = plainLua(text, `game/lua/${part.file}`);
+    const a = listing('stock', stock);
+    if (a.error && !compiles('stock-only', stock).error) {
+      // the file compiles, but this LuaJIT cannot list bytecode: still prove
+      // the line hooks compile, and say what was not checked
+      out.push(`Note: this LuaJIT cannot list bytecode (${a.error}), so line hooks were compiled but their locals were not checked. Extra Cover checks them at install; a LuaJIT with its jit library checks them here.`);
+      const c = compiles('lines-only', placed.text);
+      if (c.error) problems.push(`${part.file} with your line hooks does not compile (${c.error}): a line hook is inside an expression that goes on to the next line, or after a return; hook another line`);
+      return problems;
+    }
+    if (a.error) { out.push(`Note: ${part.file} could not be compiled here (${a.error}): line hooks not compiled.`); return problems; }
+    const b = listing('lines', placed.text);
+    if (b.error) problems.push(`${part.file} with your line hooks does not compile (${b.error}): a line hook is inside an expression that goes on to the next line, or after a return; hook another line`);
+    else {
+      const added = Lines.addedGlobals(a.text, b.text);
+      if (added.length) problems.push(`${part.file}: a line hook names ${added.join(', ')}, which is not a local where the line hook sits`);
+    }
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  return problems;
 }
 
 // game/ from an older game build: hooks and anchors may have moved.
@@ -292,6 +413,35 @@ function staleGame(dir) {
   let now = null;
   try { const g = Game.findGame(); now = g ? Game.steamBuild(g) : null; } catch { /* no game here */ }
   if (now && now !== was) say(`Note: game/ is from game build ${was}; your game is build ${now}. Run ec-feature game pull again.`);
+}
+
+// The SDK's library (library/*.lua): reviewed modules a feature copies into
+// its own src/ with `add`. A copy starts with LIB_HEAD, which is how `add`
+// knows it may update it and `check` knows to compare it with the library.
+const LIB = path.join(SDK, 'library');
+const LIB_HEAD = '-- ec-feature library: ';
+const libNames = () => fs.readdirSync(LIB).filter((f) => /^[a-z][a-z0-9_]{0,31}\.lua$/.test(f)).map((f) => f.slice(0, -4)).sort();
+const libText = (name) => fs.readFileSync(path.join(LIB, `${name}.lua`), 'utf8').replace(/\r\n/g, '\n');
+const libHeader = (name) => `${LIB_HEAD}${name} (SDK ${VERSION}). Update it with: ec-feature add ${name}\n`;
+// What a library module says it is: the first sentence of its opening
+// comment, after "name: ".
+const libAbout = (name) => {
+  const lead = [];
+  for (const l of libText(name).split('\n')) { const m = /^--\s?(.*)$/.exec(l); if (!m || !m[1].trim()) break; lead.push(m[1].trim()); }
+  const text = lead.join(' ').replace(/^[a-z0-9_]+:\s*/, '');
+  const end = text.search(/[.:](\s|$)/);
+  return end < 0 ? text : text.slice(0, end);
+};
+// src/ copies of library modules that differ from the SDK's: [name].
+function libChanged(dir) {
+  const out = [];
+  for (const name of libNames()) {
+    let text;
+    try { text = utf8(readInside(dir, `src/${name}.lua`, 1024 * 1024, { optional: true }) || Buffer.alloc(0), `src/${name}.lua`).replace(/\r\n/g, '\n'); } catch { continue; }
+    if (!text.startsWith(LIB_HEAD)) continue;
+    if (text.slice(text.indexOf('\n') + 1) !== libText(name)) out.push(name);
+  }
+  return out;
 }
 
 const flag = (rest, name) => { const i = rest.indexOf(name); if (i < 0) return false; rest.splice(i, 1); return true; };
@@ -308,6 +458,57 @@ function liveLog(id, { lines = 20, grep = null, app = true } = {}) {
   process.once('SIGINT', () => { say(''); say(`Stopped: ${f.stop()}.`); process.exit(0); });
 }
 const option = (rest, name) => { const i = rest.indexOf(name); if (i < 0) return null; const v = rest[i + 1]; rest.splice(i, 2); return v || null; };
+
+// Live reload: src/, bundled as the pack bundles it, written where Extra
+// Cover's stub of an unsigned feature (developer mode) looks for a newer
+// source: %APPDATA%\Extra Cover\feature-dev\<id>.lua. The game loads it within
+// a second of the feature's next hook call and runs setup again. Only after
+// the same checks as `check` (the stub runs it without Extra Cover's lint).
+// Changes to feature.json or hooks.json need a build and Update in Extra Cover.
+function devSourceFile(id) {
+  if (!process.env.APPDATA) return null;
+  return path.join(process.env.APPDATA, 'Extra Cover', 'feature-dev', `${id}.lua`);
+}
+function pushSource(dir, base) {
+  let r;
+  try { r = inspect(dir); } catch (err) { return { ok: false, why: err.message }; }
+  if (r.problems.length) return { ok: false, why: `${r.problems.length} problem(s), not reloaded:\n${r.problems.map((p) => `  - ${p}`).join('\n')}` };
+  if (r.uiOnly) return { ok: false, why: 'A feature made only of UI edits has no Lua to reload.' };
+  if (base && r.recipe.id !== base.recipe.id) return { ok: false, why: `The id changed (${base.recipe.id} → ${r.recipe.id}): build and install it again.` };
+  const file = devSourceFile(r.recipe.id);
+  if (!file) return { ok: false, why: 'No APPDATA folder: live reload works on the Windows PC where the game runs.' };
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    try { if (fs.lstatSync(file).isSymbolicLink()) fs.unlinkSync(file); } catch { /* not there */ }
+    fs.writeFileSync(tmp, r.source);
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try { fs.unlinkSync(tmp); } catch { /* never written */ }
+    return { ok: false, why: `Could not write ${file}: ${err.message}` };
+  }
+  const recipeChanged = base && JSON.stringify(base.recipe) !== JSON.stringify(r.recipe);
+  return { ok: true, file, said: `Reloading: the game takes src/ at the feature's next call (developer mode, an unsigned build installed).${recipeChanged ? ' feature.json or hooks.json changed too: those need ec-feature dev again (Update in Extra Cover).' : ''}` };
+}
+function watchSource(dir, built) {
+  if (!devSourceFile(built.recipe.id)) { say('Live reload: not on this computer (no APPDATA). Edits to src/ need ec-feature dev again.'); return; }
+  say('Live reload: save a file in src/ and the game takes it at the feature\'s next call (--no-reload to switch off).');
+  let timer = null;
+  const run = () => {
+    timer = null;
+    const p = pushSource(dir, built);
+    say(p.ok ? p.said : `Live reload: ${p.why}`);
+  };
+  try {
+    const w = fs.watch(path.join(dir, 'src'), { persistent: true }, () => { if (timer) clearTimeout(timer); timer = setTimeout(run, 300); });
+    // src/ removed or renamed while watched: say so and stop, never crash
+    w.on('error', (err) => {
+      if (timer) clearTimeout(timer);
+      try { w.close(); } catch { /* closed */ }
+      say(`Live reload: stopped watching src/ (${err.code || err.message}). Run ec-feature dev again.`);
+    });
+  } catch (err) { say(`Live reload: cannot watch src/ (${err.message}).`); }
+}
 
 const commands = {
   game(sub, ...rest) {
@@ -335,17 +536,24 @@ const commands = {
   },
 
   dev(...rest) {
-    const noOpen = flag(rest, '--no-open'), noWatch = flag(rest, '--no-watch');
+    const noOpen = flag(rest, '--no-open'), noWatch = flag(rest, '--no-watch'), noReload = flag(rest, '--no-reload'), push = flag(rest, '--push');
     const dir = path.resolve(rest[0] || '.');
-    commands.build(dir);
-    const r = inspect(dir);
+    // --push: src/ to the game once (live reload), nothing built or handed over
+    if (push) {
+      const p = pushSource(dir, null);
+      if (!p.ok) die(p.why);
+      say(p.said);
+      return;
+    }
+    const r = commands.build(dir);
     const pack = path.join(dir, 'dist', `${r.recipe.id}-${r.recipe.version}.c26pack`);
     if (!noOpen) {
       const o = Game.openInApp(pack, process.env, { untrusted: [dir] });
-      if (o.ok) say('Handed to Extra Cover: confirm there (developer mode on), Install or Update, then play.');
+      if (o.ok) { say('Handed to Extra Cover: confirm there (developer mode on), Install or Update, then play.'); say('After a match, ec-feature trace keeps what reached the feature as a test.'); }
       else say(`${o.why}: ${pack}`);
     }
     if (r.uiOnly || noWatch) return;
+    if (!noReload) watchSource(dir, r);
     liveLog(r.recipe.id, { lines: 5 });
   },
 
@@ -406,22 +614,109 @@ const commands = {
       return;
     }
     say('Next: edit hooks.json (your game file and functions), src/feature.lua and test/, then run ec-feature check and ec-feature test.');
+    say('Working with a coding agent (Claude, Codex, Cursor...)? Start it in this folder: AGENTS.md tells it how to design and build the feature.');
   },
 
-  check(folder) {
+  // docs [page] [--path]: the SDK's docs, for a person or a coding agent
+  // working in a feature folder away from the SDK.
+  docs(...args) {
+    const onlyPath = flag(args, '--path');
+    const [name] = args;
+    if (!name) {
+      if (onlyPath) { say(Agents.SDK); return; }
+      say(`The Extra Cover SDK ${VERSION} is in ${Agents.SDK}`);
+      say('Pages (ec-feature docs <page> prints one, --path says where it is):');
+      const w = Math.max(...Agents.PAGES.map(([p]) => p.length));
+      for (const [p, file, about] of Agents.PAGES) say(`  ${p.padEnd(w)}  ${about}\n  ${' '.repeat(w)}  ${Agents.abs(file)}`);
+      say(`Examples: ${path.join(Agents.SDK, 'examples')} (one folder each; ec-feature docs examples says what each shows)`);
+      return;
+    }
+    const pg = Agents.page(name);
+    if (!pg) die(`No page "${name}". Pages: ${Agents.PAGES.map(([p]) => p).join(', ')}.`);
+    const file = Agents.abs(pg[1]);
+    if (onlyPath) { say(file); return; }
+    say(`<!-- ${file} -->`);
+    process.stdout.write(fs.readFileSync(file, 'utf8'));
+  },
+
+  // agents [folder]: AGENTS.md (the SDK's instructions, then the feature's
+  // own notes, which are kept) and CLAUDE.md (which loads it) in a feature
+  // folder made before init wrote them, or refreshed after an SDK update.
+  agents(folder) {
+    const dir = path.resolve(folder || '.');
+    if (readInside(dir, 'feature.json', LIMITS.json, { optional: true }) === null) die(`${dir} has no feature.json: run agents in your feature's folder.`);
+    const read = (rel) => { const b = readInside(dir, rel, LIMITS.source, { optional: true }); return b === null ? null : utf8(b, rel); };
+    const write = (rel, text) => {
+      const tmp = path.join(dir, `.${rel}.tmp`);
+      try { fs.unlinkSync(tmp); } catch { /* not there */ }
+      fs.writeFileSync(tmp, text, { flag: 'wx' });
+      fs.renameSync(tmp, path.join(dir, rel));
+    };
+    const r = Agents.refresh(read('AGENTS.md'));
+    if (r.error) die(r.error);
+    if (r.state !== 'current') write('AGENTS.md', r.text);
+    say(r.state === 'added' ? 'Added AGENTS.md: instructions for coding agents.' : r.state === 'refreshed' ? 'Refreshed AGENTS.md from this SDK; your notes below its last line are kept.' : 'AGENTS.md is already this SDK\'s.');
+    const claude = read('CLAUDE.md');
+    if (claude === null) { write('CLAUDE.md', Agents.CLAUDE); say('Added CLAUDE.md, which loads AGENTS.md for Claude Code.'); }
+    else if (!/^@AGENTS\.md\s*$/m.test(claude)) say('CLAUDE.md is your own: add a line @AGENTS.md to it so Claude Code reads the instructions.');
+  },
+
+  // add <module> [folder]: copy a module of the SDK's library into src/. It
+  // becomes part of the feature's own source, reviewed and signed with it.
+  add(...args) {
+    const names = libNames();
+    if (flag(args, '--list')) {
+      say('Library modules (ec-feature add <module>):');
+      for (const n of names) say(`  ${n.padEnd(10)} ${libAbout(n)}`);
+      return;
+    }
+    const [name, folder] = args;
+    if (!name || !names.includes(name)) die(`Usage: ec-feature add <module> [folder]   (modules: ${names.join(', ')}; --list says what each does)`);
+    const dir = path.resolve(folder || '.');
+    if (readInside(dir, 'feature.json', LIMITS.json, { optional: true }) === null) die(`${dir} has no feature.json: run add in your feature's folder.`);
+    if (readInside(dir, 'hooks.json', LIMITS.json, { optional: true }) === null) die('This feature has no hooks.json: a feature made only of UI edits has no Lua to add to.');
+    // a feature folder may come from someone else: never write through a link
+    const src = path.join(dir, 'src');
+    const dest = path.join(src, `${name}.lua`);
+    for (const p of [src, dest]) {
+      let st = null;
+      try { st = fs.lstatSync(p); } catch { /* not there yet */ }
+      if (st && st.isSymbolicLink()) die(`${path.relative(dir, p)} is a link: add writes only plain folders and files.`);
+      if (st && p === src && !st.isDirectory()) die('src is not a folder.');
+      if (st && p === dest && !st.isFile()) die(`src/${name}.lua is not a file.`);
+    }
+    let updating = false;
+    if (fs.existsSync(dest)) {
+      const had = fs.readFileSync(dest, 'utf8');
+      if (!had.startsWith(LIB_HEAD)) die(`src/${name}.lua is your own file. Rename it (and its use("${name}") calls), then add the library's ${name}.`);
+      updating = true;
+    }
+    fs.mkdirSync(src, { recursive: true });
+    fs.writeFileSync(dest, libHeader(name) + libText(name));
+    say(`${updating ? 'Updated' : 'Added'} src/${name}.lua. Load it with use("${name}"); how to use it is at the top of the file.`);
+    say('It is part of your feature\'s source now: your tests cover it, and the signing review reads it with the rest.');
+  },
+
+  check(...args) {
+    if (flag(args, '--json')) return checkJson(args[0]);
+    const folder = args[0];
     const r = inspect(path.resolve(folder || '.'));
     if (r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
+    // against the game's files first: "OK" only once nothing is left to report
     if (r.uiOnly) {
-      say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
-      checkUi(r.recipe.ui, r.dir);
+      r.gameChecked = checkUi(r.recipe.ui, r.dir, r.recipe.props);
       if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
+      say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
       return r;
     }
     const parts = [r.recipe, ...(r.recipe.more || [])];
-    say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
-    if (r.recipe.ui) checkUi(r.recipe.ui, r.dir);
-    checkHooks(r);
+    const uiChecked = r.recipe.ui ? checkUi(r.recipe.ui, r.dir, r.recipe.props) : true;
+    r.gameChecked = checkHooks(r) && uiChecked;
     staleGame(r.dir);
+    say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s)${p.lines ? ` and ${p.lines.length} line hook(s)` : ''} in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
+    // ctx.debug.inspect is newer than ctx.debug: on an older Extra Cover it is nil
+    if (r.recipe.debug && /\.inspect\s*\(/.test(r.source) && !/\bif\b[^\n]*\.inspect\s+then\b/.test(r.source)) say('Note: ctx.debug.inspect is nil on an Extra Cover older than inspect, and calling nil is an error there. Call it as: if ctx.debug.inspect then ctx.debug.inspect(value, "label") end');
+    for (const n of libChanged(r.dir)) say(`Note: src/${n}.lua is not the SDK's library ${n} (you changed it, or the SDK has a newer one). ec-feature add ${n} replaces it with the library's.`);
     if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
     if (r.lua) {
       const v = luaVersion(r.lua);
@@ -430,22 +725,37 @@ const commands = {
     return r;
   },
 
-  test(folder) {
-    const dir = path.resolve(folder || '.');
+  test(...rest) {
+    // --replay-only: the traces alone, no test files run (the signing review
+    // replays a contributor's traces this way, never their tests)
+    const replayOnly = flag(rest, '--replay-only');
+    if (rest.some((a) => a.startsWith('--')) || rest.length > 1) die('Usage: ec-feature test [folder] [--replay-only]');
+    const dir = path.resolve(rest[0] || '.');
     const r = commands.check(dir);
     if (r.uiOnly) { say('No Lua, so no tests to run: check has done everything.'); return r; }
     if (!r.lua) die('LuaJIT is needed to run tests: install it and put it on PATH, or set EC_LUAJIT to its full path.');
     const testDir = path.join(dir, 'test');
     let names = [];
     try { if (fs.lstatSync(testDir).isDirectory()) names = fs.readdirSync(testDir).filter((f) => /^[A-Za-z0-9._-]+_test\.lua$/.test(f)).sort(); } catch { /* none */ }
-    if (!names.length) die('No tests: add test/<something>_test.lua.');
+    if (replayOnly) names = [];
+    else if (!names.length) die('No tests: add test/<something>_test.lua.');
     // Each test file: a plain file inside the folder, plain Lua text.
-    try { for (const n of names) plainLua(utf8(readInside(dir, `test/${n}`, LIMITS.test), `test/${n}`), `test/${n}`); }
-    catch (err) { die(`  - ${err.message}`); }
+    let fixtures = false;
+    if (!replayOnly) try {
+      for (const n of names) plainLua(utf8(readInside(dir, `test/${n}`, LIMITS.test), `test/${n}`), `test/${n}`);
+      const fx = readInside(dir, 'test/fixtures.lua', LIMITS.fixtures, { optional: true });
+      // plain data only, as ec-feature fixture writes it: reading it runs nothing
+      if (fx) { Fixture.checkFile(utf8(fx, 'test/fixtures.lua')); fixtures = true; }
+    } catch (err) { die(`  - ${err.message}`); }
+    // traces/*.trace (ec-feature trace): replayed after the tests, as plain data
+    const traces = readTraces(dir, r.recipe.id);
+    if (replayOnly && !traces.length) die('No traces to replay: traces/ has no .trace file.');
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
     try {
       const cfg = path.join(work, 'config.lua');
       // the source as Extra Cover compiles it (with its modules), and a map back to src/
+      const inspectFile = path.join(work, 'inspect.lua');
+      fs.writeFileSync(inspectFile, Inspect.SOURCE);
       const featureFile = path.join(work, 'feature.lua');
       fs.writeFileSync(featureFile, r.source);
       fs.writeFileSync(cfg, [
@@ -466,9 +776,22 @@ const commands = {
         `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
         `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
         `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
+        `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
+        `  match = ${r.recipe.match ? 'true' : 'false'},`,
+        `  imagesWanted = ${r.recipe.images ? 'true' : 'false'},`,
+        // the controls, as Extra Cover checks a live change (f.setSettings)
+        `  controls = { ${Object.entries(r.recipe.controls || {}).map(([k, c]) => `${k} = { kind = ${luaString(typeof r.recipe.settings[k] === 'number' ? 'number' : typeof r.recipe.settings[k] === 'boolean' ? 'toggle' : c.type || 'choice')}${c.min !== undefined ? `, min = ${luaValue(c.min)}, max = ${luaValue(c.max)}` : ''}${c.choices ? `, choices = { ${c.choices.map((v) => luaString(v)).join(', ')} }` : ''}${c.maxLength ? `, maxLength = ${c.maxLength}` : ''} }`).join(', ')} },`,
         `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
+        // line hooks by event: whether one of them may answer "return"
+        `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,
+        // how each hook calls the feature, for f.match: where it runs, whether it resets first
+        `  runsIn = ${luaString(r.recipe.runsIn || 'offline')},`,
+        `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true} }`).join(', ')} },`,
         `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
         `  tests = { ${names.map((n) => luaString(path.join(testDir, n))).join(', ')} },`,
+        `  inspect = ${luaString(inspectFile)},`,
+        `  fixtures = ${fixtures ? luaString(path.join(dir, 'test', 'fixtures.lua')) : 'nil'},`,
+        `  traces = { ${traces.map((t, i) => { const f = path.join(work, `trace-${i}.lua`); fs.writeFileSync(f, Trace.toLua(t.trace)); return `{ name = ${luaString(`traces/${t.name}`)}, file = ${luaString(f)}, cut = ${t.trace.cut} }`; }).join(', ')} },`,
         '}',
       ].join('\n'));
       const run = runLua(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { stdio: 'inherit', timeout: TEST_TIMEOUT_MS });
@@ -501,17 +824,24 @@ const commands = {
     if (!fs.realpathSync(dist).toLowerCase().startsWith(fs.realpathSync(dir).toLowerCase() + path.sep)) die('dist leads outside the feature folder.');
     const out = path.join(dist, `${r.recipe.id}-${r.recipe.version}.c26pack`);
     const tmp = path.join(dist, `.ec-build-${process.pid}.tmp`);
-    fs.writeFileSync(tmp, zip(entries), { flag: 'wx' });
-    try { if (fs.lstatSync(out).isSymbolicLink()) fs.unlinkSync(out); } catch { /* not there */ }
-    fs.renameSync(tmp, out);
+    try {
+      fs.writeFileSync(tmp, zip(entries), { flag: 'wx' });
+      try { if (fs.lstatSync(out).isSymbolicLink()) fs.unlinkSync(out); } catch { /* not there */ }
+      fs.renameSync(tmp, out);
+    } catch (err) {
+      try { fs.unlinkSync(tmp); } catch { /* never written, or renamed */ }
+      die(`Could not write ${out}: ${err.message}${err.code === 'EBUSY' || err.code === 'EPERM' ? ' (is it open in another program?)' : ''}`);
+    }
     say(`Built ${out}`);
     say('Unsigned: it installs only in Extra Cover\'s developer mode (Settings → Troubleshooting), from this file.');
+    return r;
   },
 
   'ui-diff'(file, stockPath, editedPath, folder) {
     if (!file || !stockPath || !editedPath) die('Usage: ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]\n  file: the game path under noesis/workspace/, e.g. hud/prematchhud.xaml');
     if (!Ui.FILE_RE.test(file)) die('The file is a game XAML path under noesis/workspace/ (a-z, 0-9, _ and /, ending .xaml), e.g. hud/prematchhud.xaml');
     const dir = path.resolve(folder || '.');
+    if (!fs.existsSync(path.join(dir, 'feature.json'))) die(`${dir} has no feature.json: run this in your feature's folder (or give the folder last).`);
     const text = (p) => {
       const abs = path.resolve(p);
       return utf8(readInside(path.dirname(abs), path.basename(abs), LIMITS.xaml), p);
@@ -534,14 +864,195 @@ const commands = {
     say('Next: ec-feature check. Edits go in by literal text, so keep them small: a game update that changes that text means a new version of your feature.');
   },
 
+  doctor(folder) { return doctor(folder); },
+
+  // test/fixtures.lua from the values ctx.debug.inspect wrote to the
+  // feature's log in the game (developer mode): tests read fixtures["label"].
+  fixture(...rest) {
+    const all = flag(rest, '--all');
+    const from = option(rest, '--from');
+    const onlyOpt = option(rest, '--only');
+    const dir = path.resolve(rest[0] || '.');
+    if (!fs.existsSync(path.join(dir, 'feature.json'))) die(`${dir} has no feature.json: run this in your feature's folder.`);
+    const f = readJson(dir, 'feature.json');
+    if (f.error) die(f.error);
+    const id = f.value.id;
+    if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('feature.json has no valid id.');
+    const only = onlyOpt ? onlyOpt.split(',').map((x) => x.trim()).filter(Boolean) : null;
+    if (only && only.some((l) => !Fixture.LABEL.test(l))) die('--only takes labels (1-40 of letters, digits, _ . and -), separated by commas.');
+    // the log as the game wrote it (the older .old first), or a copy you were sent
+    const files = from ? [path.resolve(from)] : (() => { const l = Game.logPath(id); return l ? [`${l}.old`, l] : []; })();
+    if (!files.length) die('No TEMP folder: the game writes no feature log here. Use --from <log file>.');
+    // each file on its own: a value cut off at the end of .old never joins
+    // parts in the current log
+    const values = [];
+    let broken = 0, found = 0;
+    for (const file of files) {
+      try {
+        const st = fs.statSync(file);
+        if (!st.isFile() || st.size > 8 * 1024 * 1024) die(`${file} is not a feature log.`);
+        const p = Fixture.parseLog(fs.readFileSync(file, 'utf8'));
+        values.push(...p.values);
+        broken += p.broken;
+        found += 1;
+      } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    }
+    if (!found) die(`No log at ${files[files.length - 1]}: play with the feature installed in developer mode first (ctx.debug.inspect writes only then).`);
+    const good = values.filter((v) => Fixture.dataOnly(v.text));
+    if (good.length < values.length) say(`Left out ${values.length - good.length} value(s) that are not plain data.`);
+    if (broken) say(`Left out ${broken} value(s) whose parts are not all in the log (it stops at 2000 lines a session).`);
+    if (!good.length) die('The log has no ctx.debug.inspect values. In the feature: ctx.debug.inspect(value, "label") (needs "debug": true in feature.json), then play in developer mode.');
+    const testDir = path.join(dir, 'test');
+    try { const st = fs.lstatSync(testDir); if (st.isSymbolicLink() || !st.isDirectory()) die('test must be a plain folder, not a link.'); }
+    catch (err) { if (err.code === 'ENOENT') fs.mkdirSync(testDir); else throw err; }
+    let existing;
+    try {
+      const old = readInside(dir, 'test/fixtures.lua', LIMITS.fixtures, { optional: true });
+      existing = Fixture.readExisting(old ? utf8(old, 'test/fixtures.lua') : null);
+    } catch (err) { die(err.message); }
+    const r = Fixture.render(existing, good, { all, only });
+    if (!r.updated.length) die(`None of ${only.join(', ')} is in the log.`);
+    const lua = findLua({ untrusted: [dir] });
+    if (lua) {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-fixture-'));
+      try {
+        const tmp = path.join(tmpDir, 'fixtures.lua');
+        fs.writeFileSync(tmp, r.text);
+        const res = runLua(lua, ['-e', 'local f, e = loadfile(os.getenv("EC_FIXTURES")) if not f then io.stderr:write(e) os.exit(1) end setfenv(f, {}) local ok, t = pcall(f) if not ok or type(t) ~= "table" then io.stderr:write(tostring(t)) os.exit(1) end'], { env: { EC_FIXTURES: tmp } });
+        if (res.status !== 0) die(`The values do not read back as Lua: ${(res.stderr || '').trim()}`);
+      } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
+    }
+    const out = path.join(testDir, 'fixtures.lua');
+    const tmp = path.join(testDir, `.ec-fixture-${process.pid}.tmp`);
+    try {
+      fs.writeFileSync(tmp, r.text, { flag: 'wx' });
+      try { if (fs.lstatSync(out).isSymbolicLink()) fs.unlinkSync(out); } catch { /* not there */ }
+      fs.renameSync(tmp, out);
+    } catch (err) {
+      try { fs.unlinkSync(tmp); } catch { /* never written */ }
+      die(`Could not write ${out}: ${err.message}`);
+    }
+    say(`Wrote test/fixtures.lua: ${r.updated.join(', ')}${r.kept.length ? ` (kept ${r.kept.join(', ')})` : ''}.`);
+    say('In a test: local batter = fixtures["batter"]');
+  },
+
+  // traces/<name>.trace from the trace Extra Cover wrote while you played
+  // in developer mode; ec-feature test replays every trace in traces/.
+  trace(...rest) {
+    const from = option(rest, '--from');
+    const nameOpt = option(rest, '--name');
+    const old = flag(rest, '--old');
+    if (rest.some((a) => a.startsWith('--')) || rest.length > 1) die('Usage: ec-feature trace [folder] [--name <name>] [--old] [--from <file>]');
+    const dir = path.resolve(rest[0] || '.');
+    if (!fs.existsSync(path.join(dir, 'feature.json'))) die(`${dir} has no feature.json: run this in your feature's folder.`);
+    const f = readJson(dir, 'feature.json');
+    if (f.error) die(f.error);
+    const id = f.value.id;
+    if (typeof id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('feature.json has no valid id.');
+    if (nameOpt !== null && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,57}$/.test(nameOpt)) die('--name is letters, digits, . _ and - (up to 58), starting with a letter or digit.');
+    // the trace as the game wrote it (this session's, or with --old the one before), or a copy you were sent
+    const log = Game.logPath(id);
+    const src = from ? path.resolve(from) : log ? `${log.replace(/\.log$/, '.trace')}${old ? '.old' : ''}` : null;
+    if (!src) die('No TEMP folder: the game writes no trace here. Use --from <trace file>.');
+    let text;
+    try {
+      const st = fs.statSync(src);
+      if (!st.isFile() || st.size > Trace.MAX_FILE) die(`${src} is not a trace.`);
+      text = utf8(fs.readFileSync(src), src);
+    } catch (err) {
+      if (err.code === 'ENOENT') die(`No trace at ${src}. Build with ec-feature dev, install it in Extra Cover with developer mode on, and play: the game writes the trace as the feature is called.`);
+      throw err;
+    }
+    let t;
+    try { t = Trace.parse(text); } catch (err) { die(`${src}: ${err.message}`); }
+    if (t.id !== id) die(`${src} is a trace of ${t.id}, not of ${id}.`);
+    if (t.records.length <= 1) die('The trace has no calls past setup: play until the feature is called, then run this again.');
+    const tdir = path.join(dir, 'traces');
+    try { const st = fs.lstatSync(tdir); if (st.isSymbolicLink() || !st.isDirectory()) die('traces must be a plain folder, not a link.'); }
+    catch (err) { if (err.code === 'ENOENT') fs.mkdirSync(tdir); else throw err; }
+    const stamp = new Date();
+    const pad = (x) => String(x).padStart(2, '0');
+    const name = `${nameOpt || `${stamp.getFullYear()}-${pad(stamp.getMonth() + 1)}-${pad(stamp.getDate())}-${pad(stamp.getHours())}${pad(stamp.getMinutes())}${pad(stamp.getSeconds())}`}.trace`;
+    const out = path.join(tdir, name);
+    if (fs.existsSync(out)) die(`traces/${name} is there already: give another --name.`);
+    const tmp = path.join(tdir, `.ec-trace-${process.pid}.tmp`);
+    try {
+      fs.writeFileSync(tmp, `${[t.header, ...t.records, ...t.notes].join('\n')}\n`, { flag: 'wx' });
+      fs.renameSync(tmp, out);
+    } catch (err) {
+      try { fs.unlinkSync(tmp); } catch { /* never written */ }
+      die(`Could not write ${out}: ${err.message}`);
+    }
+    say(`Wrote traces/${name}: ${t.records.length} calls (${Trace.summary(t.calls) || 'setup only'}) to version ${t.version}.`);
+    if (t.notes.length) say(`Extra Cover noted: ${t.notes.map((n) => n.slice(3)).join('; ')}.`);
+    if (t.cut) say(`${t.cut} call(s) had values too big for the trace, cut short: a replay that differs there may come from that, not your code.`);
+    say('ec-feature test replays it: each answer and error must be as it was in the game.');
+    return { name, trace: t };
+  },
+
+  // Where a name is in game/lua: definitions (and whether a hook can name
+  // them), calls and registrations; an event's senders and listeners.
+  find(...rest) {
+    const ti = rest.indexOf('--text');
+    if (ti >= 0 && (rest[ti + 1] === undefined || rest[ti + 1].startsWith('--'))) die('--text needs the text to look for: ec-feature find --text "some text" [folder]');
+    const all = flag(rest, '--all'), events = flag(rest, '--events');
+    const text = option(rest, '--text');
+    if (events && text !== null) die('Give --events or --text, not both.');
+    // a name, or --events / --text <text>; then at most the folder
+    const query = text !== null ? text : (events ? null : rest.shift());
+    if (rest.length > 1 || (rest[0] || '').startsWith('--')) die(`Usage: ec-feature find <Name.fn | fn | SomethingEvent> [folder], or --events [folder], or --text <text> [folder]${text !== null || events ? ' (a name and --text or --events cannot go together)' : ''}`);
+    const dir = path.resolve(rest[0] || '.');
+    const root = path.join(dir, 'game', 'lua');
+    try { if (fs.lstatSync(path.join(dir, 'game')).isSymbolicLink()) die('game must be a plain folder, not a link.'); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    let r;
+    try { r = Find.find(root, query, { limit: all ? Infinity : 20, text: text !== null, events }); } catch (err) {
+      if (err instanceof Find.FindError) die(err.message);
+      throw err;
+    }
+    Find.render(r).forEach((l) => say(l));
+    return r;
+  },
+
+  // The game's screens and their view models, from game/lua (and game/xaml)
+  screens(...rest) {
+    const all = flag(rest, '--all');
+    if (rest.some((a) => a.startsWith('--'))) die('Usage: ec-feature screens [screen | ViewModelClass] [folder] [--all]');
+    if (rest.length > 2) die('Usage: ec-feature screens [screen | ViewModelClass] [folder] [--all]');
+    // one argument: a folder if it is one with game/ in it, else the name
+    let query = null, folder = '.';
+    if (rest.length === 2) [query, folder] = rest;
+    else if (rest.length === 1) {
+      if (fs.existsSync(path.join(path.resolve(rest[0]), 'game'))) folder = rest[0];
+      else query = rest[0];
+    }
+    const dir = path.resolve(folder);
+    try { if (fs.lstatSync(path.join(dir, 'game')).isSymbolicLink()) die('game must be a plain folder, not a link.'); } catch (err) { if (err.code !== 'ENOENT') throw err; }
+    let lua;
+    try { lua = Screens.scanLua(path.join(dir, 'game', 'lua')); } catch (err) {
+      if (err instanceof Screens.ScreensError) die(err.message);
+      throw err;
+    }
+    const xr = path.join(dir, 'game', 'xaml');
+    const xaml = fs.existsSync(xr) ? Screens.xamlIndex(xr) : null;
+    if (xaml && !xaml.files.size) say('Note: game/xaml has no XAML files. Run ec-feature game pull --xaml-only.');
+    Screens.report(lua, xaml, query, { all }).forEach((l) => say(l));
+    return { lua, xaml };
+  },
+
   submit(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.test(dir);
     if (process.exitCode) die('Tests fail: fix them, then submit again.');
+    // the review checks against the game's files; a request that was never
+    // checked against them mostly comes back with what check would have said
+    if (!r.gameChecked) die('Not submitted: check has not tested your feature against your game\'s files. Run ec-feature game pull, then submit again.');
     say('');
-    // git and gh run from the SDK folder, never from the feature folder.
+    // git and gh run from the SDK folder, never from the feature folder, and
+    // by their full path from PATH (never a program in the folder you are in).
     const tool = (cmd) => (args) => {
-      const x = spawnSync(cmd, cmd === 'git' ? ['-c', 'core.fsmonitor=false', ...args] : args, {
+      const exe = findProgram(cmd, { untrusted: [dir] });
+      if (!exe) return { ok: false, missing: true, stdout: '', stderr: `${cmd} not found` };
+      const x = spawnSync(exe, cmd === 'git' ? ['-c', 'core.fsmonitor=false', ...args] : args, {
         cwd: SDK, encoding: 'utf8', windowsHide: true, timeout: 60 * 1000, maxBuffer: 8 << 20,
         env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GH_PROMPT_DISABLED: '1', NO_COLOR: '1' },
       });
@@ -549,7 +1060,7 @@ const commands = {
     };
     const relative = (root, d) => {
       const rel = path.relative(fs.realpathSync.native(root), fs.realpathSync.native(d));
-      if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Submit.SubmitError('The feature folder is outside its git repository.');
+      if (rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) throw new Submit.SubmitError('The feature folder is outside its git repository.');
       return rel.split(path.sep).join('/');
     };
     try {
@@ -558,7 +1069,7 @@ const commands = {
       const parts = r.uiOnly ? [] : [r.recipe, ...(r.recipe.more || [])];
       const checks = {
         summary: r.uiOnly ? `passed (made only of UI edits: ${r.recipe.ui.length}, no Lua), ec-feature ${VERSION}`
-          : `passed (${parts.map((p) => `${p.hooks.length} hook(s) in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}), ec-feature ${VERSION}`,
+          : `passed (${parts.map((p) => `${p.hooks.length} hook(s)${p.lines ? ` and ${p.lines.length} line hook(s)` : ''} in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}), ec-feature ${VERSION}`,
         lua: r.uiOnly ? 'no Lua' : luaVersion(r.lua).line,
         notes: r.notes,
       };
@@ -581,26 +1092,130 @@ const commands = {
   },
 };
 
+// check --json: one object on stdout, for editors and scripts. problems and
+// notes carry file and line when the message names them.
+function checkJson(folder) {
+  out.lines = [];
+  let r = null, stopped = null;
+  // whatever stops the check, one JSON object is still printed
+  let unexpected = null, lines;
+  try { r = commands.check(folder); } catch (err) {
+    stopped = err.message;
+    if (!(err instanceof JsonStop) && !(err instanceof InputError)) unexpected = err;
+  } finally {
+    lines = out.lines;
+    out.lines = null;
+  }
+  const where = (text) => {
+    const m = /^((?:src|data|test)\/[^:\s]+|[\w./-]+\.(?:json|lua|xaml)):(\d+):\s*([\s\S]*)$/.exec(text);
+    return m ? { file: m[1], line: Number(m[2]), message: m[3] } : { message: text };
+  };
+  const problems = lines.filter((l) => /^\s+- /.test(l) && stopped).map((l) => where(l.replace(/^\s+- /, '')));
+  // nothing listed (an unreadable file, an unexpected error): the reason is the problem
+  if (stopped && !problems.length) problems.push(where(unexpected ? `ec-feature stopped: ${stopped}` : stopped));
+  const notes = lines.filter((l) => /^\s*Note: /.test(l)).map((l) => where(l.replace(/^\s*Note: /, '')));
+  const review = r && r.notes ? r.notes.map(where) : [];
+  process.stdout.write(`${JSON.stringify({
+    ok: !stopped, tool: 'ec-feature', version: VERSION,
+    feature: r ? { id: r.recipe.id, version: r.recipe.version } : null,
+    checkedAgainstGame: Boolean(r && r.gameChecked),
+    problems, notes, review, summary: stopped || lines.filter((l) => /^OK: /.test(l)).pop() || '', lines,
+  }, null, 2)}\n`);
+  process.exitCode = stopped ? 1 : 0;
+  return r;
+}
+
+// doctor: is this computer ready to make features? Each row says what is
+// found and, when something is missing, what it is needed for and the fix.
+function doctor(folder) {
+  const dir = path.resolve(folder || '.');
+  const isFeature = fs.existsSync(path.join(dir, 'feature.json'));
+  const untrusted = isFeature ? [dir] : [];
+  const win = process.platform === 'win32';
+  const rows = [];
+  const row = (state, what, detail, fix) => rows.push({ state, what, detail, fix });
+  const major = Number(process.versions.node.split('.')[0]);
+  row(major >= 18 ? 'ok' : 'fix', 'Node.js', process.version, major >= 18 ? '' : 'Install Node.js 18 or newer.');
+  const lua = findLua({ untrusted });
+  if (!lua) row('fix', 'LuaJIT', 'not found', 'Install LuaJIT and put it on PATH, or set EC_LUAJIT to its full path (the Windows download has it in luajit/). check and test need it.');
+  else {
+    const v = luaVersion(lua);
+    row(v.game ? 'ok' : 'note', 'LuaJIT', `${v.line} (${lua})`, v.game ? '' : `The game uses ${GAME_LUAJIT}: code using newer syntax passes here and fails in Extra Cover. The SDK's Windows download has the right one.`);
+  }
+  const app = Game.findApp(process.env, { untrusted });
+  row(app ? 'ok' : (win ? 'fix' : 'note'), 'Extra Cover', app ? app.root : (win ? 'not found' : 'not on this computer (Windows only)'),
+    app ? '' : 'game pull, dev and log need Extra Cover: install it, or set EC_APP to its folder.');
+  const data = Game.appData();
+  let devMode = null;
+  if (data) { try { devMode = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).featureDevMode === true; } catch { /* unreadable */ } }
+  if (devMode !== null) row(devMode ? 'ok' : 'note', 'Developer mode', devMode ? 'on' : 'off', devMode ? '' : 'Your own builds install only with it on: Extra Cover, Settings, Troubleshooting.');
+  let game = null, gameWhy = '';
+  try { game = Game.findGame(); } catch (err) { gameWhy = err.message; }
+  const build = game ? Game.steamBuild(game) : null;
+  row(game ? 'ok' : (win ? 'fix' : 'note'), 'Cricket 26', game ? `${game}${build ? ` (build ${build})` : ''}` : (gameWhy || (win ? 'not found' : 'not on this computer (Windows only)')),
+    game ? '' : 'Open Extra Cover once so it finds the game, or set EC_GAME to the game folder.');
+  const git = findProgram('git', { untrusted });
+  row(git ? 'ok' : 'note', 'git', git || 'not found', git ? '' : 'submit needs git (and your feature in a GitHub repository).');
+  const gh = findProgram('gh', { untrusted });
+  if (!gh) row('note', 'GitHub CLI', 'not found', 'submit opens the signing request with gh (https://cli.github.com); without it, it prints a link instead.');
+  else {
+    const st = spawnSync(gh, ['auth', 'status'], { cwd: SDK, encoding: 'utf8', windowsHide: true, timeout: 20 * 1000, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } });
+    row(st.status === 0 ? 'ok' : 'note', 'GitHub CLI', st.status === 0 ? `${gh}, logged in` : `${gh}, not logged in`, st.status === 0 ? '' : 'Run gh auth login before submit.');
+  }
+  if (isFeature) {
+    let agents;
+    try { const b = readInside(dir, 'AGENTS.md', LIMITS.source, { optional: true }); agents = Agents.status(b === null ? null : b.toString('utf8')); } catch { agents = 'own'; }
+    if (agents === 'missing') row('note', 'AGENTS.md', 'none', 'Run ec-feature agents: it tells a coding agent (Claude, Codex...) how to build features.');
+    else if (agents === 'older') row('note', 'AGENTS.md', 'from an older SDK', 'Run ec-feature agents to refresh it (your notes below its last line are kept).');
+    else row('ok', 'AGENTS.md', agents === 'own' ? 'your own' : 'current', '');
+    const pulled = Game.pulledBuild(dir);
+    if (!pulled) row('note', 'game/', 'not pulled', 'Run ec-feature game pull here: check then tests your hooks and UI edits against your game, and submit needs that.');
+    else row(build && build !== pulled ? 'note' : 'ok', 'game/', `game build ${pulled}`, build && build !== pulled ? `Your game is build ${build}: run ec-feature game pull again.` : '');
+  }
+  const width = Math.max(...rows.map((x) => x.what.length));
+  for (const x of rows) {
+    say(`  ${x.state === 'ok' ? 'ok  ' : x.state === 'fix' ? 'FIX ' : 'note'}  ${x.what.padEnd(width)}  ${x.detail}`);
+    if (x.fix) say(`  ${' '.repeat(6 + width)}  ${x.fix}`);
+  }
+  const fixes = rows.filter((x) => x.state === 'fix').length;
+  say(fixes ? `${fixes} thing(s) to fix.` : 'Ready to make features.');
+  process.exitCode = fixes ? 1 : 0;
+  return rows;
+}
+
 function help() {
   say(`ec-feature ${VERSION}: build an Extra Cover feature on your own machine.`);
   say('  init <id> [folder]   start a feature from the template (--ui: made only of UI edits)');
-  say('  check [folder]       check feature.json, hooks.json, src/ and data/');
-  say('  test [folder]        check, then run test/*_test.lua (needs LuaJIT)');
+  say('  add <module> [folder] copy a module of the SDK\'s library into src/ (--list: what there is)');
+  say('  doctor [folder]      is this computer ready? LuaJIT, Extra Cover, the game, git and gh');
+  say('  check [folder]       check feature.json, hooks.json, src/ and data/ (--json: one JSON object)');
+  say('  test [folder]        check, then run test/*_test.lua and replay traces/ (needs LuaJIT; --replay-only)');
   say('  build [folder]       check, then make dist/<id>-<version>.c26pack (unsigned)');
   say('  submit [folder]      test, then open a signing request on GitHub');
   say('  game pull [folder]   your game\'s Lua (decompiled) and XAML into game/, through Extra Cover');
   say('                       --only <path,...>, --lua-only, --xaml-only');
   say('  dev [folder]         build, hand the pack to Extra Cover, show the feature\'s log');
+  say('                       --no-open, --no-watch, --no-reload; saves to src/ reach the game live (developer mode)');
+  say('                       --push: send src/ to the game once (live reload), nothing built');
   say('  log [folder]         follow the feature\'s log live (--lines N, --grep text, --id <id>, --no-app)');
-  say('                       --no-open, --no-watch');
+  say('  find <Name.fn | fn | SomethingEvent> [folder]');
+  say('                       where it is in game/lua: defined, called, sent or heard (--all, --events, --text <text>)');
+  say('  screens [name] [folder]');
+  say('                       the game\'s screens and the view model each shows: what you can bind,');
+  say('                       and with game/xaml what a screen binds and its controls (--all)');
+  say('  fixture [folder]     test/fixtures.lua from the values ctx.debug.inspect wrote in the game (--all, --only <labels>, --from <log>)');
+  say('  trace [folder]       traces/<name>.trace from what reached the feature in the game (developer mode);');
+  say('                       test replays each one (--name <name>, --old, --from <file>)');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
-  say('Docs: README.md, docs/TUTORIAL.md, docs/FORMAT.md');
+  say('  docs [page]          the SDK\'s docs: every page and where it is, or one page printed (--path)');
+  say('  agents [folder]      add or refresh AGENTS.md and CLAUDE.md, the instructions for coding agents');
+  say('Docs: ec-feature docs (start with docs design, then docs reference)');
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === '--version' || cmd === '-v') { say(VERSION); process.exit(0); }
 if (cmd === '--help' || cmd === '-h' || cmd === 'help') { help(); process.exit(0); }
-if (!commands[cmd]) { help(); process.exit(1); }
+if (!Object.prototype.hasOwnProperty.call(commands, cmd)) { help(); process.exit(1); }
 try { commands[cmd](...rest); }
 catch (err) { die(err instanceof InputError ? `  - ${err.message}` : (err && err.message) || String(err)); }

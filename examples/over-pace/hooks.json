@@ -1,15 +1,17 @@
 {
-  "file": "rules/match/example_match.lua",
-  "anchors": [{ "line": "function ExampleMatch.startOver(", "count": 1 }],
+  "file": "rules/overs/overcompleted_rulestate.lua",
+  "anchors": [{ "line": "function OverCompletedRuleState.onEnterSolid(", "count": 1 }],
   "hooks": [
-    { "target": "ExampleMatch.startOver", "when": "before", "call": "event", "event": "overStart" },
-    { "target": "ExampleMatch.start", "when": "before", "call": "event", "event": "matchStart", "reset": true }
+    { "target": "OverCompletedRuleState.onEnterSolid", "when": "before", "call": "event", "event": "overEnd" }
   ],
   "more": [
     {
-      "file": "sim/hud/example_hud.lua",
-      "anchors": [{ "line": "function ExampleHud.update(", "count": 1 }],
-      "hooks": [{ "target": "ExampleHud.update", "when": "after", "call": "update" }]
+      "file": "sim/hud/mainscore_hud.lua",
+      "anchors": [{ "line": "function MainScoreHud.update(", "count": 1 }],
+      "hooks": [
+        { "target": "MainScoreHud.update", "when": "after", "call": "update" },
+        { "target": "MainScoreHud.initialise", "when": "before", "call": "event", "event": "matchStart", "reset": true }
+      ]
     }
   ]
 }

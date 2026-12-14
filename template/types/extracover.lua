@@ -6,10 +6,13 @@
 ---@class ExtraCoverContext
 ---@field id string        The feature id from feature.json.
 ---@field version string   The feature version from feature.json.
----@field settings table<string, number|boolean|string>  feature.json's settings.
+---@field settings table<string, number|boolean|string>  feature.json's settings, with the player's values. A change the player saves while the game runs lands here, in place, at the next match (onSettings).
+---@field colour? fun(hex: string, alpha?: number): number[]  Only with a colour control. "#RRGGBB" (a colour setting) as canvas takes it: { r, g, b, a } from 0 to 1; white for anything else.
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
+---@field match? { get: fun(): ExtraCoverMatch|nil }  Only with "match": true: a plain copy of the score and players (nil outside a match).
+---@field input? { down: fun(name: string): boolean }  Only with "input" in feature.json: whether one of its keys or buttons is held (as of the last frame of a match).
 ---@field sound? ExtraCoverSound  With "sound": true (the game's sounds) or "sounds" (your own) in feature.json.
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
 ---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
@@ -68,6 +71,22 @@ use = use
 ---The game's own sounds. play(name) asks the game's sound player to play one
 ---of its sound names (e.g. "Select"); a name the game does not know plays
 ---nothing. At most 8 a second.
+---The match as the score bar reads it. Any value can be nil (a game update
+---can move one); a copy, so changing it changes nothing.
+---@class ExtraCoverMatch
+---@field innings? integer  The innings (1, 2, ...).
+---@field overs? integer  Overs completed this innings.
+---@field balls? integer  Legal balls in the current over.
+---@field runs? integer
+---@field wickets? integer
+---@field freeHit? boolean
+---@field completed? boolean
+---@field battingTeam? string
+---@field fieldingTeam? string
+---@field striker? { name?: string, runs?: integer, balls?: integer }
+---@field nonStriker? { name?: string, runs?: integer, balls?: integer }
+---@field bowler? { name?: string, overs?: integer, wickets?: integer, runs?: integer }
+
 ---Extra Cover's debug panel (developer mode only; the calls do nothing for players).
 ---@class ExtraCoverDebug
 ---@field set fun(key: string, value: any): boolean, string?  A row (16 at most).
@@ -75,6 +94,7 @@ use = use
 ---@field note fun(text: any): boolean  A line in the last 5.
 ---@field show fun(on: boolean): boolean
 ---@field on fun(): boolean  Whether the panel is built in (developer mode).
+---@field inspect fun(value: any, label?: string): boolean, string?  The value as Lua text in the feature's log (label 1-40 of letters, digits, _ . -; default "value"), written again only when it changes; `ec-feature fixture` makes test data of it. Developer mode only.
 
 ---@class ExtraCoverSound
 ---@field play fun(name: string): boolean, string?  false and a reason if it did not ask (bad name, too many, the player not running yet).
@@ -120,9 +140,20 @@ use = use
 ---From a "postfix" hook, after it: return nothing to keep its results, or
 ---"replace", ... to return these instead. results is a copy (results.n values).
 ---@field postfix? fun(name: string, results: table, ...: any): (string|nil), ...
+---From a line hook (hooks.json "lines"), at one line inside a game function:
+---the line hook's event, then its locals in the order hooks.json lists them.
+---Return nothing to let the game carry on, "set", ... to give those locals new
+---values (in order, as many as you give), or, only for a line hook with
+---"canReturn": true, "return", ... to end the game function with these values.
+---@field line? fun(name: string, ...: any): (string|nil), ...
 ---Every frame of a match, with "overlay": true: draw with canvas (it does
 ---nothing outside this call; never keep it). dt: seconds since the last frame.
 ---@field draw? fun(canvas: ExtraCoverCanvas, dt: number)
+---Each press of a key or button feature.json "input" names, during a match.
+---@field onInput? fun(name: string)
+---The player changed settings in Extra Cover while the game ran: called at
+---the next match, before reset, with ctx.settings already holding them.
+---@field onSettings? fun(settings: table<string, number|boolean|string>)
 
 ---What a feature draws on, in 1920 x 1080 screen pixels (0, 0 top left).
 ---At most 64 boxes and 32 texts a frame; each call returns false past that.
@@ -132,3 +163,4 @@ use = use
 ---@field height number  1080
 ---@field box fun(x: number, y: number, w: number, h: number, colour?: number[]): boolean  A filled rectangle.
 ---@field text fun(x: number, y: number, text: any, opts?: { size?: "small"|"medium", align?: "left"|"centre"|"right", width?: number, colour?: number[] }): boolean  One line (120 characters), vertically centred on y + half its height.
+---@field image fun(src: string|ExtraCoverPicture, x: number, y: number, w: number, h: number, opts?: { alpha?: number }): boolean, string?  A game UI texture by name, or a ready picture of yours, at w x h (16 a frame). Returns false on an Extra Cover from before images were switched on.

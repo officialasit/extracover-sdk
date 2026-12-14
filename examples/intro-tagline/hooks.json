@@ -1,0 +1,10 @@
+{
+  "file": "app/noesis/hud/nvm_prematchhud.lua",
+  "anchors": [{ "line": "function NVMPitchCondition.setPitchCondition(", "count": 1 }],
+  "hooks": [
+    { "target": "NVMPitchCondition.setPitchCondition", "when": "after", "call": "event", "event": "pitchReportFilled" }
+  ],
+  "props": [
+    { "file": "app/noesis/hud/nvm_prematchhud.lua", "class": "NVMPitchCondition", "add": { "EcTagline": "string" } }
+  ]
+}

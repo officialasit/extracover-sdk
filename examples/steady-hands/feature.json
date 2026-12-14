@@ -1,11 +1,12 @@
 {
   "id": "steady-hands",
   "name": "Steady Hands",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "author": "Extra Cover SDK example",
-  "description": "Makes a (placeholder) catch chance kinder, by an amount the player chooses.",
-  "settings": { "help": 0.25, "floor": 0.05 },
+  "description": "A bigger catching circle when you take a catch, by an amount you choose; optionally the same circle for every fielder.",
+  "settings": { "bigger": 0.25, "everyone": false },
   "controls": {
-    "help": { "label": "How much kinder", "min": 0, "max": 0.5, "step": 0.05, "help": "0 plays exactly as the game does" }
+    "bigger": { "label": "Bigger catching circle", "min": 0, "max": 1, "step": 0.05, "help": "0 plays exactly as the game does, 0.5 makes it half as big again" },
+    "everyone": { "label": "Same circle for every fielder", "help": "Ignore the Safe Hands perk: every fielder gets the plain circle, made bigger" }
   }
 }
