@@ -7,6 +7,19 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **`canvas.image` is on**: seen in game (2026-12-13), so Extra Cover draws
+  it and tests do too by default. `load_feature{ images = false }` tests an
+  older Extra Cover, where it returns false.
+- **`examples/intro-tagline`** sits above the pre-match pitch report: the
+  introduction card it was under is shown only in online matches. `check`
+  notes text with no font (a TextBlock whose own Style is not based on one of
+  the game's).
+
+### Fixed
+- `check` lists bytecode with a LuaJIT that keeps its jit modules beside the
+  program.
+
 ### Added
 - **For coding agents**: `ec-feature init` puts an `AGENTS.md` in the
   feature folder (and a `CLAUDE.md` that loads it), so Claude, Codex, Cursor

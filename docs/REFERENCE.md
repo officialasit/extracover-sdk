@@ -258,7 +258,7 @@ each 0 to 1 (missing parts are 1). Numbers out of range are clamped.
 |---|---|
 | `canvas.box(x, y, w, h, colour)` | A filled rectangle. At most 64 a frame. |
 | `canvas.text(x, y, text, opts)` | One line, at most 120 characters (control characters become spaces), at most 32 a frame. `opts`: `size` `"small"` (default) or `"medium"`, `align` `"left"` (default), `"centre"` or `"right"` within `width` (default 600, at most 1920), `colour`. |
-| `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is the name of one of the game's UI textures (in its `uitextures` table) or a ready picture from `ctx.pictures`. At most 16 a frame. `opts.alpha` 0-1. Returns `false` and a reason for any other `src`. **Held**: off in Extra Cover until seen in game (returns `false`, "not switched on"). |
+| `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is the name of one of the game's UI textures (in its `uitextures` table) or a ready picture from `ctx.pictures`. At most 16 a frame. `opts.alpha` 0-1. Returns `false` and a reason for any other `src`. An older Extra Cover returns `false`, "not switched on". |
 | `canvas.width`, `canvas.height` | 1920, 1080. |
 
 Each call returns `false` past the cap. What is not drawn in a frame is not
@@ -309,7 +309,7 @@ shown. Outside `draw` the canvas does nothing.
 | `fixtures` | The values in `test/fixtures.lua` (written by `ec-feature fixture`), by label; empty without the file. |
 | (traces) | Each `traces/*.trace` (written by `ec-feature trace`) is one more test, `replay traces/<name>.trace`: the calls the game made, in order, each answer and error compared with the game's. |
 | `game_value(fields, name)` | A stand-in for a value the game makes (an enum value, a vector): userdata reading `fields`. |
-| `load_feature{ settings, game, store, files, images }` | Loads the feature as Extra Cover does. `game`: pretend game globals; `store`: starting values (needs `"store": true`); `files`: files a player put in its folder (needs `"files": true`); `images = true`: `canvas.image` draws (held off by default, as in Extra Cover today). |
+| `load_feature{ settings, game, store, files, images }` | Loads the feature as Extra Cover does. `game`: pretend game globals; `store`: starting values (needs `"store": true`); `files`: files a player put in its folder (needs `"files": true`); `images = false`: `canvas.image` returns false, as in an Extra Cover from before images were switched on. |
 
 `load_feature` returns `f`:
 

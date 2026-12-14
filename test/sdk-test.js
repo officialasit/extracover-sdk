@@ -775,11 +775,11 @@ try {
       ].join('\n'));
       fs.writeFileSync(path.join(pI, 'test', 'feature_test.lua'), [
         'test("images", function()',
-        // held as in shipped Extra Cover unless the test asks for it
-        '  local held = load_feature{}',
+        // on by default (as in Extra Cover since 2026-12-13); images = false is an older Extra Cover
+        '  local held = load_feature{ images = false }',
         '  held.draw(0)',
         '  expect_eq(held.module.a, false) expect(held.module.bad:find("not switched on"))',
-        '  local f = load_feature{ images = true }',
+        '  local f = load_feature{}',
         '  local d = f.draw(0)',
         '  expect_eq(f.module.a, true) expect_eq(d.images[1].texture, "BowlingHUD_RightPanel") expect_eq(d.images[1].alpha, 1) expect_eq(d.images[1].w, 64)',
         '  expect(f.module.bad:find("UI textures")) expect(f.module.notReady:find("ready picture"))',

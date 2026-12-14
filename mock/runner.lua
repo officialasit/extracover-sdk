@@ -807,14 +807,14 @@ local function load_feature(opts)
 	end
 	-- canvas.image(src, x, y, w, h, opts): a name from the game's UI textures
 	-- (the mock cannot know which names the game has: any plain name draws) or
-	-- one of this feature's ready pictures; 16 a frame. Held in Extra Cover
-	-- until seen in game, so here too unless the test asks for it:
-	-- load_feature{ images = true } tries the drawing as it will be.
-	local imagesOn = opts.images == true
+	-- one of this feature's ready pictures; 16 a frame. On in Extra Cover
+	-- since it was seen in game (2026-12-13); load_feature{ images = false }
+	-- draws as an older Extra Cover does, where it returns false.
+	local imagesOn = opts.images ~= false
 	function canvas.image(src, x, y, w, h, opts)
 		if not frame then return false end
 		if not cfg.imagesWanted then return false, 'feature.json has no "images": true' end
-		if not imagesOn then return false, "images on the overlay are not switched on in this Extra Cover yet" end
+		if not imagesOn then return false, "images on the overlay are not switched on in this Extra Cover" end
 		if #frame.images >= 16 then return false end
 		local entry
 		if type(src) == "string" then
