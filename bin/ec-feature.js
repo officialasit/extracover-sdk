@@ -898,10 +898,26 @@ const commands = {
     const list = Preview.findings(result);
     // preview/ in the feature folder: made from the feature alone, but kept
     // out of git with game/ (the template's .gitignore)
+    // preview/ must be a plain folder inside the feature folder (as dist/ is
+    // for build): a feature folder can be someone else's, and a link there
+    // would send these writes elsewhere. Each page is written beside its
+    // name and renamed into place, never through a link.
     const outDir = path.join(dir, 'preview');
-    fs.mkdirSync(outDir, { recursive: true });
+    try {
+      const st = fs.lstatSync(outDir);
+      if (st.isSymbolicLink() || !st.isDirectory()) die('preview must be a plain folder (not a link); remove it and run preview again.');
+    } catch (err) { if (err.code === 'ENOENT') fs.mkdirSync(outDir); else throw err; }
+    if (!fs.realpathSync(outDir).toLowerCase().startsWith(fs.realpathSync(dir).toLowerCase() + path.sep)) die('preview leads outside the feature folder.');
+    const writePage = (file, text) => {
+      const tmp = path.join(outDir, `.ec-preview-${process.pid}.tmp`);
+      try {
+        fs.writeFileSync(tmp, text, { flag: 'wx' });
+        try { if (fs.lstatSync(file).isSymbolicLink()) fs.unlinkSync(file); } catch { /* not there */ }
+        fs.renameSync(tmp, file);
+      } catch (err) { try { fs.unlinkSync(tmp); } catch { /* never written, or renamed */ } die(`Could not write ${file}: ${err.message}`); }
+    };
     const html = path.join(outDir, 'index.html');
-    fs.writeFileSync(html, Preview.page(result, { id: r.recipe.id, background }));
+    writePage(html, Preview.page(result, { id: r.recipe.id, background }));
     const shots = [];
     if (shot !== null) {
       const browser = Preview.findBrowser();
@@ -910,7 +926,7 @@ const commands = {
       const base = path.resolve(shot).replace(/\.png$/i, '');
       for (let i = 0; i < scenesN; i++) {
         const one = path.join(outDir, `scene-${i + 1}.html`);
-        fs.writeFileSync(one, Preview.page(result, { id: r.recipe.id, background, single: i }));
+        writePage(one, Preview.page(result, { id: r.recipe.id, background, single: i }));
         const png = scenesN === 1 ? `${base}.png` : `${base}-${i + 1}.png`;
         const s2 = Preview.screenshot(browser, one, png);
         shots.push({ scene: result.scenes[i].name, png, ok: s2.ok, error: s2.error });

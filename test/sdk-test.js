@@ -1541,6 +1541,17 @@ try {
       r = spawnSync(process.execPath, [CLI, 'preview', pv, '--json'], { encoding: 'utf8' });
       j = JSON.parse(r.stdout);
       ok(j.scenes.length === 1 && j.scenes[0].name === 'as it loads' && j.findings.some((x) => /draws nothing/.test(x.text)), 'no scenes: the feature as it loads (corner-tally shows nothing until something happens)');
+      // preview/ as a link elsewhere: refused, nothing written there
+      const elsewhere = path.join(tmp, 'pv-elsewhere');
+      fs.mkdirSync(elsewhere);
+      fs.rmSync(path.join(pv, 'preview'), { recursive: true, force: true });
+      let linked = true;
+      try { fs.symlinkSync(elsewhere, path.join(pv, 'preview'), 'junction'); } catch { linked = false; }
+      if (linked) {
+        r = spawnSync(process.execPath, [CLI, 'preview', pv], { encoding: 'utf8' });
+        ok(r.status !== 0 && /plain folder/.test(r.stdout + r.stderr) && !fs.readdirSync(elsewhere).length, 'preview/ that is a link is refused, and nothing is written through it');
+        fs.unlinkSync(path.join(pv, 'preview'));
+      }
       const tpl = path.join(tmp, 'pv-tpl');
       cli('init', 'pv-tpl', tpl);
       r = spawnSync(process.execPath, [CLI, 'preview', tpl], { encoding: 'utf8' });
