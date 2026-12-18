@@ -13,6 +13,9 @@ Preview without the game, a self-check for porting a mod, and fixes.
 
 ### Added
 
+- **Which Extra Cover runs which SDK, and how proven each part is**
+  (`docs/COMPATIBILITY.md`): every capability is stable (seen in a real
+  match), experimental or developer mode only.
 - **`docs/CAN_IT_PORT.md`** (`ec-feature docs can-it-port`): a self-check a
   modder, or their coding agent, runs on a mod before porting it. It sorts
   every part into feature, Extra Cover pack or not possible yet, and ends with
