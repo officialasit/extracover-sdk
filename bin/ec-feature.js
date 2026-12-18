@@ -379,7 +379,10 @@ function checkLines(r, part, text, firstLine, out) {
       const src = path.join(tmp, `${name}.lua`), lst = path.join(tmp, `${name}.txt`);
       fs.writeFileSync(src, t);
       const res = runLua(lua, ['-bl', src, lst]);
-      return res.status === 0 ? { text: fs.readFileSync(lst, 'utf8') } : { error: (res.stderr || '').trim().replace(/^.*?\.lua:/, 'line ').slice(0, 200) };
+      // LuaJIT 2.1.0-beta3 exits 0 when -b fails (e.g. jit.bc missing), so
+      // success is the listing on disk, not the exit code
+      if (res.status === 0 && fs.existsSync(lst)) return { text: fs.readFileSync(lst, 'utf8') };
+      return { error: ((res.stderr || '').trim().replace(/^.*?\.lua:/, 'line ') || 'no bytecode listing written').slice(0, 200) };
     };
     // compiled only, for a LuaJIT without its jit.* library (no -bl listing)
     const compiles = (name, t) => {

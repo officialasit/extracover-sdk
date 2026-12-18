@@ -13,6 +13,12 @@ All notable changes to the Extra Cover SDK. The format follows
   every part into feature, Extra Cover pack or not possible yet, and ends with
   one of four answers and the capability requests to send.
 
+### Fixed
+- **`check` no longer crashes on a line hook when LuaJIT cannot list
+  bytecode.** LuaJIT 2.1.0-beta3 exits with success when `-bl` fails (for
+  example without `jit/bc.lua`), so `check` read a listing that was never
+  written. It now gives the note it already had for such a LuaJIT.
+
 ### Changed
 - **`canvas.image` is on**: seen in game (2026-12-13), so Extra Cover draws
   it and tests do too by default. `load_feature{ images = false }` tests an
