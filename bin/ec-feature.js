@@ -211,6 +211,7 @@ function inspect(dir) {
   if (recipe.images) reviewNotes.unshift('images: canvas.image shows the game\'s own UI textures by name or pictures it made: the review checks every picture it shows');
   if (recipe.controls && Object.values(recipe.controls).some((c) => c.type === 'text')) reviewNotes.unshift('controls: a text box: text the player types reaches the code: the review checks it is shown or compared, never used as code, a path or a pattern');
   for (const h of [recipe, ...(recipe.more || [])].flatMap((p) => p.hooks || []).filter((x) => x.call === 'hold')) reviewNotes.unshift(`hold on ${h.target} (${h.event}, at most ${h.max} s): the review checks it lets go by itself long before that, what the player sees meanwhile, and that the function only waits`);
+  if (recipe.menu) reviewNotes.unshift(`menu: a "${recipe.menu}" page in the pause menu with its controls: the review checks onSettings copes with a change at any moment of a match`);
   if (recipe.time) reviewNotes.unshift('ctx.time: slows the game while the ball is dead, at most 5 s: the review checks when and for how long');
   if (recipe.camera) reviewNotes.unshift('ctx.camera: moves the camera while the ball is dead, at most 10 s: the review checks each shot is short, clear of players and stands, and never replaces a scene the game is showing');
   if (recipe.match) reviewNotes.unshift('ctx.match: reads the score and the players: the review checks it copes with any value being nil');
@@ -553,6 +554,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
     `  moments = { ${(r.recipe.moments || []).map((k) => luaString(k)).join(', ')} },`,
     `  match = ${r.recipe.match ? 'true' : 'false'},`,
+    `  menu = ${r.recipe.menu ? 'true' : 'false'},`,
     `  time = ${r.recipe.time ? `{ ${Object.entries(Format.TIME).map(([k, v]) => `${k} = ${v}`).join(', ')} }` : 'nil'},`,
     `  camera = ${r.recipe.camera ? `{ ${Object.entries(Format.CAMERA).map(([k, v]) => `${k} = ${v}`).join(', ')} }` : 'nil'},`,
     `  imagesWanted = ${r.recipe.images ? 'true' : 'false'},`,

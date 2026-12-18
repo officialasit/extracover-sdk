@@ -1088,6 +1088,35 @@ try {
       ok(/camera: true or false/.test(cli('check', pC).stdout), 'camera is true or false');
     }
 
+    // menu: a page with the controls in the pause menu, taken at once
+    {
+      const pM = path.join(tmp, 'pMenu');
+      cli('init', 'p-menu', pM);
+      const fj = JSON.parse(fs.readFileSync(path.join(pM, 'feature.json'), 'utf8'));
+      const base = { ...fj, menu: 'Steady Hands', settings: { strength: 1, glow: true, tint: '#FF0000' }, controls: { strength: { label: 'Strength', min: 0, max: 2 }, glow: { label: 'Glow' }, tint: { label: 'Tint', type: 'colour' } } };
+      const set = (x) => fs.writeFileSync(path.join(pM, 'feature.json'), JSON.stringify({ ...base, ...x }));
+      const code = (x) => fs.writeFileSync(path.join(pM, 'src', 'feature.lua'), `local M = { calls = 0 }\nfunction M.setup(ctx) M.s = ctx.settings end\nfunction M.onSettings(s) M.calls = M.calls + 1 ${x} end\nreturn M\n`);
+      set({}); code('');
+      fs.writeFileSync(path.join(pM, 'test', 'feature_test.lua'), [
+        'test("a change in the pause menu is there at once", function()',
+        '  local f = load_feature{} local m = f.module',
+        '  f.menu{ strength = 2 } expect_eq(m.s.strength, 2) expect_eq(m.calls, 1) f.menu{ strength = 2 } expect_eq(m.calls, 1)',
+        '  f.menu{ glow = false } expect_eq(m.s.glow, false) expect_eq(m.calls, 2) f.reset() expect_eq(m.calls, 2)',
+        '  expect(not pcall(f.menu, { strength = 3 })) expect(not pcall(f.menu, { tint = "#00FF00" })) expect(not pcall(f.menu, { other = 1 }))',
+        '  f.match{ offline = false } expect(not pcall(f.menu, { strength = 1 }))',
+        'end)',
+      ].join('\n'));
+      const cM = cli('check', pM), tM = cli('test', pM);
+      ok(cM.status === 0 && /menu: a "Steady Hands" page in the pause menu/.test(cM.stdout) && /Experimental[^\n]*menu/.test(cM.stdout), `check takes menu, notes it and its tier (${cM.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(tM.status === 0 && /1 passed, 0 failed/.test(tM.stdout) && /ok {3}lifecycle: settings changed in the pause menu/.test(tM.stdout), `a pause menu change in tests follows Extra Cover's rules (${tM.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tM.stderr})`);
+      code('if s.strength == 0 then error("divide by it") end');
+      ok(/FAIL lifecycle: settings changed in the pause menu[^\n]*divide by it/.test(cli('test', pM).stdout), 'the lifecycle check finds a value onSettings cannot take mid-match');
+      set({ menu: 'x'.repeat(25) });
+      ok(/menu: the page's title, 1-24/.test(cli('check', pM).stdout), 'a short title');
+      set({ settings: { tint: '#FF0000' }, controls: { tint: { label: 'Tint', type: 'colour' } } });
+      ok(/menu: the page shows your controls/.test(cli('check', pM).stdout), 'a page with nothing to show is refused');
+    }
+
     // ctx.time: slow motion while the ball is dead, always put back
     {
       const pT = path.join(tmp, 'pTime');

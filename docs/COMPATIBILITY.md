@@ -47,6 +47,7 @@ instead of loading it.
 | `hold` hooks | Experimental | |
 | `ctx.camera` | Experimental | |
 | `ctx.time` | Experimental | |
+| `menu` (a page in the pause menu) | Experimental | The route is proven in game by one of Extra Cover's own mods; this page is not yet |
 | `input`: keyboard keys | Experimental | |
 | `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
 | `writes` / `ctx.game.set` | Experimental | |

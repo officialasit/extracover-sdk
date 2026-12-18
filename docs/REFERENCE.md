@@ -45,6 +45,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `settings` | object | Optional, at most 32. Keys `^[A-Za-z][A-Za-z0-9_]{0,31}$`, not Lua keywords. Values: number (within ±1e9), boolean, or text `^[A-Za-z0-9 ._-]*$` up to 64. |
 | `runsIn` | string | `"offline"` (default) or `"anywhere"` (only for features that cannot change play). |
 | `controls` | object | Optional, 1-16. Key = a setting's name. See Controls. |
+| `menu` | string | Optional, 1-24 characters of plain text: the title of a page with your number, switch and choice `controls` in the game's Pause > Settings. |
 | `store` | boolean | `true` gives `ctx.store`. |
 | `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
 | `images` | boolean | `true`: `canvas.image` in `draw` (needs `overlay`). Without it `canvas.image` returns `false`. |
@@ -164,7 +165,7 @@ game file: a file a HUD pack or another feature changes is refused. Details:
 | `onEvent(name, ...)` | From an `event` hook. |
 | `onMoment(name)` | For each match moment in `moments`, with nothing from the game. |
 | `onGameEvent(name, event, ...)` | For each game event in `events`, with what the game passes. |
-| `onSettings(settings)` | The player changed settings in Extra Cover while the game ran: at the next match, before `reset`, with `ctx.settings` already holding them. |
+| `onSettings(settings)` | The player changed settings in Extra Cover while the game ran: at the next match, before `reset`, with `ctx.settings` already holding them. With `menu`, also at once when they change one in the pause menu, so possibly in the middle of a match. |
 | `onInput(name)` | Each press of a key or button in `input`, during a match (read once a frame). |
 | `onRelease(name)` | Each time one of them is let go. Optional. |
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
@@ -345,6 +346,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |
 | `f.inspected(label)` | What `ctx.debug.inspect` wrote: the latest text for `label`, or with no label every `{ label, text }` in order. (In tests `inspect` always writes; in the game only in developer mode.) |
 | `f.setSettings(values)` | The player saves settings while the game runs: each value must fit its control (an error here; left out in the game). `ctx.settings` changes and `onSettings` runs at the next reset. |
+| `f.menu(values)` | The player changes settings on your pause menu page (with `menu`): each value must fit its control; `ctx.settings` changes and `onSettings` runs at once, for each value. Text and colours are errors: players change those in Extra Cover. |
 | `f.speed()` | The game's speed with your slow motion (1 is normal; with `time`). `f.ballDead(false)` sends the ball live. |
 | `f.camera()`, `f.ballDead(dead)` | What the picture shows: `{ at, look, fov }` of your shot, or nil for the game's camera (time is the `dt` you pass `f.update`); the ball dead (how tests start) or, with `false`, live. |
 | `f.setMatch(m)` | What `ctx.match.get()` returns from now on (copied as Extra Cover copies it). |

@@ -417,6 +417,35 @@ is called (only when something changed). Read `ctx.settings` when you use a
 value rather than copying it once in `setup`, or copy it again in
 `onSettings`. Tests: `f.setSettings{ key = value }`, then `f.reset()`.
 
+### A page in the pause menu
+
+`"menu": "Steady Hands"` puts your settings in the game as well: a row with
+that title at the top of Pause → Settings, opening a page of its own.
+
+```json
+"menu": "Steady Hands",
+"settings": { "strength": 1, "glow": true },
+"controls": {
+  "strength": { "label": "Strength", "min": 0, "max": 2, "step": 0.25 },
+  "glow": { "label": "Glow" }
+}
+```
+
+Extra Cover builds the page from your `controls`, in the game's own menu, so
+there is no menu code to write and no other mod's page to fit beside. Numbers
+go up by `step` (at most about 100 steps are offered; without a `step`, 20
+parts), switches are On and Off, choices are listed. Y puts a setting back to
+your own value. Text and colours stay in Extra Cover.
+
+A change takes effect **at once**: `ctx.settings` holds it and
+`onSettings(settings)` runs, perhaps in the middle of a match, so do not start
+a match over in `onSettings`. It is kept, and Extra Cover shows it too. If a
+setting can only take effect later, say so in its `help` and `label`
+("Stripes (next match)"). The page shows only in matches your feature may act
+in. Tests: `f.menu{ strength = 2 }`; `ec-feature test` also changes every
+setting mid-match in its lifecycle check. Not yet seen in a match
+([COMPATIBILITY.md](COMPATIBILITY.md)).
+
 ### Files of its own
 
 `"files": true` gives `ctx.files`: a folder of the feature's own on the

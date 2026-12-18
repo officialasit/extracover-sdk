@@ -793,6 +793,24 @@ local function load_feature(opts)
 		end
 		pendingSettings = pendingSettings or {}
 		for k, v in pairs(next) do pendingSettings[k] = v end
+		return next
+	end
+	-- f.menu{ key = value }: the player changes settings on the feature's page
+	-- in the pause menu: numbers, switches and choices, taken at once, in the
+	-- middle of a match. Offered only where the feature may act.
+	if cfg.menu then
+		function f.menu(t)
+			if not allowed() then error("f.menu: the page shows only in matches this feature may act in", 2) end
+			for k in pairs(type(t) == "table" and t or {}) do
+				local c = (cfg.controls or {})[k]
+				if c and (c.kind == "text" or c.kind == "colour") then error("f.menu: \"" .. k .. "\" is a " .. c.kind .. " control: players change it in Extra Cover, not in the pause menu", 2) end
+			end
+			local now = f.setSettings(t)
+			for k, v in pairs(now) do
+				pendingSettings[k] = nil
+				if settings[k] ~= v then settings[k] = v settingsDue = true call("onSettings", settings) end
+			end
+		end
 	end
 	-- A change taken while the feature is switched off or may not act stays
 	-- due until onSettings has run (at the next allowed reset), as in the game.
@@ -1180,6 +1198,17 @@ if cfg.lifecycle then
 	for k in pairs(cfg.controls or {}) do keys[#keys + 1] = k end
 	table.sort(keys)
 	if #keys > 0 then
+		if cfg.menu then
+			phase("settings changed in the pause menu, in the middle of a match", function()
+				setMatch(innings(1, 4)) frames(5)
+				for _, k in ipairs(keys) do
+					local c = cfg.controls[k]
+					if c.kind == "number" or c.kind == "toggle" or c.kind == "choice" then
+						for _, v in ipairs(values(c)) do f.menu{ [k] = v } frames(5) end
+					end
+				end
+			end)
+		end
 		phase("every value each setting allows", function()
 			for _, k in ipairs(keys) do
 				for _, v in ipairs(values(cfg.controls[k])) do

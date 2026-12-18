@@ -9,6 +9,10 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **A page in the game's pause menu** (`"menu": "Title"`): your number, switch
+  and choice `controls` in Pause → Settings, built by Extra Cover and taken at
+  once. Tests: `f.menu{ key = value }`, and the lifecycle check changes each
+  one mid-match. Not yet seen in a match.
 - **`ui` in the library** (`ec-feature add ui`): toasts that queue, a four-way
   wheel for a stick, and eased movement, drawn on the overlay. Quick Wheel
   uses it.

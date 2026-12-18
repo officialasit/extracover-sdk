@@ -35,6 +35,7 @@
         "additionalProperties": false
       }
     },
+    "menu": { "type": "string", "minLength": 1, "maxLength": 24, "description": "The title of a page with your controls in the game's Pause > Settings." },
     "store": { "type": "boolean", "description": "Gives ctx.store: a few values kept between sessions." },
     "overlay": { "type": "boolean", "description": "draw(canvas, dt) every frame of a match." },
     "images": { "type": "boolean", "description": "canvas.image in draw (needs overlay)." },

@@ -50,6 +50,7 @@ safely beside every other mod.
 | Settings players can change in Extra Cover, even while the game runs (slider, switch, list, text, colour) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
+| Put those settings in the game's own pause menu too | `"menu": "Title"` beside `controls` | [format](docs/FORMAT.md#a-page-in-the-pause-menu) |
 | Slow the game down for a moment between balls | `"time": true`, `ctx.time.slow(factor, seconds)` | [format](docs/FORMAT.md#slow-motion) |
 | Show a camera shot of your own between balls | `"camera": true`, `ctx.camera.shot{...}` | [format](docs/FORMAT.md#a-camera-shot) |
 | Read the score and the players | `"match": true`, `ctx.match.get()` | [format](docs/FORMAT.md#the-score-and-the-players) |
