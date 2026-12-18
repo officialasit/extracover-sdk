@@ -7,6 +7,12 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+- **`docs/CAN_IT_PORT.md`** (`ec-feature docs can-it-port`): a self-check a
+  modder, or their coding agent, runs on a mod before porting it. It sorts
+  every part into feature, Extra Cover pack or not possible yet, and ends with
+  one of four answers and the capability requests to send.
+
 ### Changed
 - **`canvas.image` is on**: seen in game (2026-12-13), so Extra Cover draws
   it and tests do too by default. `load_feature{ images = false }` tests an
