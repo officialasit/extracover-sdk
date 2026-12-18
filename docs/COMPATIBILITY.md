@@ -43,6 +43,7 @@ instead of loading it.
 | `ctx.pictures`, `imports` | Stable | player portraits rendered at run time |
 | Own sounds (`sounds`) | Stable | heard |
 | UI edits (`ui.json`), `props`, `ctx.ui` | Stable | a line of text on a pre-match screen |
+| `hold` hooks | Experimental | |
 | `input`: keyboard keys | Experimental | |
 | `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
 | `writes` / `ctx.game.set` | Experimental | |

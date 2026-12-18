@@ -49,18 +49,20 @@ These use only the hooks and answers in [FORMAT.md](FORMAT.md#changing-what-the-
 
 A step that moves on from its update function (it checks a timer or a
 flag there and asks for the next step) stays where it is while that update
-does not run. Hook the update with a `prefix` and answer `"skip"` while your
-own sequence runs; answer nothing once it is done, and the game goes on as
-it would have. Always put a time limit on it, so nothing can hold the game
-for ever:
+does not run. Hook the update with `hold` and answer `"hold"` while your own
+sequence runs; answer nothing once it is done, and the game goes on as it
+would have. The hook's `max` is the time limit the mod kept by hand: Extra
+Cover lets the game go there, whatever your feature does.
+
+```json
+{ "target": "IntroState.update", "when": "before", "call": "hold", "event": "stepUpdate", "max": 60 }
+```
 
 ```lua
-function M.prefix(name, self, ...)
-	if name ~= "stepUpdate" or match.stage == "done" then return end
-	local now = select(9, ...)                 -- the game's own time argument
-	if now - match.startAt > 60 then match.stage = "done" return end
-	advance(now)                               -- your own sequence
-	if match.stage ~= "done" then return "skip" end
+function M.hold(name, self, ...)
+	if match.stage == "done" then return end
+	advance(ctx.now())                         -- your own sequence
+	if match.stage ~= "done" then return "hold" end
 end
 ```
 

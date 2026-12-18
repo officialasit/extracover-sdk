@@ -670,6 +670,30 @@ not act in (see `runsIn`): the game function behaves exactly as it would
 without the feature. The signing review reads every `prefix` and `postfix`
 closely, so keep them small and explain them in your description.
 
+### Holding the game in a step
+
+To keep the game where it is for a few seconds (a walk-off while your scene
+plays, a screen that should stay up), hook the step's update with `hold`:
+
+```json
+{ "target": "WalkOffState.update", "when": "before", "call": "hold", "event": "walkOff", "max": 8 }
+```
+
+```lua
+function M.hold(name, self)
+  if name == "walkOff" and scene.playing then return "hold" end   -- nothing: the game goes on
+end
+```
+
+While `hold` answers `"hold"` the game function does not run, so the step
+waits. `max` (0.5-60 seconds) is required, and it is Extra Cover's limit, not
+yours: past it the game goes on whatever you answer, so a mistake can never
+freeze a match. An error, or a feature switched off, lets the game go too. Let
+go yourself long before `max`. Hold only a function that waits: if the game
+needs it for anything else (timers, the player's input), that stops as well. In
+tests, `f.holding("walkOff")` says whether the game would be held. Not yet seen
+in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+
 ## Code rules
 
 - **Not available** (they read as `nil`): `io`, `os`, `ffi`, `debug`,

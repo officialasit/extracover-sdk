@@ -137,6 +137,9 @@ use = use
 ---alone, "args", ... to call it with new arguments, or "skip", ... to return
 ---these values without calling it.
 ---@field prefix? fun(name: string, ...: any): (string|nil), ...
+---From a "hold" hook: return "hold" to keep the game in this step (its function
+---does not run), nothing to let it go. Past the hook's max the game goes on.
+---@field hold? fun(name: string, ...: any): "hold"|nil
 ---From a "postfix" hook, after it: return nothing to keep its results, or
 ---"replace", ... to return these instead. results is a copy (results.n values).
 ---@field postfix? fun(name: string, results: table, ...: any): (string|nil), ...

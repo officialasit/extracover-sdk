@@ -769,6 +769,25 @@ local function load_feature(opts)
 	end
 	function f.prefix(name, ...) return filter("prefix", { skip = true, args = true }, name, ...) end
 	function f.postfix(name, results, ...) return filter("postfix", { replace = true }, name, results, ...) end
+	-- a hold hook, as Extra Cover runs it: true while the game is held (its
+	-- function would not run), false when it goes on. The hook's max is Extra
+	-- Cover's limit: past it the game goes on whatever M.hold answers, until
+	-- M.hold has let go once; over 2 s without a call starts the count afresh.
+	-- Time is the dt you pass f.update, as for ctx.now. (f.hold is a button.)
+	local holds = {}
+	function f.holdAnswer(name, ...) return filter("hold", { hold = true }, name, ...) end
+	function f.holding(name, ...)
+		local max
+		for _, h in ipairs(cfg.hooks or {}) do if h.call == "hold" and h.event == name then max = h.max end end
+		if not max then error("f.holding: hooks.json has no hold hook with event " .. tostring(name), 2) end
+		local s = holds[name] or {}
+		holds[name] = s
+		if f.holdAnswer(name, ...) ~= "hold" then s.since, s.last, s.spent = nil, nil, nil return false end
+		if s.last and now - s.last > 2 then s.since, s.spent = nil, nil end
+		s.last, s.since = now, s.since or now
+		if not s.spent and now - s.since >= max then s.spent = true log[#log + 1] = "hold " .. name .. ": let go at its limit of " .. max .. " s" end
+		return not s.spent
+	end
 	-- a line hook (hooks.json "lines"), as Extra Cover reads M.line's answer:
 	-- "set", values (new values for its locals, in order) or, only for a line
 	-- hook with canReturn, "return", values. Pass the locals in hooks.json order.
@@ -933,10 +952,10 @@ local function replay(list, upto)
 			elseif r.call == "event" then f.event(r.name, unpack(args, 1, n))
 			elseif r.call == "gameEvent" then f.gameEvent(r.name, unpack(args, 1, n))
 			elseif r.call == "input" then f.press(r.name)
-			elseif r.call == "prefix" or r.call == "postfix" or r.call == "line" then
+			elseif r.call == "prefix" or r.call == "postfix" or r.call == "line" or r.call == "hold" then
 				local res = { n = 0 }
 				local function keep(...) res = { n = select("#", ...), ... } end
-				keep(f[r.call](r.name, unpack(args, 1, n)))
+				keep((r.call == "hold" and f.holdAnswer or f[r.call])(r.name, unpack(args, 1, n)))
 				if res.n == 0 or res[1] == nil or res[1] == false then got = false else got = res end
 			end
 		end)

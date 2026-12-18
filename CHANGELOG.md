@@ -7,6 +7,14 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`hold` hooks**: keep the game in a step while your own sequence runs.
+  `hold(name, ...)` answers `"hold"`, or nothing to let the game go. `max`
+  (0.5-60 seconds, required) is Extra Cover's limit, so a mistake can never
+  freeze a match. Tests: `f.holding(name, ...)`. Capability `holds`. Not yet
+  seen in a match.
+
 ## [0.3.0] - 2026-12-18
 
 Preview without the game, a self-check for porting a mod, and fixes.

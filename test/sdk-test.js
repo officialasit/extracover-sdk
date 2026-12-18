@@ -826,6 +826,47 @@ try {
       ok(cK.status !== 0 && /"start" is not a key or button/.test(cK.stdout) && /each key once/.test(cK.stdout), 'check refuses start and repeated keys');
     }
 
+    // hold hooks: the game kept in a step, with Extra Cover's limit
+    {
+      const pH = path.join(tmp, 'pHold');
+      cli('init', 'p-hold', pH);
+      const hook = { target: 'ExampleHud.update', when: 'before', call: 'hold', event: 'walkOff', max: 3 };
+      const hooks = (h) => fs.writeFileSync(path.join(pH, 'hooks.json'), JSON.stringify({ file: 'sim/hud/example_hud.lua', hooks: [h] }));
+      hooks(hook);
+      fs.writeFileSync(path.join(pH, 'src', 'feature.lua'), 'local M = {}\nfunction M.hold(name, want) if want == "err" then error("bad") end if want then return "hold" end end\nreturn M\n');
+      fs.writeFileSync(path.join(pH, 'test', 'feature_test.lua'), [
+        'test("held while it answers hold, and let go", function()',
+        '  local f = load_feature{}',
+        '  expect_eq(f.holding("walkOff", true), true) f.update(1) expect_eq(f.holding("walkOff", true), true)',
+        '  expect_eq(f.holding("walkOff", false), false)',
+        'end)',
+        'test("never past its max, until it has let go once", function()',
+        '  local f = load_feature{}',
+        '  local held = 0',
+        '  for _ = 1, 20 do if f.holding("walkOff", true) then held = held + 1 end f.update(0.5) end',
+        '  expect_eq(held, 6)',
+        '  expect(table.concat(f.log, "|"):find("let go at its limit of 3 s", 1, true))',
+        '  f.holding("walkOff", false) expect_eq(f.holding("walkOff", true), true)',
+        'end)',
+        'test("a new match holds from its own start; an error lets go", function()',
+        '  local f = load_feature{}',
+        '  for _ = 1, 5 do f.holding("walkOff", true) f.update(0.5) end',
+        '  f.update(60) expect_eq(f.holding("walkOff", true), true)',
+        '  expect_eq(f.holding("walkOff", "err"), false) expect_eq(f.errors(), 1)',
+        '  expect(not pcall(f.holding, "other"), "a hold hooks.json does not name")',
+        'end)',
+      ].join('\n'));
+      const cH = cli('check', pH);
+      ok(cH.status === 0 && /hold on ExampleHud\.update \(walkOff, at most 3 s\): the review checks it lets go by itself/.test(cH.stdout), `check takes a hold hook and notes it for the review (${cH.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      const tH = cli('test', pH);
+      ok(tH.status === 0 && /3 passed, 0 failed/.test(tH.stdout), `f.holding follows Extra Cover's limit (${tH.stdout.trim().split('\n').slice(-4).join(' | ')} ${tH.stderr})`);
+      for (const [h, why] of [[{ ...hook, max: undefined }, /has max, its limit in seconds \(0\.5-60\)/], [{ ...hook, max: 61 }, /has max, its limit/], [{ ...hook, when: 'after' }, /a hold hook runs "before"/], [{ ...hook, call: 'prefix' }, /only a hold hook has max/]]) {
+        hooks(h);
+        const r = cli('check', pH);
+        ok(r.status !== 0 && why.test(r.stdout), `check refuses a bad hold (${why})`);
+      }
+    }
+
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');

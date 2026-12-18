@@ -44,7 +44,7 @@ port's `DESIGN.md`.
 |---|---|
 | Replaces or wraps a game Lua function | a hook in `hooks.json`: `update`/`event` to react, `prefix`/`postfix` to change what happens (`args`, `skip`, `replace`) |
 | Edits a line in the middle of a function, or a `local function` | a line hook (`lines`) |
-| Holds the game in a step for longer (a cutscene, a walk-off) | a `prefix` answering `"skip"`, with a time limit |
+| Holds the game in a step for longer (a cutscene, a walk-off) | a `hold` hook, with its `max` in seconds |
 | Changes a field on a game object | `writes` + `ctx.game.set` (put back automatically) |
 | Calls the game's own functions and modules | `imports` (read-only) and the objects the hook hands you |
 | Changes presentation values: lighting, visual config, the match settings tile | `tune` (only files under `intermediatelua/visualconfig/`, `intermediatelua/lighting/` and `design/matchsettingstile_config.lua`) |
