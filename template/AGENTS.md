@@ -70,7 +70,7 @@ says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
 | Play one of the game's own sounds | `"sound": true`, `ctx.sound.play(name)` | pitch-wind-note |
 | Play sounds of its own, or replace one of the game's | `sounds` in feature.json (WAVs in `data/`), `ctx.sound.play(name)`; a `prefix` answering `"skip"` on the function that plays the game's | boundary-bells |
 | Read the score and players | `"match": true`, `ctx.match.get()` (any field may be nil); tests use `f.setMatch` | docs/FORMAT.md |
-| React to keys or controller buttons | `"input"` in feature.json (up to 8 names), `onInput(name)`, `ctx.input.down(name)`; tests use `f.press` / `f.hold` | docs/FORMAT.md |
+| React to keys, controller buttons, the D-pad and sticks | `"input"` in feature.json (up to 12 names), `onInput(name)`, `onRelease(name)`, `ctx.input.down(name)`, `ctx.input.axis(name)`; tests use `f.press` / `f.release` / `f.hold` / `f.axis` | docs/FORMAT.md |
 | See what it is doing while you play | `"debug": true`, `ctx.debug` rows and notes (developer mode only) | chant-control |
 | Test on what the game really passes | `ctx.debug.inspect(value, label)` while playing, then `ec-feature fixture`; tests read `fixtures` | docs/FORMAT.md |
 | Keep a match the person played as a test | `ec-feature trace` after they play in developer mode; `test` replays `traces/` | docs/FORMAT.md |

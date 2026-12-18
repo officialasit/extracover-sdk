@@ -148,8 +148,8 @@ tests, `f.setMatch{ ... }` sets what it returns.
 
 ### Keys and buttons
 
-A feature can react to up to 8 keys or controller buttons, named in
-`feature.json`:
+A feature can react to up to 12 keys, controller buttons and sticks, named
+in `feature.json`:
 
 ```json
 "input": ["k", "triangle"]
@@ -172,6 +172,32 @@ moment (a toggle on `k` is fine; `cross` while batting plays a shot as well).
 `start` is the game's pause and cannot be named. The review checks what each
 does is plain to the player. In tests, `f.press("k")` presses one and
 `f.hold("triangle", true)` holds one.
+
+The D-pad is `dpad-up`, `dpad-down`, `dpad-left` and `dpad-right`. Letting
+go of a key or button calls `onRelease(name)`, if the feature has one. The
+sticks, `ljoy-x`, `ljoy-y`, `rjoy-x` and `rjoy-y`, have a position instead
+of presses, and `l2`/`r2` have a pressure besides theirs:
+
+```json
+"input": ["l1", "cross", "rjoy-x", "rjoy-y"]
+```
+
+```lua
+function M.onInput(name) if name == "l1" then open = true end end
+function M.onRelease(name) if name == "l1" then open = false end end   -- a hold-to-open menu
+function M.draw(canvas)
+  local x, y = ctx.input.axis("rjoy-x"), ctx.input.axis("rjoy-y")  -- each -1 to 1
+  ...
+end
+```
+
+The game uses the sticks too (the left one moves players, the right one aims
+shots and spin), and it still reads them while your feature does: read a
+stick only when your feature has the player's attention, such as while a
+menu of yours is open between balls. The stick and D-pad names are the
+game's own but have not been tried in a match yet; check which way is up on
+each stick in your own game. In tests, `f.release("l1")` lets go and
+`f.axis("rjoy-x", 0.8)` moves a stick.
 
 ### A debug panel
 

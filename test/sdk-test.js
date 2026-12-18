@@ -831,6 +831,27 @@ try {
       fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: ['start', 'k', 'k'] }));
       const cK = cli('check', pK);
       ok(cK.status !== 0 && /"start" is not a key or button/.test(cK.stdout) && /each key once/.test(cK.stdout), 'check refuses start and repeated keys');
+      // the D-pad, releases, the sticks and trigger pressure (as in Extra Cover)
+      fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: ['dpad-up', 'r2', 'rjoy-x', 'rjoy-y'] }));
+      fs.writeFileSync(path.join(pK, 'src', 'feature.lua'), 'local M = { got = {} }\nlocal input\nfunction M.setup(ctx) input = ctx.input end\nfunction M.onInput(name) M.got[#M.got + 1] = name end\nfunction M.onRelease(name) M.got[#M.got + 1] = name .. "^" end\nreturn M\n');
+      fs.writeFileSync(path.join(pK, 'test', 'feature_test.lua'), [
+        'test("pad", function()',
+        '  local f = load_feature{}',
+        '  f.press("dpad-up") f.release("dpad-up") f.press("r2")',
+        '  expect_eq(table.concat(f.module.got, ","), "dpad-up,dpad-up^,r2")',
+        '  expect_eq(f.ctx.input.axis("rjoy-x"), 0)',
+        '  f.axis("rjoy-x", 3) f.axis("r2", 0.5)',
+        '  expect_eq(f.ctx.input.axis("rjoy-x"), 1) expect_eq(f.ctx.input.axis("r2"), 0.5) expect_eq(f.ctx.input.axis("ljoy-x"), 0)',
+        '  expect(not pcall(f.press, "rjoy-x"), "a stick has no presses")',
+        '  expect(not pcall(f.axis, "dpad-up", 1), "a button has no value")',
+        'end)',
+      ].join('\n'));
+      const tP = cli('test', pK);
+      ok(tP.status === 0 && /1 passed, 0 failed/.test(tP.stdout), `the D-pad, f.release/onRelease and f.axis/ctx.input.axis in tests (${tP.stdout.trim().split('\n').slice(-3).join(' | ')} ${tP.stderr})`);
+      const cP = cli('check', pK);
+      ok(cP.status === 0 && /pad/.test(cP.stdout), `check accepts the D-pad and sticks and lists capability pad (${cP.stdout.trim().split('\n').slice(-4).join(' | ')})`);
+      fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: 'abcdefghijklm'.split('') }));
+      ok(/1-12 key, button or stick names/.test(cli('check', pK).stdout), 'input takes at most 12');
     }
 
     // ctx.match: a plain copy of the score and players

@@ -9,6 +9,12 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **The D-pad, releases and the sticks** in `input`: `dpad-up` ...
+  `dpad-right` are buttons, `ljoy-x` ... `rjoy-y` are stick values for the new
+  `ctx.input.axis(name)`, and `l2`/`r2` also give their pressure. Let-go
+  buttons reach the new, optional `onRelease(name)`. Up to 12 names (was 8).
+  Tests: `f.release(name)`, `f.axis(name, v)`. Names are the game's own; not
+  yet seen in game.
 - **`canvas.image` crops and tints**: `crop = { u0, v0, u1, v1 }` draws one
   cell of an image sheet, `colour = { r, g, b }` tints the picture. The same
   calls Extra Sledging's wheel makes in game; a bad crop draws nothing and

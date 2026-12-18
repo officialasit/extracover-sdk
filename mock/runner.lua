@@ -195,11 +195,18 @@ local function load_feature(opts)
 	-- developer mode; here f.debug() returns what it would show.
 	-- ctx.input: the keys and buttons feature.json "input" names. In the game
 	-- Extra Cover reads them each frame of a match; here f.press(name) is a
-	-- press (onInput, with the key held during it) and f.hold(name, on) holds one.
-	local held, inputNames = {}, {}
+	-- press (onInput, with the key held during it), f.release(name) a release
+	-- (onRelease), f.hold(name, on) holds one and f.axis(name, v) sets a stick or
+	-- trigger's value (-1 to 1) for ctx.input.axis. Sticks give no presses.
+	local held, inputNames, axisValues = {}, {}, {}
+	local STICKS = { ["ljoy-x"] = true, ["ljoy-y"] = true, ["rjoy-x"] = true, ["rjoy-y"] = true }
+	local VALUES = { ["ljoy-x"] = true, ["ljoy-y"] = true, ["rjoy-x"] = true, ["rjoy-y"] = true, l2 = true, r2 = true }
 	for _, k in ipairs(cfg.input or {}) do inputNames[k] = true end
 	if cfg.input and #cfg.input > 0 then
-		ctx.input = { down = function(name) return type(name) == "string" and held[name] == true end }
+		ctx.input = {
+			down = function(name) return type(name) == "string" and held[name] == true end,
+			axis = function(name) local v = type(name) == "string" and axisValues[name] return type(v) == "number" and v or 0 end,
+		}
 	end
 	-- ctx.match.get(): a copy of what f.setMatch gave (nil until then, as
 	-- outside a match in the game), with what Extra Cover copies: numbers,
@@ -717,11 +724,25 @@ local function load_feature(opts)
 	end
 	function f.press(name)
 		if not inputNames[name] then error("f.press: feature.json \"input\" does not name " .. tostring(name), 2) end
+		if STICKS[name] then error("f.press: " .. name .. " is a stick: it has a value (f.axis), not presses", 2) end
 		local was = held[name]
 		held[name] = true
 		local out = call("onInput", name)
 		held[name] = was
 		return out
+	end
+	function f.release(name)
+		if not inputNames[name] then error("f.release: feature.json \"input\" does not name " .. tostring(name), 2) end
+		if STICKS[name] then error("f.release: " .. name .. " is a stick: it has a value (f.axis), not presses", 2) end
+		held[name] = nil
+		return call("onRelease", name)
+	end
+	function f.axis(name, v)
+		if not inputNames[name] then error("f.axis: feature.json \"input\" does not name " .. tostring(name), 2) end
+		if not VALUES[name] then error("f.axis: " .. name .. " is a button: only the sticks and l2/r2 have values", 2) end
+		v = tonumber(v) or 0
+		if v ~= v then v = 0 elseif v > 1 then v = 1 elseif v < -1 then v = -1 end
+		axisValues[name] = v
 	end
 	function f.hold(name, on)
 		if not inputNames[name] then error("f.hold: feature.json \"input\" does not name " .. tostring(name), 2) end
@@ -944,6 +965,7 @@ local function replay(list, upto)
 			elseif r.call == "event" then f.event(r.name, unpack(args, 1, n))
 			elseif r.call == "gameEvent" then f.gameEvent(r.name, unpack(args, 1, n))
 			elseif r.call == "input" then f.press(r.name)
+			elseif r.call == "release" then f.release(r.name)
 			elseif r.call == "prefix" or r.call == "postfix" or r.call == "line" then
 				local res = { n = 0 }
 				local function keep(...) res = { n = select("#", ...), ... } end
