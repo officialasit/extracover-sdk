@@ -183,6 +183,26 @@ try {
   }
   ok(cli('init', 'radar-ping', proj).status !== 0, 'init refuses a folder that is not empty');
   ok(cli('init', 'Bad Id').status !== 0, 'init refuses a bad id');
+  // init --from an example: one with Lua and data, one made only of UI edits
+  {
+    const from = (id, ex) => { const d = path.join(tmp, id); return { d, r: cli('init', id, d, '--from', ex) }; };
+    const bells = from('my-bells', 'boundary-bells'), accent = from('my-accent', 'pitch-report-accent');
+    const f = JSON.parse(fs.readFileSync(path.join(bells.d, 'feature.json'), 'utf8')), ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'examples', 'boundary-bells', 'feature.json'), 'utf8'));
+    ok(bells.r.status === 0 && f.id === 'my-bells' && f.name === 'My Bells' && f.author === 'Your name' && f.version === '0.1.0' && JSON.stringify(f.sounds) === JSON.stringify(ex.sounds), 'init --from keeps what the example uses, under your id, for you to put your name to');
+    ok(fs.existsSync(path.join(bells.d, 'data')) && fs.existsSync(path.join(bells.d, 'types')) && fs.existsSync(path.join(bells.d, '.gitignore')) && !fs.readFileSync(path.join(bells.d, 'README.md'), 'utf8').includes('boundary-bells'), 'with its data, the template\'s editor files and your own README');
+    ok(cli(findLua() ? 'test' : 'check', bells.d).status === 0, 'and it passes as it is');
+    ok(accent.r.status === 0 && !fs.existsSync(path.join(accent.d, 'src')) && !fs.existsSync(path.join(accent.d, 'hooks.json')) && cli('check', accent.d).status === 0, 'an example made only of UI edits starts one');
+    ok(/No example "nothing"\. There are: .*steady-hands/.test(from('my-none', 'nothing').r.stderr) && !fs.existsSync(path.join(tmp, 'my-none')) && from('my-up', '../template').r.status !== 0, 'only the SDK\'s own examples, by name');
+    ok(cli('init', 'my-both', path.join(tmp, 'my-both'), '--ui', '--from', 'steady-hands').status !== 0, '--ui or --from, not both');
+    // listing: the page's text from what the feature does
+    const l = cli('listing', bells.d), file = fs.readFileSync(path.join(bells.d, 'dist', 'listing.txt'), 'utf8');
+    ok(l.status === 0 && file.startsWith('My Bells\n\n') && file.includes('play its own sounds in matches') && file.includes('How to install:') && file.includes('releases/latest'), 'listing writes what it can do and how to install it');
+    ok(/Extra Cover Mods/.test(l.stdout) && /signed \.c26pack/.test(l.stdout) && /template's author or description/.test(l.stdout), 'and tells the author the category, the file and what is unfinished');
+    const Li = require('../lib/listing.js'), mk = (f2, h) => { const c = compose({ ...F, ...f2 }, h || H); return Li.listing({ manifest: c.manifest, recipe: c.recipe }); };
+    ok(/does nothing in online, ranked or co-op/.test(mk({}).text) && /runs in every match/.test(mk({ runsIn: 'anywhere' }).text), 'where it runs, as it is');
+    ok(/Pause > Settings > My Page:\n- Amount: how much/.test(mk({ menu: 'My Page', controls: { n: { label: 'Amount', help: 'how much', min: 0, max: 3 } } }).text), 'its settings, and the pause menu page');
+    ok(mk({ name: 'x'.repeat(60) }).notes.some((x) => /title holds 50/.test(x)), 'a title GameBanana would cut is said');
+  }
   ok(cli('check', proj).status === 0, 'the template passes check');
   ok(cli('build', proj).status === 0, 'and builds');
   const pack = fs.readFileSync(path.join(proj, 'dist', 'radar-ping-0.1.0.c26pack'));
@@ -575,7 +595,8 @@ try {
       ok(ro.status === 0 && /ok\s+replay traces\/first-match\.trace/.test(ro.stdout) && /1 passed, 0 failed/.test(ro.stdout) && !/a test file ran/.test(ro.stdout + ro.stderr), `test --replay-only replays the traces and runs no test file (${ro.stdout.trim().split('\n').slice(-2).join(' | ')} ${ro.stderr})`);
       const pNo = path.join(tmp, 'pNoTrace');
       cli('init', 'p-no-trace', pNo);
-      ok(/No traces to replay/.test(cli('test', pNo, '--replay-only').stderr), 'and says so when there is no trace');
+      const rNo = cli('test', pNo, '--replay-only');
+      ok(rNo.status === 0 && /0 passed, 0 failed/.test(rNo.stdout) && /lifecycle: \d+ passed, 0 failed/.test(rNo.stdout), `with no trace, --replay-only still runs the lifecycle check (the signing review's) and no test file (${rNo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
       // only Extra Cover's traces, only this feature's, only plain data
       const bad = (name, text, re, msg) => {
         fs.writeFileSync(path.join(pT, 'traces', name), text);
@@ -769,6 +790,9 @@ try {
         '  M.bad = select(2, canvas.image("../x", 0, 0, 1, 1))',
         '  M.notReady = select(2, canvas.image(M.pic or {}, 0, 0, 1, 1))',
         '  if M.pic and M.pic.state == "ready" then canvas.image(M.pic, 100, 0, 32, 32) end',
+        '  M.cell = canvas.image("Sheet", 0, 0, 48, 48, { crop = { 0.5, 0, 1, 0.5 }, colour = { 1, 0.5, 0.25 } })',
+        '  M.badCrop = select(2, canvas.image("Sheet", 0, 0, 1, 1, { crop = { 0.5, 0, 0.4, 1 } }))',
+        '  M.badCropType = select(2, canvas.image("Sheet", 0, 0, 1, 1, { crop = "x" }))',
         '  for i = 1, 20 do canvas.image("Many", i, 0, 1, 1) end',
         'end',
         'return M',
@@ -784,10 +808,14 @@ try {
         '  expect_eq(f.module.a, true) expect_eq(d.images[1].texture, "BowlingHUD_RightPanel") expect_eq(d.images[1].alpha, 1) expect_eq(d.images[1].w, 64)',
         '  expect(f.module.bad:find("UI textures")) expect(f.module.notReady:find("ready picture"))',
         '  expect_eq(#d.images, 16)',
+        '  expect_eq(f.module.cell, true) expect_eq(d.images[2].texture, "Sheet")',
+        '  expect_eq(d.images[2].crop[1], 0.5) expect_eq(d.images[2].crop[3], 1) expect_eq(d.images[2].crop[4], 0.5)',
+        '  expect_eq(d.images[2].colour[2], 0.5) expect_eq(d.images[2].colour[4], nil) expect_eq(d.images[1].colour, nil) expect_eq(d.images[1].crop, nil)',
+        '  expect(f.module.badCrop:find("u0 < u1")) expect(f.module.badCropType:find("crop is"))',
         '  f.module.pic = f.ctx.pictures.fromPixels(f.engine(), 1, 1, "\\1\\2\\3\\4")',
         '  f.event("tick")',
         '  d = f.draw(0)',
-        '  expect_eq(d.images[3].picture, f.module.pic) expect_eq(d.images[3].x, 100)',
+        '  expect_eq(d.images[3].picture, f.module.pic) expect_eq(d.images[3].x, 100) expect_eq(d.images[4].texture, "Sheet")',
         'end)',
       ].join('\n'));
       const tI = cli('test', pI);
@@ -824,6 +852,351 @@ try {
       fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: ['start', 'k', 'k'] }));
       const cK = cli('check', pK);
       ok(cK.status !== 0 && /"start" is not a key or button/.test(cK.stdout) && /each key once/.test(cK.stdout), 'check refuses start and repeated keys');
+      // the D-pad, releases, the sticks and trigger pressure (as in Extra Cover)
+      fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: ['dpad-up', 'r2', 'rjoy-x', 'rjoy-y'] }));
+      fs.writeFileSync(path.join(pK, 'src', 'feature.lua'), 'local M = { got = {} }\nlocal input\nfunction M.setup(ctx) input = ctx.input end\nfunction M.onInput(name) M.got[#M.got + 1] = name end\nfunction M.onRelease(name) M.got[#M.got + 1] = name .. "^" end\nreturn M\n');
+      fs.writeFileSync(path.join(pK, 'test', 'feature_test.lua'), [
+        'test("pad", function()',
+        '  local f = load_feature{}',
+        '  f.press("dpad-up") f.release("dpad-up") f.press("r2")',
+        '  expect_eq(table.concat(f.module.got, ","), "dpad-up,dpad-up^,r2")',
+        '  expect_eq(f.ctx.input.axis("rjoy-x"), 0)',
+        '  f.axis("rjoy-x", 3) f.axis("r2", 0.5)',
+        '  expect_eq(f.ctx.input.axis("rjoy-x"), 1) expect_eq(f.ctx.input.axis("r2"), 0.5) expect_eq(f.ctx.input.axis("ljoy-x"), 0)',
+        '  expect(not pcall(f.press, "rjoy-x"), "a stick has no presses")',
+        '  expect(not pcall(f.axis, "dpad-up", 1), "a button has no value")',
+        'end)',
+      ].join('\n'));
+      const tP = cli('test', pK);
+      ok(tP.status === 0 && /1 passed, 0 failed/.test(tP.stdout), `the D-pad, f.release/onRelease and f.axis/ctx.input.axis in tests (${tP.stdout.trim().split('\n').slice(-3).join(' | ')} ${tP.stderr})`);
+      const cP = cli('check', pK);
+      ok(cP.status === 0 && /pad/.test(cP.stdout), `check accepts the D-pad and sticks and lists capability pad (${cP.stdout.trim().split('\n').slice(-4).join(' | ')})`);
+      fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: 'abcdefghijklm'.split('') }));
+      ok(/1-12 key, button or stick names/.test(cli('check', pK).stdout), 'input takes at most 12');
+    }
+
+    // the lifecycle check: every feature through each match's phases, after its own tests
+    {
+      const mk = (name, fj, src, extra = {}) => {
+        const d = path.join(tmp, name);
+        cli('init', name, d);
+        const base = JSON.parse(fs.readFileSync(path.join(d, 'feature.json'), 'utf8'));
+        fs.writeFileSync(path.join(d, 'feature.json'), JSON.stringify({ ...base, ...fj }));
+        fs.writeFileSync(path.join(d, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
+        fs.writeFileSync(path.join(d, 'src', 'feature.lua'), src);
+        fs.writeFileSync(path.join(d, 'test', 'feature_test.lua'), 'test("loads", function() load_feature{} end)\n');
+        for (const [n, t] of Object.entries(extra)) fs.writeFileSync(path.join(d, n), t);
+        return d;
+      };
+      const out = (d, ...a) => { const r = cli('test', d, ...a); return { r, text: r.stdout + r.stderr }; };
+      // assumes a batter is always there: fails as the innings starts, before anyone is in
+      const pA = mk('life-batter', { overlay: true, match: true },
+        'local M = {}\nlocal ctx\nfunction M.setup(c) ctx = c end\nfunction M.draw(canvas)\n  local m = ctx.match.get()\n  if m then canvas.text(10, 10, m.striker.name) end\nend\nreturn M\n');
+      const a1 = out(pA);
+      ok(a1.r.status !== 0 && /FAIL.*lifecycle: the innings starts/.test(a1.text) && /striker/.test(a1.text) && /ok\s+loads/.test(a1.text),
+        `lifecycle: a feature that assumes a batter fails as the innings starts, its own test passing (${a1.text.split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')})`);
+      ok(/ok\s+lifecycle: menus before a match/.test(a1.text) && /ok\s+lifecycle: a second match/.test(a1.text), 'lifecycle: the other phases still run and pass');
+      // breaks at the top of a setting's range
+      const pB = mk('life-setting', { overlay: true, settings: { n: 1 }, controls: { n: { label: 'N', min: 0, max: 10 } } },
+        'local M = {}\nfunction M.setup(c) end\nfunction M.onSettings(s) if s.n == 10 then error("n of 10 is not handled") end end\nreturn M\n');
+      const b1 = out(pB);
+      ok(b1.r.status !== 0 && /FAIL.*lifecycle: every value each setting allows/.test(b1.text) && /n of 10/.test(b1.text), `lifecycle: a setting value the code cannot take fails (${b1.text.split('\n').filter((l) => /FAIL/.test(l)).join(' | ')})`);
+      // trusts its saved data
+      const pC = mk('life-store', { overlay: true, store: true },
+        'local M = {}\nlocal store\nfunction M.setup(c) store = c.store local n = store.get("count") or 0 store.set("count", n + 1) end\nfunction M.draw() end\nreturn M\n');
+      const c1 = out(pC);
+      ok(c1.r.status !== 0 && /ok\s+lifecycle: the game restarts: saved data read back/.test(c1.text) && /FAIL.*lifecycle: the game restarts: saved data a player edited/.test(c1.text),
+        `lifecycle: saved data read back works; edited saved data the code trusts fails (${c1.text.split('\n').filter((l) => /restarts/.test(l)).join(' | ')})`);
+      // and the same feature, written to cope, passes every phase
+      fs.writeFileSync(path.join(pC, 'src', 'feature.lua'), 'local M = {}\nlocal store\nfunction M.setup(c) store = c.store local n = tonumber(store.get("count")) or 0 store.set("count", n + 1) end\nfunction M.draw() end\nreturn M\n');
+      const c2 = out(pC);
+      ok(c2.r.status === 0 && /lifecycle: 9 passed, 0 failed/.test(c2.text), `lifecycle: a feature that checks what it reads back passes (${c2.text.split('\n').filter((l) => /passed|FAIL/.test(l)).join(' | ')})`);
+    }
+
+    // how proven each capability is: every one has a tier, check names the experimental ones
+    {
+      const Caps = require('../lib/capabilities.js');
+      ok(Caps.IDS.every((id) => ['stable', 'experimental', 'developer'].includes(Caps.TIER[id])) && Object.keys(Caps.TIER).every((k) => Caps.KNOWN.has(k)), 'every capability has a tier, and only known ones');
+      const comp = fs.readFileSync(path.join(__dirname, '..', 'docs', 'COMPATIBILITY.md'), 'utf8');
+      ok(/\| \*\*Stable\*\* \|/.test(comp) && /\| \*\*Experimental\*\* \|/.test(comp), 'COMPATIBILITY.md explains the tiers');
+      const exp = cli('check', path.join(__dirname, '..', 'examples', 'chant-control'));
+      ok(exp.status === 0 && /Experimental, not yet seen in a real match: writes\./.test(exp.stdout), `check names the experimental capabilities a feature uses (${exp.stdout.split('\n').filter((l) => /Experimental/.test(l)).join(' | ')})`);
+      const st = cli('check', path.join(__dirname, '..', 'examples', 'steady-hands'));
+      ok(st.status === 0 && !/Experimental/.test(st.stdout), 'and says nothing when every capability it uses is stable');
+      const js = JSON.parse(cli('check', path.join(__dirname, '..', 'examples', 'chant-control'), '--json').stdout);
+      ok(js.tiers && js.tiers.experimental.includes('writes') && js.tiers.developer.includes('debug') && js.tiers.stable.includes('controls'), `check --json carries the tiers (${JSON.stringify(js.tiers)})`);
+    }
+
+    // JSON Schemas for feature.json and hooks.json (template/schema): editor help, held to the validator
+    {
+      const S = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'template', 'schema', n), 'utf8'));
+      const fSchema = S('feature.schema.json'), hSchema = S('hooks.schema.json');
+      const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'format.js'), 'utf8');
+      const onlyList = (label) => { const m = src.match(new RegExp(`only\\((?:feature|hooks), \\[([^\\]]+)\\], '${label}'\\)`)); return m ? m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort() : null; };
+      ok(JSON.stringify(Object.keys(fSchema.properties).sort()) === JSON.stringify(onlyList('feature.json')), `feature.schema.json has exactly the fields feature.json may have (${onlyList('feature.json')})`);
+      ok(JSON.stringify(Object.keys(hSchema.properties).sort()) === JSON.stringify(onlyList('hooks.json')), `hooks.schema.json has exactly the fields hooks.json may have (${onlyList('hooks.json')})`);
+      const inner = (v) => { const m = src.match(new RegExp(`only\\(${v}, \\[([^\\]]+)\\], where\\)`)); return m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort(); };
+      ok(JSON.stringify(Object.keys(hSchema.definitions.hook.properties).sort()) === JSON.stringify(inner('h')) && JSON.stringify(Object.keys(hSchema.definitions.lineHook.properties).sort()) === JSON.stringify(inner('l')), `and a hook and a line hook exactly their fields (${inner('h')})`);
+      const F = require('../lib/format.js');
+      ok(JSON.stringify(hSchema.properties.moments.items.enum) === JSON.stringify(require('../lib/moments.js').NAMES) && F.INPUT_NAMES.every((k) => new RegExp(fSchema.properties.input.items.pattern).test(k)) && !new RegExp(fSchema.properties.input.items.pattern).test('start')
+        && hSchema.definitions.hook.properties.max.maximum === F.HOLD_MAX.max && hSchema.definitions.hook.properties.max.minimum === F.HOLD_MAX.min, 'and the same moments, input names and hold limits');
+      // a small validator for what these schemas use
+      const validate = (schema, root, v, at = '$') => {
+        const errs = [];
+        if (schema.$ref) return validate(root.definitions[schema.$ref.split('/').pop()], root, v, at);
+        if (schema.anyOf) return schema.anyOf.some((s) => !validate(s, root, v, at).length) ? [] : [`${at}: none of anyOf`];
+        if ('const' in schema && v !== schema.const) errs.push(`${at}: not ${schema.const}`);
+        if (schema.enum && !schema.enum.includes(v)) errs.push(`${at}: not one of ${schema.enum}`);
+        const t = schema.type;
+        const typeOk = !t || (t === 'object' ? v && typeof v === 'object' && !Array.isArray(v) : t === 'array' ? Array.isArray(v) : t === 'integer' ? Number.isInteger(v) : typeof v === t);
+        if (!typeOk) return [`${at}: not ${t}`];
+        if (typeof v === 'string') {
+          if (schema.pattern && !new RegExp(schema.pattern).test(v)) errs.push(`${at}: does not match ${schema.pattern}`);
+          if (schema.maxLength !== undefined && v.length > schema.maxLength) errs.push(`${at}: too long`);
+          if (schema.minLength !== undefined && v.length < schema.minLength) errs.push(`${at}: too short`);
+        }
+        if (typeof v === 'number') {
+          if (schema.minimum !== undefined && v < schema.minimum) errs.push(`${at}: below ${schema.minimum}`);
+          if (schema.maximum !== undefined && v > schema.maximum) errs.push(`${at}: above ${schema.maximum}`);
+        }
+        if (Array.isArray(v)) {
+          if (schema.minItems !== undefined && v.length < schema.minItems) errs.push(`${at}: too few`);
+          if (schema.maxItems !== undefined && v.length > schema.maxItems) errs.push(`${at}: too many`);
+          if (schema.uniqueItems && new Set(v.map((x) => JSON.stringify(x))).size !== v.length) errs.push(`${at}: repeats`);
+          if (schema.items) v.forEach((x, i) => errs.push(...validate(schema.items, root, x, `${at}[${i}]`)));
+        } else if (t === 'object') {
+          const keys = Object.keys(v);
+          for (const r of schema.required || []) if (!(r in v)) errs.push(`${at}: needs ${r}`);
+          if (schema.minProperties !== undefined && keys.length < schema.minProperties) errs.push(`${at}: too few fields`);
+          if (schema.maxProperties !== undefined && keys.length > schema.maxProperties) errs.push(`${at}: too many fields`);
+          for (const k of keys) {
+            if (schema.propertyNames && !new RegExp(schema.propertyNames.pattern).test(k)) errs.push(`${at}.${k}: a name that does not fit`);
+            const sub = schema.properties && schema.properties[k];
+            if (sub) errs.push(...validate(sub, root, v[k], `${at}.${k}`));
+            else if (schema.additionalProperties === false) errs.push(`${at}.${k}: not a field here`);
+            else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') errs.push(...validate(schema.additionalProperties, root, v[k], `${at}.${k}`));
+          }
+        }
+        return errs;
+      };
+      const exDir = path.join(__dirname, '..', 'examples');
+      const problems = [];
+      for (const ex of fs.readdirSync(exDir).filter((d) => fs.statSync(path.join(exDir, d)).isDirectory())) {
+        for (const [file, schema] of [['feature.json', fSchema], ['hooks.json', hSchema]]) {
+          const p = path.join(exDir, ex, file);
+          if (fs.existsSync(p)) problems.push(...validate(schema, schema, JSON.parse(fs.readFileSync(p, 'utf8'))).map((e) => `${ex}/${file} ${e}`));
+        }
+      }
+      ok(!problems.length, `every example's feature.json and hooks.json fits the schemas (${problems.slice(0, 4).join(' | ')})`);
+      ok(validate(fSchema, fSchema, { id: 'x', name: 'X', version: '1', author: 'a', unknown: 1 }).some((e) => /unknown: not a field/.test(e))
+        && validate(hSchema, hSchema, { file: 'a/b.lua', hooks: [{ target: 'A.b', when: 'later', call: 'update' }] }).some((e) => /when: not one of/.test(e)), 'the schemas catch an unknown field and a wrong value');
+      const pSc = path.join(tmp, 'pSchema');
+      cli('init', 'p-schema', pSc);
+      const vs = JSON.parse(fs.readFileSync(path.join(pSc, '.vscode', 'settings.json'), 'utf8'));
+      ok(fs.existsSync(path.join(pSc, 'schema', 'feature.schema.json')) && fs.existsSync(path.join(pSc, 'schema', 'hooks.schema.json')) && vs['json.schemas'].length === 2
+        && !validate(fSchema, fSchema, JSON.parse(fs.readFileSync(path.join(pSc, 'feature.json'), 'utf8'))).length, 'init gives a feature the schemas and the editor settings that use them; its feature.json fits');
+    }
+
+    // match moments: names only (lib/moments.js), onMoment with nothing from the game
+    {
+      const pMo = path.join(tmp, 'pMoments');
+      cli('init', 'p-moments', pMo);
+      const fjMo = JSON.parse(fs.readFileSync(path.join(pMo, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(pMo, 'feature.json'), JSON.stringify({ ...fjMo, runsIn: 'anywhere' }));
+      fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['boundary', 'wicket'] }));
+      fs.writeFileSync(path.join(pMo, 'src', 'feature.lua'), 'local M = { seen = {} }\nfunction M.onMoment(name, extra) M.seen[#M.seen + 1] = name .. ":" .. tostring(extra) end\nreturn M\n');
+      fs.writeFileSync(path.join(pMo, 'test', 'feature_test.lua'), [
+        'test("moments", function()',
+        '  local f = load_feature{}',
+        '  f.moment("boundary") f.moment("wicket")',
+        '  expect_eq(table.concat(f.module.seen, ","), "boundary:nil,wicket:nil")',
+        '  expect(not pcall(f.moment, "ball"), "a moment hooks.json does not name is a mistake in the test")',
+        'end)',
+      ].join('\n'));
+      const cMo = cli('check', pMo);
+      ok(cMo.status === 0 && /moments: boundary, wicket: what it does at each moment/.test(cMo.stdout), `check accepts moments on the event file with no hooks, and notes the capability (${cMo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+      const tMo = cli('test', pMo);
+      ok(tMo.status === 0 && /1 passed, 0 failed/.test(tMo.stdout), `f.moment reaches onMoment with nothing from the game (${tMo.stdout.trim().split('\n').slice(-2).join(' | ')} ${tMo.stderr})`);
+      fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['sixer', 'wicket', 'wicket'] }));
+      const bMo = cli('check', pMo);
+      ok(bMo.status !== 0 && /"sixer" is not a moment/.test(bMo.stdout) && /each moment once/.test(bMo.stdout), 'check refuses an unknown moment and a repeated one');
+      ok(require('../lib/moments.js').NAMES.length === 16 && require('../lib/capabilities.js').KNOWN.has('moments'), 'sixteen moments; capability moments');
+    }
+
+    // hold hooks: the game kept in a step, with Extra Cover's limit
+    {
+      const pH = path.join(tmp, 'pHold');
+      cli('init', 'p-hold', pH);
+      const hook = { target: 'ExampleHud.update', when: 'before', call: 'hold', event: 'walkOff', max: 3 };
+      const hooks = (h) => fs.writeFileSync(path.join(pH, 'hooks.json'), JSON.stringify({ file: 'sim/hud/example_hud.lua', hooks: [h] }));
+      hooks(hook);
+      fs.writeFileSync(path.join(pH, 'src', 'feature.lua'), 'local M = {}\nfunction M.hold(name, want) if want == "err" then error("bad") end if want then return "hold" end end\nreturn M\n');
+      fs.writeFileSync(path.join(pH, 'test', 'feature_test.lua'), [
+        'test("held while it answers hold, and let go", function()',
+        '  local f = load_feature{}',
+        '  expect_eq(f.holding("walkOff", true), true) f.update(1) expect_eq(f.holding("walkOff", true), true)',
+        '  expect_eq(f.holding("walkOff", false), false)',
+        'end)',
+        'test("never past its max, until it has let go once", function()',
+        '  local f = load_feature{}',
+        '  local held = 0',
+        '  for _ = 1, 20 do if f.holding("walkOff", true) then held = held + 1 end f.update(0.5) end',
+        '  expect_eq(held, 6)',
+        '  expect(table.concat(f.log, "|"):find("let go at its limit of 3 s", 1, true))',
+        '  f.holding("walkOff", false) expect_eq(f.holding("walkOff", true), true)',
+        'end)',
+        'test("a new match holds from its own start; an error lets go", function()',
+        '  local f = load_feature{}',
+        '  for _ = 1, 5 do f.holding("walkOff", true) f.update(0.5) end',
+        '  f.update(60) expect_eq(f.holding("walkOff", true), true)',
+        '  expect_eq(f.holding("walkOff", "err"), false) expect_eq(f.errors(), 1)',
+        '  expect(not pcall(f.holding, "other"), "a hold hooks.json does not name")',
+        'end)',
+      ].join('\n'));
+      const cH = cli('check', pH);
+      ok(cH.status === 0 && /hold on ExampleHud\.update \(walkOff, at most 3 s\): the review checks it lets go by itself/.test(cH.stdout), `check takes a hold hook and notes it for the review (${cH.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      const tH = cli('test', pH);
+      ok(tH.status === 0 && /3 passed, 0 failed/.test(tH.stdout), `f.holding follows Extra Cover's limit (${tH.stdout.trim().split('\n').slice(-4).join(' | ')} ${tH.stderr})`);
+      for (const [h, why] of [[{ ...hook, max: undefined }, /has max, its limit in seconds \(0\.5-60\)/], [{ ...hook, max: 61 }, /has max, its limit/], [{ ...hook, when: 'after' }, /a hold hook runs "before"/], [{ ...hook, call: 'prefix' }, /only a hold hook has max/]]) {
+        hooks(h);
+        const r = cli('check', pH);
+        ok(r.status !== 0 && why.test(r.stdout), `check refuses a bad hold (${why})`);
+      }
+    }
+
+    // every kind of call Extra Cover traces is one the SDK reads and replays
+    {
+      const T = require('../lib/trace.js');
+      const kinds = ['reset', 'event', 'gameEvent', 'moment', 'input', 'release', 'prefix', 'postfix', 'hold', 'line'];
+      const text = ['{ trace = 1, id = "kinds", version = "1.0.0" }', ...kinds.map((k, i) => `{ seq = ${i + 1}, t = ${i}.0, call = "${k}", name = "x", args = { n = 0 } }`), ''].join('\n');
+      let why = ''; try { T.parse(text); } catch (e) { why = e.message; }
+      ok(!why, `a trace with every kind of call is read (${why})`);
+      const run = fs.readFileSync(path.join(__dirname, '..', 'mock', 'runner.lua'), 'utf8');
+      ok(kinds.every((k) => run.includes(`r.call == "${k}"`)), 'and replayed');
+    }
+
+    // ctx.camera: a short shot while the ball is dead
+    {
+      const pC = path.join(tmp, 'pCamera');
+      cli('init', 'p-camera', pC);
+      const fj = JSON.parse(fs.readFileSync(path.join(pC, 'feature.json'), 'utf8'));
+      const set = (v) => fs.writeFileSync(path.join(pC, 'feature.json'), JSON.stringify({ ...fj, camera: v }));
+      set(true);
+      fs.writeFileSync(path.join(pC, 'hooks.json'), JSON.stringify({ file: 'sim/universe/universe.lua', hooks: [] }));
+      fs.writeFileSync(path.join(pC, 'src', 'feature.lua'), 'local M = {}\nfunction M.setup(ctx) M.cam = ctx.camera end\nreturn M\n');
+      fs.writeFileSync(path.join(pC, 'test', 'feature_test.lua'), [
+        'local S = { at = { 30, 2, 0 }, look = { 0, 1, 0 }, fov = 30, seconds = 2, to = { at = { 10, 2, 0 }, fov = 50 } }',
+        'test("a shot moves, then the game has its camera back", function()',
+        '  local f = load_feature{} expect_eq(f.camera(), nil)',
+        '  expect_eq(f.module.cam.shot(S), true) expect_eq(f.camera().at[1], 30)',
+        '  f.update(1) expect_near(f.camera().at[1], 20, 1e-9) expect_near(f.camera().fov, 40, 1e-9)',
+        '  f.update(1.1) expect_eq(f.camera(), nil) expect_eq(f.module.cam.active(), false)',
+        'end)',
+        'test("never in play, online, or with bad numbers", function()',
+        '  local f = load_feature{} f.module.cam.shot(S) f.ballDead(false) expect_eq(f.camera(), nil)',
+        '  local ok, why = f.module.cam.shot(S) expect_eq(ok, false) expect(why:find("in play"))',
+        '  f.ballDead(true) f.match{ offline = false } expect_eq((f.module.cam.shot(S)), false) f.match{ offline = true }',
+        '  expect_eq((f.module.cam.shot{ at = { 0 / 0, 2, 0 }, look = { 0, 1, 0 }, seconds = 2 }), false)',
+        '  expect_eq((f.module.cam.shot{ at = { 30, 2, 0 }, look = { 0, 1, 0 }, seconds = 60 }), false)',
+        '  f.module.cam.shot(S) f.reset() expect_eq(f.camera(), nil)',
+        'end)',
+      ].join('\n'));
+      const cC = cli('check', pC), tC = cli('test', pC);
+      ok(cC.status === 0 && /ctx\.camera: moves the camera while the ball is dead/.test(cC.stdout) && /Experimental[^\n]*camera/.test(cC.stdout), `check takes camera, notes it and its tier (${cC.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(tC.status === 0 && /2 passed, 0 failed/.test(tC.stdout), `ctx.camera in tests follows Extra Cover's rules (${tC.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tC.stderr})`);
+      set('yes');
+      ok(/camera: true or false/.test(cli('check', pC).stdout), 'camera is true or false');
+    }
+
+    // preview --match: a scripted match through one running feature
+    {
+      const pP = path.join(tmp, 'pPlay');
+      cli('init', 'p-play', pP);
+      const fj = JSON.parse(fs.readFileSync(path.join(pP, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(pP, 'feature.json'), JSON.stringify({ ...fj, overlay: true, match: true, camera: true, time: true }));
+      fs.writeFileSync(path.join(pP, 'hooks.json'), JSON.stringify({ file: 'a/b.lua', hooks: [{ target: 'A.b', when: 'after', call: 'event', event: 'b' }], moments: ['boundary', 'wicket', 'ballDead', 'over', 'matchEnd'] }));
+      fs.writeFileSync(path.join(pP, 'src', 'feature.lua'), [
+        'local M, ctx, fours, want = {}, nil, 0, nil',
+        'function M.setup(c) ctx = c end',
+        'function M.reset() fours, want = 0, nil end',
+        'function M.onEvent() error("there is no game to call this") end',
+        'function M.onMoment(n)',
+        '  if n == "boundary" then fours, want = fours + 1, "camera" elseif n == "wicket" then want = "slow"',
+        '  elseif n == "ballDead" and want == "camera" then want = nil ctx.camera.shot{ at = { 30, 5, 0 }, look = { 0, 1, 0 }, seconds = 1 }',
+        '  elseif n == "ballDead" and want == "slow" then want = nil ctx.time.slow(0.4, 1)',
+        '  elseif n == "over" or n == "matchEnd" then local m = ctx.match.get() ctx.log(n .. " " .. m.runs .. "/" .. m.wickets .. " " .. m.overs .. "." .. m.balls .. " " .. tostring(m.completed)) end',
+        'end',
+        'function M.draw(canvas) local m = ctx.match.get() if m then canvas.text(40, 40, m.runs .. "/" .. m.wickets .. " b" .. fours, { width = 300 }) end end',
+        'return M',
+      ].join('\n'));
+      const j = cli('preview', pP, '--match', '--json'), t = cli('preview', pP, '--match');
+      const jo = JSON.parse(j.stdout || '{}'), at = (re) => t.stdout.split(/\r?\n/).find((l) => re.test(l)) || '';
+      ok(j.status === 0 && jo.scenes.length === 12 && !jo.findings.length, `a match in 12 steps, nothing to fix (${j.stdout.slice(0, 300)} ${j.stderr})`);
+      ok(/4\/0, 0\.2 overs\): draws 1 thing, a camera shot of its own/.test(at(/a four/)) && /10\/0, 0\.3/.test(at(/a six/)) && /11\/0, 0\.3/.test(at(/a wide/)), `boundaries count, a wide is a run and no ball, the camera is said (${at(/a four/)} | ${at(/a six/)} | ${at(/a wide/)})`);
+      ok(/11\/1, 0\.4 overs\).*the game at 40% speed/.test(at(/a wicket/)) && t.stdout.includes('log: over 12/1 1.0 false') && t.stdout.includes('log: matchEnd 12/0 0.2 true'), `the score adds up, at the over and at the end (${at(/a wicket/)})`);
+      ok(/draws nothing/.test(at(/back in the menus/)) && /draws nothing/.test(at(/the toss/)) && /Not played: A\.b\./.test(t.stdout), 'nothing before and after the match; the hooks it cannot play are named');
+      ok(cli('preview', pP, '--match', '--frames', '5').status !== 0, '--match plays its own frames');
+      fs.writeFileSync(path.join(pP, 'src', 'feature.lua'), 'local M = {}\nfunction M.onMoment(n) if n == "wicket" then error("no stumps") end end\nreturn M\n');
+      ok(/a wicket: 1 error\(s\) while drawing; the last: .*no stumps/.test(cli('preview', pP, '--match').stdout), 'an error is said at the step it came in');
+    }
+
+    // menu: a page with the controls in the pause menu, taken at once
+    {
+      const pM = path.join(tmp, 'pMenu');
+      cli('init', 'p-menu', pM);
+      const fj = JSON.parse(fs.readFileSync(path.join(pM, 'feature.json'), 'utf8'));
+      const base = { ...fj, menu: 'Steady Hands', settings: { strength: 1, glow: true, tint: '#FF0000' }, controls: { strength: { label: 'Strength', min: 0, max: 2 }, glow: { label: 'Glow' }, tint: { label: 'Tint', type: 'colour' } } };
+      const set = (x) => fs.writeFileSync(path.join(pM, 'feature.json'), JSON.stringify({ ...base, ...x }));
+      const code = (x) => fs.writeFileSync(path.join(pM, 'src', 'feature.lua'), `local M = { calls = 0 }\nfunction M.setup(ctx) M.s = ctx.settings end\nfunction M.onSettings(s) M.calls = M.calls + 1 ${x} end\nreturn M\n`);
+      set({}); code('');
+      fs.writeFileSync(path.join(pM, 'test', 'feature_test.lua'), [
+        'test("a change in the pause menu is there at once", function()',
+        '  local f = load_feature{} local m = f.module',
+        '  f.menu{ strength = 2 } expect_eq(m.s.strength, 2) expect_eq(m.calls, 1) f.menu{ strength = 2 } expect_eq(m.calls, 1)',
+        '  f.menu{ glow = false } expect_eq(m.s.glow, false) expect_eq(m.calls, 2) f.reset() expect_eq(m.calls, 2)',
+        '  expect(not pcall(f.menu, { strength = 3 })) expect(not pcall(f.menu, { tint = "#00FF00" })) expect(not pcall(f.menu, { other = 1 }))',
+        '  f.match{ offline = false } expect(not pcall(f.menu, { strength = 1 }))',
+        'end)',
+      ].join('\n'));
+      const cM = cli('check', pM), tM = cli('test', pM);
+      ok(cM.status === 0 && /menu: a "Steady Hands" page in the pause menu/.test(cM.stdout) && /Experimental[^\n]*menu/.test(cM.stdout), `check takes menu, notes it and its tier (${cM.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(tM.status === 0 && /1 passed, 0 failed/.test(tM.stdout) && /ok {3}lifecycle: settings changed in the pause menu/.test(tM.stdout), `a pause menu change in tests follows Extra Cover's rules (${tM.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tM.stderr})`);
+      code('if s.strength == 0 then error("divide by it") end');
+      ok(/FAIL lifecycle: settings changed in the pause menu[^\n]*divide by it/.test(cli('test', pM).stdout), 'the lifecycle check finds a value onSettings cannot take mid-match');
+      set({ menu: 'x'.repeat(25) });
+      ok(/menu: the page's title, 1-24/.test(cli('check', pM).stdout), 'a short title');
+      set({ settings: { tint: '#FF0000' }, controls: { tint: { label: 'Tint', type: 'colour' } } });
+      ok(/menu: the page shows your controls/.test(cli('check', pM).stdout), 'a page with nothing to show is refused');
+    }
+
+    // ctx.time: slow motion while the ball is dead, always put back
+    {
+      const pT = path.join(tmp, 'pTime');
+      cli('init', 'p-time', pT);
+      const fj = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
+      const set = (x) => fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fj, time: true, ...x }));
+      set({});
+      fs.writeFileSync(path.join(pT, 'hooks.json'), JSON.stringify({ file: 'sim/universe/universe.lua', hooks: [] }));
+      fs.writeFileSync(path.join(pT, 'src', 'feature.lua'), 'local M = {}\nfunction M.setup(ctx) M.time = ctx.time end\nreturn M\n');
+      fs.writeFileSync(path.join(pT, 'test', 'feature_test.lua'), [
+        'test("slow, then back by itself", function()',
+        '  local f = load_feature{} local t = f.module.time',
+        '  expect_eq(f.speed(), 1) expect_eq(t.slow(0.4, 2), true) expect_eq(f.speed(), 0.4) expect_eq((t.slow(0.5, 1)), false)',
+        '  f.update(1) expect_eq(f.speed(), 0.4) f.update(1) expect_eq(f.speed(), 1) expect_eq(t.active(), false)',
+        'end)',
+        'test("the ball live, a reset, out of the match: normal speed", function()',
+        '  local f = load_feature{} local t = f.module.time',
+        '  t.slow(0.4, 5) f.ballDead(false) expect_eq(f.speed(), 1) expect_eq((t.slow(0.4, 1)), false) f.ballDead(true)',
+        '  t.slow(0.4, 5) f.reset() expect_eq(f.speed(), 1)',
+        '  t.slow(0.4, 5) f.match{ offline = false } expect_eq(f.speed(), 1) expect_eq((t.slow(0.4, 1)), false) f.match{ offline = true }',
+        '  expect_eq((t.slow(0, 1)), false) expect_eq((t.slow(0.5, 60)), false) expect_eq((t.slow(0 / 0, 1)), false)',
+        'end)',
+      ].join('\n'));
+      const cT = cli('check', pT), tT = cli('test', pT);
+      ok(cT.status === 0 && /ctx\.time: slows the game/.test(cT.stdout), `check takes time and notes it (${cT.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+      ok(tT.status === 0 && /2 passed, 0 failed/.test(tT.stdout), `ctx.time in tests follows Extra Cover's rules (${tT.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tT.stderr})`);
+      set({ runsIn: 'anywhere' });
+      ok(/slow motion is for offline features only/.test(cli('check', pT).stdout), 'never in a feature that runs online');
     }
 
     // ctx.match: a plain copy of the score and players
@@ -903,6 +1276,8 @@ try {
       }
       // ctx.colour only with a colour control; the recipe says it needs text-controls
       fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fjS, settings: { size: 1 }, controls: { size: { label: 'Size', min: 0, max: 2 } } }));
+      // a feature that matches these settings (the one above reads text and colour settings this case no longer has)
+      fs.writeFileSync(path.join(pS, 'src', 'feature.lua'), 'local M = {}\nfunction M.setup(ctx) M.ctx = ctx end\nreturn M\n');
       fs.writeFileSync(path.join(pS, 'test', 'feature_test.lua'), 'test("no colour", function()\n  local f = load_feature{}\n  expect_eq(f.ctx.colour, nil)\nend)\n');
       const tC = cli('test', pS);
       ok(tC.status === 0 && /1 passed, 0 failed/.test(tC.stdout), `ctx.colour is there only with a colour control (${tC.stdout.trim().split('\n').slice(-2).join(' | ')} ${tC.stderr})`);
@@ -1219,8 +1594,8 @@ try {
     ok(cli('add', 'timers', lp).status === 0 && !/Note: src\/timers/.test(cli('check', lp).stdout), 'add again updates it');
     fs.writeFileSync(path.join(lp, 'src', 'bus.lua'), 'return {}\n');
     ok(cli('add', 'bus', lp).status !== 0 && fs.readFileSync(path.join(lp, 'src', 'bus.lua'), 'utf8') === 'return {}\n', 'add never overwrites the author\'s own file of that name');
-    const ulp = path.join(tmp, 'lib-ui');
-    cli('init', 'lib-ui', ulp, '--ui');
+    const ulp = path.join(tmp, 'lib-uionly');
+    cli('init', 'lib-uionly', ulp, '--ui');
     ok(cli('add', 'timers', ulp).status !== 0 && !fs.existsSync(path.join(ulp, 'src')), 'add refuses a feature made only of UI edits');
     const linked = path.join(tmp, 'lib-linked');
     cli('init', 'lib-linked', linked);

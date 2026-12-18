@@ -12,6 +12,7 @@ background (nothing to install).
 ec-feature preview                      # preview/index.html
 ec-feature preview --shot preview.png   # and preview.png (one per scene: preview-1.png, ...)
 ec-feature preview --background my-screenshot.png   # draw over a screenshot of the game
+ec-feature preview --match              # a scripted passage of play, a picture a step
 ec-feature preview --frames 30          # call draw 30 times first (for fades and movement)
 ec-feature preview --trace first-match --at 40   # a match as it went, up to its 40th call
 ec-feature preview --resolution 2560x1440   # screens at the player's resolution (else the --background PNG's)
@@ -41,6 +42,30 @@ end)
 
 With no `test/preview.lua`, preview draws the feature as it loads (in a
 match). `ec-feature test` ignores scenes.
+
+## A whole match, without the game
+
+`--match` plays a short scripted match through one running copy of your
+feature, so you see what it does from the toss to the menus after:
+
+the toss · the innings starts · a dot ball · a four · a six · a wide · a wicket ·
+a new batter · the over ends · the second innings · the winning six · back in the
+menus
+
+Each step sets the score (`ctx.match`), sends the moments your feature listens
+for (`onMoment`), makes the ball live and dead, and lets two seconds pass. You
+get one picture a step, and a line for each with what else it did: a camera
+shot, slow motion, a sound, what it logged.
+
+```
+   4. a four (4/0, 0.2 overs): draws 3 things, the sound bell
+        log: boundary 1
+```
+
+There is no game behind it, so your hooks into the game's own functions are not
+called, and no button is pressed; it says which hooks it left out. A feature
+built on `moments` and `ctx.match` plays through almost whole; for the rest, use
+scenes, or a trace of a match you played.
 
 ## A match you played
 
@@ -118,8 +143,9 @@ not the game's:
   a similar system font at the size the game uses (about 0.6 of the row
   height for `small` and `medium`).
 - **Game textures**: `canvas.image("Name", ...)` shows a labelled outline of
-  its size. The SDK never reads the game's art. Pictures your feature makes
-  (`ctx.pictures`) are drawn from their own pixels, up to 512x512.
+  its size (with its cell, and shaded in its tint, when it has them). The SDK never reads the game's art. Pictures your feature makes
+  (`ctx.pictures`) are drawn from their own pixels, up to 512x512, cropped and
+  tinted as asked.
 - **The background** is a plain stand-in unless you pass `--background`.
 - **Screens**: the game's own controls are outlines, not drawn (their
   templates and animations are the game's code); fonts are the nearest

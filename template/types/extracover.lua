@@ -12,7 +12,9 @@
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
 ---@field match? { get: fun(): ExtraCoverMatch|nil }  Only with "match": true: a plain copy of the score and players (nil outside a match).
----@field input? { down: fun(name: string): boolean }  Only with "input" in feature.json: whether one of its keys or buttons is held (as of the last frame of a match).
+---@field time? { slow: fun(factor: number, seconds: number): (boolean, string?), stop: fun(), active: fun(): boolean }  Only with "time": true: slow motion while the ball is dead. Extra Cover always puts the speed back.
+---@field camera? { shot: fun(shot: { at: number[], look: number[], fov?: number, seconds: number, to?: { at?: number[], look?: number[], fov?: number } }): (boolean, string?), stop: fun(), active: (fun(): boolean), free: (fun(): boolean) }  Only with "camera": true: a short shot while the ball is dead. Metres, the middle of the pitch at 0, y up.
+---@field input? { down: fun(name: string): boolean, axis: fun(name: string): number }  Only with "input" in feature.json: whether one of its keys or buttons is held, and a stick's position or a trigger's pressure (-1 to 1, as of the last frame of a match).
 ---@field sound? ExtraCoverSound  With "sound": true (the game's sounds) or "sounds" (your own) in feature.json.
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
 ---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
@@ -130,6 +132,8 @@ use = use
 ---From each game event in hooks.json "events": its name (e.g. "BowlingStartEvent"),
 ---then what the game sends (the event, then its own extras). Read what you need
 ---and keep only numbers and text: never keep the event or a player after returning.
+---Each match moment hooks.json "moments" names: nothing from the game comes with it.
+---@field onMoment? fun(name: "toss"|"innings"|"ball"|"release"|"shot"|"noBall"|"wide"|"appeal"|"boundary"|"wicket"|"ballDead"|"over"|"newBatter"|"bowlerChange"|"replay"|"matchEnd")
 ---@field onGameEvent? fun(name: string, event: any, ...: any)
 ---Before a hook marked "reset" (a new match): forget everything about the last one.
 ---@field reset? fun()
@@ -137,6 +141,9 @@ use = use
 ---alone, "args", ... to call it with new arguments, or "skip", ... to return
 ---these values without calling it.
 ---@field prefix? fun(name: string, ...: any): (string|nil), ...
+---From a "hold" hook: return "hold" to keep the game in this step (its function
+---does not run), nothing to let it go. Past the hook's max the game goes on.
+---@field hold? fun(name: string, ...: any): "hold"|nil
 ---From a "postfix" hook, after it: return nothing to keep its results, or
 ---"replace", ... to return these instead. results is a copy (results.n values).
 ---@field postfix? fun(name: string, results: table, ...: any): (string|nil), ...
@@ -151,6 +158,8 @@ use = use
 ---@field draw? fun(canvas: ExtraCoverCanvas, dt: number)
 ---Each press of a key or button feature.json "input" names, during a match.
 ---@field onInput? fun(name: string)
+---Each time a key or button feature.json "input" names is let go, during a match.
+---@field onRelease? fun(name: string)
 ---The player changed settings in Extra Cover while the game ran: called at
 ---the next match, before reset, with ctx.settings already holding them.
 ---@field onSettings? fun(settings: table<string, number|boolean|string>)
@@ -163,4 +172,4 @@ use = use
 ---@field height number  1080
 ---@field box fun(x: number, y: number, w: number, h: number, colour?: number[]): boolean  A filled rectangle.
 ---@field text fun(x: number, y: number, text: any, opts?: { size?: "small"|"medium", align?: "left"|"centre"|"right", width?: number, colour?: number[] }): boolean  One line (120 characters), vertically centred on y + half its height.
----@field image fun(src: string|ExtraCoverPicture, x: number, y: number, w: number, h: number, opts?: { alpha?: number }): boolean, string?  A game UI texture by name, or a ready picture of yours, at w x h (16 a frame). Returns false on an Extra Cover from before images were switched on.
+---@field image fun(src: string|ExtraCoverPicture, x: number, y: number, w: number, h: number, opts?: { alpha?: number, crop?: number[], colour?: number[] }): boolean, string?  A game UI texture by name, or a ready picture of yours, at w x h (16 a frame); crop { u0, v0, u1, v1 } (0-1) draws one cell of it, colour { r, g, b } tints it. Returns false on an Extra Cover from before images were switched on.

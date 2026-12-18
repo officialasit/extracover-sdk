@@ -7,6 +7,83 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`ec-feature preview --match`**: a scripted match through your feature,
+  from the toss to the menus after, with a picture and a log for each step.
+- `f.wait(seconds)` in tests: time passes and no hook is called.
+- **`ec-feature init <id> --from <example>`**: start from a working example under
+  your own id, its tests included.
+- **`ec-feature listing`**: the text for your GameBanana page, from what the
+  feature really does.
+- **A page in the game's pause menu** (`"menu": "Title"`): your number, switch
+  and choice `controls` in Pause → Settings, built by Extra Cover and taken at
+  once. Tests: `f.menu{ key = value }`, and the lifecycle check changes each
+  one mid-match. Not yet seen in a match.
+- **`ui` in the library** (`ec-feature add ui`): toasts that queue, a four-way
+  wheel for a stick, and eased movement, drawn on the overlay. Quick Wheel
+  uses it.
+- **`ctx.time`** (`"time": true`): slow motion while the ball is dead, at most
+  5 seconds, offline features only. Extra Cover always puts the speed back.
+  Tests: `f.speed()`. Not yet seen in a match.
+- **`ctx.camera`** (`"camera": true`): a short camera shot while the ball is
+  dead, still or moving, at most 10 seconds. The ball going live hands the
+  camera back that frame. Tests: `f.camera()`, `f.ballDead(false)`. Not yet
+  seen in a match.
+- **The D-pad, releases and the sticks** in `input`: `dpad-up` ...
+  `dpad-right` are buttons, `ljoy-x` ... `rjoy-y` are stick values for the new
+  `ctx.input.axis(name)`, and `l2`/`r2` also give their pressure. Let-go
+  buttons reach the new, optional `onRelease(name)`. Up to 12 names (was 8).
+  Tests: `f.release(name)`, `f.axis(name, v)`. Names are the game's own; not
+  yet seen in game.
+- **`examples/quick-wheel`**: hold L1 for a four-option wheel, pick with the
+  right stick, let go to choose.
+- **`canvas.image` crops and tints**: `crop = { u0, v0, u1, v1 }` draws one
+  cell of an image sheet, `colour = { r, g, b }` tints the picture. The same
+  calls Extra Sledging's wheel makes in game; a bad crop draws nothing and
+  says why. `preview` draws both.
+- **The lifecycle check** in `ec-feature test`: after your own tests and
+  traces, every feature goes through what each match brings (the menus, the
+  innings starting with no batters yet, play with every key and button, every
+  value each setting allows, the innings break, the match end, an online
+  match, a second match, and a restart with saved data read back and edited).
+  A phase fails on an error, a switch-off or a time stop there. Reported on a
+  line of its own. `--replay-only` runs the traces and this check, never the
+  test files, and no longer needs a trace. FORMAT.md, "The lifecycle check".
+
+### Changed
+
+- **`docs/CAN_IT_PORT.md`, after its first real use**: a Step 0 on rights
+  (photos of real people, league names and logos, music, voices) before
+  anything else; where the mod runs (the overlay and input work only in a
+  match, so menu screens of a mod's own are red); red lines marked never or
+  not yet; programs a mod starts, and save files read back as Lua; the PNG
+  pixel budget; the answer judged by the part a player describes the mod by.
+- **The docs say what no guard catches**: a call into the game that makes the
+  game abort ends it before any error guard; FORMAT.md, "What no guard
+  catches", and a troubleshooting row. Extra Cover names what it changed
+  last after such a crash.
+- **`check` names experimental capabilities**: a feature using a part not yet
+  seen in a real match gets a line saying which, to try in the game before
+  publishing. `check --json` and `submit` carry `tiers` (stable, experimental,
+  developer). The tiers live in `lib/capabilities.js` beside the list, the same
+  file as Extra Cover's.
+- **Editor help for `feature.json` and `hooks.json`**: JSON Schemas in
+  `template/schema/`, copied into every new feature with a
+  `.vscode/settings.json` that uses them, so VS Code completes fields and
+  marks mistakes as you type. A test holds the schemas to the validator's
+  fields and every example to the schemas.
+- **Match moments** (`moments` in hooks.json, `onMoment(name)`): sixteen
+  cricket moments by name (toss, innings, ball, release, shot, boundary,
+  wicket, ballDead, over, matchEnd and more). Extra Cover links each to the
+  game's events and follows them through game updates; nothing from the game
+  comes with a moment. Tests: `f.moment(name)`. Capability `moments`. Not yet
+- **`hold` hooks**: keep the game in a step while your own sequence runs.
+  `hold(name, ...)` answers `"hold"`, or nothing to let the game go. `max`
+  (0.5-60 seconds, required) is Extra Cover's limit, so a mistake can never
+  freeze a match. Tests: `f.holding(name, ...)`. Capability `holds`. Not yet
+  seen in a match.
+
 ## [0.3.0] - 2026-12-18
 
 Preview without the game, a self-check for porting a mod, and fixes.

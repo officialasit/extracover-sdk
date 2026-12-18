@@ -7,8 +7,8 @@ your mod's files, and ends with one of four answers:
 |---|---|
 | **Fully portable** | Everything the mod does fits a feature. Go to [PORTING.md](PORTING.md). |
 | **Portable with a pack beside it** | The code fits a feature; its art, sounds or score HUD become an ordinary Extra Cover pack made in Pack Studio, published next to it. |
-| **Partly portable** | Some parts fit, some need a capability the SDK does not have yet. Port the rest, and send a [capability request](https://github.com/officialasit/extracover-sdk/issues/new?template=capability-request.yml) naming what is missing. |
-| **Not portable today** | The heart of the mod is on the red list below. Send the capability request; do not work round it. |
+| **Partly portable** | Some parts fit, some need a capability the SDK does not have yet, and what fits is still worth playing on its own. Port the rest, and send a [capability request](https://github.com/officialasit/extracover-sdk/issues/new?template=capability-request.yml) naming what is missing. |
+| **Not portable today** | The part a player would describe the mod by is red below. Send the capability request; do not work round it. |
 
 You can run it yourself or hand it to a coding agent: see
 [With a coding agent](#with-a-coding-agent) at the end.
@@ -16,22 +16,45 @@ You can run it yourself or hand it to a coding agent: see
 This page stands on its own: you do not need the SDK installed to run it.
 The SDK is only needed for the port itself.
 
-## Step 1: list what the mod changes
+## Step 0: is everything in it yours to ship?
 
-Write one line for every file your mod installs or edits, and what it does to
-it. Most mods have a few of these:
+Answer this first: no capability changes it.
+
+1. **Is the mod yours?** Ported code is published under your name. If it is
+   someone else's, you need their permission, in writing.
+2. **Does it ship anything that is not yours?** Photographs of real people,
+   league, team or broadcaster names and logos, music, voices, and assets
+   from another game, a film or a broadcast cannot be in a feature or a pack,
+   whatever the SDK allows. Remove them from the plan before you count
+   anything else. Often the game has its own: player portraits it renders
+   itself, its own team badges and sounds.
+
+## Step 1: list what the mod changes, and where it runs
+
+**Where does the mod do its work?** Write down each place:
+
+- **During a match**: while the ball is live, between balls, in replays.
+- **Before and after a match**: loading screens, team sheets, the toss,
+  presentations.
+- **In the menus**: the front end, career and tournament screens, a hub of the
+  mod's own (an auction room, a draft board, a trade screen).
+
+Then write one line for every file your mod installs or edits, and what it
+does to it. Most mods have a few of these:
 
 - **Game Lua** it edits, appends to or replaces (scripts, rule states, HUD
-  logic, AI, cameras).
-- **Game screens (XAML)** it edits.
+  logic, AI, cameras, menu states).
+- **Game screens (XAML)** it edits, and any screen it adds.
 - **Art**: textures it replaces, or textures it adds as new files.
-- **Sound**: game sounds it replaces, sounds of its own, sound bank edits.
+- **Sound**: game sounds it replaces, sounds of its own, sound bank edits,
+  speech.
 - **3D and animation**: models, animation clips, motion lists, particle
   effects, videos.
 - **Data files**: config tables, gameplay values, lists the game reads by
-  name.
+  name, save files of its own.
 - **Anything outside the game's data**: a DLL, a ReShade preset, an injector,
-  an edited executable, files in the player's Documents or AppData.
+  an edited executable, a program or script it starts (an .exe, PowerShell,
+  text to speech, a local server), files in the player's Documents or AppData.
 
 Keep the list: Step 5 turns it into your answer, and it is the start of your
 port's `DESIGN.md`.
@@ -44,23 +67,29 @@ port's `DESIGN.md`.
 |---|---|
 | Replaces or wraps a game Lua function | a hook in `hooks.json`: `update`/`event` to react, `prefix`/`postfix` to change what happens (`args`, `skip`, `replace`) |
 | Edits a line in the middle of a function, or a `local function` | a line hook (`lines`) |
-| Holds the game in a step for longer (a cutscene, a walk-off) | a `prefix` answering `"skip"`, with a time limit |
+| Holds the game in a step for longer (a cutscene, a walk-off) | a `hold` hook, with its `max` in seconds |
 | Changes a field on a game object | `writes` + `ctx.game.set` (put back automatically) |
 | Calls the game's own functions and modules | `imports` (read-only) and the objects the hook hands you |
 | Changes presentation values: lighting, visual config, the match settings tile | `tune` (only files under `intermediatelua/visualconfig/`, `intermediatelua/lighting/` and `design/matchsettingstile_config.lua`) |
 | Reacts to game events (a six, a wicket, a ball bowled) | `events` + `onGameEvent` |
-| Draws its own HUD from Lua (boxes, text, the game's UI textures) | `overlay` + `draw(canvas, dt)`, `images` for pictures |
-| Adds values to a game screen, edits a screen's XAML | `props` + `ctx.ui.set`, `ui.json` |
+| Draws its own HUD from Lua **during a match** (boxes, text, the game's UI textures, a cell of an image sheet, a tint) | `overlay` + `draw(canvas, dt)`, `images` for pictures (`crop`, `colour`) |
+| Puts its own values on one of the game's screens, in or out of a match (a label, a number, a picture) | `props` + `ctx.ui.set`, `ui.json`; a hook with `runsIn: "anywhere"` to reach menu screens |
+| Edits a game screen's XAML | `ui.json` |
 | Reads the score, the players, the teams | `"match": true`, `ctx.match.get()` |
-| A keyboard toggle or a face button / shoulder button | `input` + `onInput` |
+| Reacts to keys, face and shoulder buttons, the D-pad, presses and releases, **during a match** | `input` + `onInput`, `onRelease` |
+| Reads a stick's position or a trigger's pressure **during a match** | `input` (`ljoy-x` ... `rjoy-y`, `l2`, `r2`) + `ctx.input.axis` |
+| Shows the players' faces | the game's own portraits, rendered at run time (`imports` + `ctx.pictures`) |
 | Plays the game's own sounds | `"sound": true`, `ctx.sound.play` |
 | Up to 3 short sounds of its own (WAV, 10 s each) | `sounds` |
 | Settings the player can change | `controls` (a panel in Extra Cover, live during a match) |
-| Remembers things between matches | `store` |
+| Remembers things between matches | `store`, or `files` for larger records (keys of your own, such as a competition's id, keep records apart) |
 | A table, text or small file it ships | `data/` + `ctx.data.read`, PNG pictures with `ctx.data.image` |
 | Makes a texture from pixels | `ctx.pictures` |
 | Writes a log | `ctx.log` |
 | Keeps itself out of online and ranked play | nothing: features run offline only by default |
+
+D-pad, sticks, releases, `crop` and `colour` need the Extra Cover release
+that brings them; an older one asks the player to update.
 
 ### Blue: an Extra Cover pack does this, not a feature
 
@@ -77,56 +106,63 @@ both; nothing of the game ships in either.
 A pack replaces what the game already has, at the same size. A **new** texture
 or sound file is on the red list.
 
-### Red: not possible today
+### Red: not possible
 
-If a line of your list is here, that part cannot be ported yet. Say so in your
-capability request.
+**Never** means by design: there will be no capability for it, so drop it from
+the port. **Not yet** means a capability request can change it: say so in
+yours.
 
-| The mod... | Why it is red |
-|---|---|
-| Adds new models, new animation clips, new particle effects or videos to the game's data | features ship code and small data, never new game assets |
-| Edits animation banks, the game's motion name list, or sound banks (new sound events, volume curves) | these live in the game's data archives |
-| Brings more than 3 sounds of its own, or one longer than 10 s | the limit of own sounds, shared by every installed feature |
-| Changes gameplay config or a game module's table (pitch, physics, AI values, engine budgets such as a buffer or pool size) | `tune` reaches presentation data only, because gameplay config applies online too |
-| Adds rows to a list the game reads (a new scene, a new effect row, a new menu entry), with no game function that hands the list out | features cannot write into game modules; if a function you can hook returns the entry, a `postfix` may do it (check first) |
-| Adds a new screen or view of its own (a new XAML file), list properties or commands on a screen | screen edits change the game's own screens only |
-| Reads the analog sticks, the D-pad or trigger pressure, or stops the game from seeing a press | `input` has keys and face/shoulder/stick-click buttons, and the game still gets every press |
-| Draws more than 64 boxes, 32 lines of text or 16 pictures a frame, or rotated or cropped pictures | the overlay's limits |
-| Reads or writes files outside its own folder (the game's settings, Documents, AppData) | `ctx.files` reaches the feature's own folder only |
-| Needs a DLL, ReShade, an injector or an edited executable | Extra Cover never runs native code |
-| Ships several features in one pack, or shares state with another feature | one feature per pack |
-| Keeps state per career save, or reacts to career events | not built yet |
-| Changes what happens in online, ranked or co-op matches | features change play offline only |
+| The mod... | | Why |
+|---|---|---|
+| Shows screens, menus or flows of its own **outside a match** (an auction room, a draft board, a career hub), or draws or reads buttons in the menus | not yet | the overlay and `input` work only during a match; outside one a feature can only put values into the game's existing screens |
+| Adds a new screen or view of its own (a new XAML file), list properties or commands on a screen | not yet | screen edits change the game's own screens only |
+| Adds new models, new animation clips, new particle effects or videos to the game's data | not yet | features ship code and small data; new assets are planned as resources Extra Cover builds at install |
+| Edits animation banks, the game's motion name list, or sound banks (new sound events, volume curves) | not yet | these live in the game's data archives |
+| Brings more than 3 sounds of its own, or one longer than 10 s, or speech | not yet | the limit of own sounds, shared by every installed feature |
+| Changes an engine budget (a buffer or pool size) | not yet | it is gameplay config |
+| Changes gameplay config or a game module's table (pitch, physics, AI values) | never, for files that also apply online | `tune` reaches presentation data only |
+| Adds rows to a list the game reads (a new scene, a new effect row, a new menu entry), with no game function that hands the list out | not yet | features cannot write into game modules; if a function you can hook returns the entry, a `postfix` may do it (check first) |
+| Registers players in a squad, changes lineups or competition rosters | not yet (unproven) | there is no supported route yet: prove it with one test before building on it |
+| Stops the game from seeing a press | not yet | the game still gets every press |
+| Draws more than 64 boxes, 32 lines of text or 16 pictures a frame, or rotated pictures | not yet | the overlay's limits |
+| Keeps state per career save, or reacts to career events | not yet | not built |
+| Ships several features in one pack, or shares state with another feature | not yet | one feature per pack |
+| Reads or writes files outside its own folder (the game's settings, Documents, AppData) | never | `ctx.files` reaches the feature's own folder only |
+| Starts a program or script of its own (an .exe, PowerShell, text to speech, a local server), or talks to one through files | never | a feature runs inside the game and starts nothing |
+| Needs a DLL, ReShade, an injector or an edited executable | never | Extra Cover never runs native code |
+| Changes what happens in online, ranked or co-op matches | never | features change play offline only |
 
 ## Step 3: look for these habits in the code
 
-Search your Lua for each name. Every hit has a green answer; none of them
-blocks a port, but each one is work:
+Search your Lua for each name. Most hits have a green answer and are only
+work; the last row has none:
 
 | Found | Becomes |
 |---|---|
 | `io.open`, `io.write` | `ctx.files` (own folder) or `store`; logs: `ctx.log` |
 | `os.getenv`, `os.date`, `os.time` | settings: `controls`; dates: leave out or take from the game |
 | `os.clock` (timers) | `dt` in `update`, or `ctx.now` |
-| `require`, `dofile`, `loadstring`, `loadfile` | your modules in `src/`, loaded with `use("name")` |
+| `require`, `dofile` | your modules in `src/`, loaded with `use("name")` |
+| `loadstring`, `loadfile`, `load` of text (often a save file read back as Lua) | modules for code; for saved data, a parser that reads values only, never runs them |
 | `import("...")` of a game module | `imports` in `hooks.json` |
 | `getfenv`, `setfenv`, `_G`, `_ENV`, `rawset`, `debug.` | not allowed; reach the game through the hook's arguments |
 | `Some.method = function(...)` replacing a game function | a hook |
 | A table stored on a game object to share state between files | one feature over several files (`more`): its modules share one instance |
-| Game objects kept from one call to the next | keep numbers and text; take the object again from the next call |
+| Game objects kept from one call to the next (a career, a team, a view model) | keep numbers and text; take the object again from the next call |
 | A settings file the player edits by hand | `controls` |
 | Its own check for online play | delete it: Extra Cover's guard does this |
+| `os.execute`, `io.popen`, a file another program watches | **never**: the part that needs another program cannot be ported |
 
 PowerShell, in the mod's folder:
 
 ```powershell
-Select-String -Path *.lua -Pattern 'io\.|os\.|require|dofile|loadstring|loadfile|getfenv|setfenv|_G|_ENV|rawset|debug\.|import\(' | Group-Object Pattern
+Select-String -Path *.lua -Pattern 'io\.|os\.|require|dofile|loadstring|loadfile|load\(|getfenv|setfenv|_G|_ENV|rawset|debug\.|import\(' | Group-Object Pattern
 ```
 
 bash:
 
 ```sh
-grep -nE 'io\.|os\.|require|dofile|loadstring|loadfile|getfenv|setfenv|_G|_ENV|rawset|debug\.|import\(' *.lua
+grep -nE 'io\.|os\.|require|dofile|loadstring|loadfile|load\(|getfenv|setfenv|_G|_ENV|rawset|debug\.|import\(' *.lua
 ```
 
 ## Step 4: check the limits
@@ -137,28 +173,33 @@ grep -nE 'io\.|os\.|require|dofile|loadstring|loadfile|getfenv|setfenv|_G|_ENV|r
 | Hooks in all | 48, of them 16 line hooks |
 | Own Lua (`src/`) | `feature.lua` + 32 modules, 1 MB |
 | Data files (`data/`) | 32 files, 1 MB |
+| Pictures in `data/` (PNG) | 512 x 512 each, 524,288 pixels in all (about two 512 x 512 pictures) |
 | Screen edits (`ui.json`) | 128 edits, 16 files, 512 KB |
 | Own sounds | 3, 10 s each |
 | Overlay a frame | 64 boxes, 32 lines of text, 16 pictures |
-| Keys and buttons | 8 |
+| Keys, buttons and sticks | 12 |
 | Time | 1 s a call; heavy per-frame work needs `"fast": true` and bounded loops |
 
 A mod over a limit is **partly portable**: say which limit and by how much.
 
 ## Step 5: your answer
 
+Judge by the part a player would describe the mod by, not by how much code
+moves:
+
 - Every line green: **fully portable**.
 - Green and blue only: **portable with a pack beside it**.
-- Any red line, with green lines left that make sense alone: **partly
+- Some red, and the green part is still worth playing on its own: **partly
   portable**.
-- The red lines are what the mod is for: **not portable today**.
+- The part the mod is for is red (its main screen, its main effect): **not
+  portable today**, however much of its logic moves.
 
-Two more questions, whatever the answer:
+Then:
 
-1. **Is it yours to port?** Ported code is published under your name. If the
-   mod is someone else's, you need their permission, in writing.
-2. **Does it ship anything that is not yours?** Assets from another game, a
-   film or a broadcast cannot be in a pack, even if the code ports.
+- Every **never** line leaves the port: say what replaces it, or that it goes.
+- Every **not yet** line is a capability request: one sentence each.
+- If anything is **unproven** (squads, rosters, a game route nobody has used),
+  your first step is one small test of it, before any other work.
 
 ## With a coding agent
 
@@ -167,13 +208,16 @@ folder:
 
 > Read `CAN_IT_PORT.md` (beside this mod, or in the Extra Cover SDK's
 > `docs/`, where `ec-feature docs can-it-port --path` finds it). Without
-> changing any file, run its five
-> steps on this mod and write `PORT_CHECK.md` here with: the list from
-> Step 1 (file, what the mod does to it); the colour of each line and the
-> SDK capability or pack it maps to; every Step 3 hit with its file and line;
-> any limit it passes; the answer from Step 5; and, for every red line, one
-> sentence a maintainer could turn into a capability request. Do not guess:
-> if you cannot tell what a part does, say so.
+> changing any file, run its steps on this mod and write `PORT_CHECK.md`
+> here with: Step 0's answers first (anything not the author's to ship is a
+> blocker, not a note); where the mod runs (in a match, before or after,
+> in the menus); the list from Step 1 (file, what the mod does to it, where
+> it runs); the colour of each line, the SDK capability or pack it maps to,
+> and for red lines whether it is never or not yet; every Step 3 hit with
+> its file and line; any limit it passes; the answer from Step 5, judged by
+> the part a player would describe the mod by; and for every not-yet line
+> one sentence a maintainer could turn into a capability request. Do not
+> guess: if you cannot tell what a part does, say so.
 
 Read its `PORT_CHECK.md` before you start: the agent's colours are a first
 draft, and a red line it missed costs you the most time later.

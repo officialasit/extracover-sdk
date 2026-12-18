@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Extra Cover hooks.json",
+  "description": "Where the feature hooks into the game. Every field: docs/REFERENCE.md in the SDK.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["file"],
+  "definitions": {
+    "file": { "type": "string", "maxLength": 120, "pattern": "^[a-z0-9_]+(/[a-z0-9_]+){0,6}\\.lua$", "description": "A game Lua path, as in game/lua." },
+    "anchors": {
+      "type": "array", "maxItems": 8,
+      "items": { "type": "object", "required": ["line", "count"], "additionalProperties": false,
+        "properties": { "line": { "type": "string", "minLength": 1, "maxLength": 160 }, "count": { "type": "integer", "minimum": 1, "maximum": 64 } } }
+    },
+    "hook": {
+      "type": "object", "required": ["target", "when", "call"], "additionalProperties": false,
+      "properties": {
+        "target": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,47}(\\.[A-Za-z_][A-Za-z0-9_]{0,47}){0,3}$", "description": "Name.fn, or a function of the file itself." },
+        "when": { "enum": ["before", "after"] },
+        "call": { "enum": ["update", "event", "prefix", "postfix", "hold"], "description": "prefix and hold need before; postfix needs after." },
+        "event": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{0,31}$", "description": "Required for event, prefix, postfix, hold." },
+        "max": { "type": "number", "minimum": 0.5, "maximum": 60, "description": "Only for hold, and required there: its limit in seconds." },
+        "reset": { "const": true }, "optional": { "const": true }, "runsIn": { "const": "anywhere" }
+      }
+    },
+    "lineHook": {
+      "type": "object", "required": ["at", "side", "locals", "event"], "additionalProperties": false,
+      "properties": {
+        "at": { "type": "string", "minLength": 1, "maxLength": 160 }, "side": { "enum": ["before", "after"] },
+        "target": { "type": "string" }, "locals": { "type": "array", "maxItems": 8, "items": { "type": "string" } },
+        "event": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{0,31}$" },
+        "optional": { "const": true }, "runsIn": { "const": "anywhere" }, "canReturn": { "const": true }
+      }
+    }
+  },
+  "properties": {
+    "file": { "$ref": "#/definitions/file" },
+    "anchors": { "$ref": "#/definitions/anchors" },
+    "hooks": { "type": "array", "maxItems": 48, "items": { "$ref": "#/definitions/hook" } },
+    "lines": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "#/definitions/lineHook" } },
+    "more": {
+      "type": "array", "maxItems": 11, "description": "Further game files: 12 in all, 48 hooks and 16 line hooks together.",
+      "items": { "type": "object", "required": ["file"], "additionalProperties": false,
+        "properties": { "file": { "$ref": "#/definitions/file" }, "anchors": { "$ref": "#/definitions/anchors" },
+          "hooks": { "type": "array", "items": { "$ref": "#/definitions/hook" } }, "lines": { "type": "array", "items": { "$ref": "#/definitions/lineHook" } } } }
+    },
+    "moments": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "enum": ["toss","innings","ball","release","shot","noBall","wide","appeal","boundary","wicket","ballDead","over","newBatter","bowlerChange","replay","matchEnd"] }, "description": "Match moments for onMoment(name)." },
+    "events": { "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]{0,58}Event$" } },
+    "writes": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,47}$" } },
+    "imports": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9_-]+(\\.[a-z0-9_-]+){1,6}$" } },
+    "tune": {
+      "type": "array", "minItems": 1, "maxItems": 16,
+      "items": { "type": "object", "required": ["file", "values"], "additionalProperties": false,
+        "properties": { "file": { "type": "string" }, "values": { "type": "object", "minProperties": 1 } } }
+    },
+    "props": {
+      "type": "array", "minItems": 1, "maxItems": 8,
+      "items": { "type": "object", "required": ["file", "class", "add"], "additionalProperties": false,
+        "properties": { "file": { "$ref": "#/definitions/file" }, "class": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$" },
+          "add": { "type": "object", "minProperties": 1, "maxProperties": 128, "propertyNames": { "pattern": "^Ec[A-Z][A-Za-z0-9_]{0,29}$" },
+            "additionalProperties": { "enum": ["string", "bool", "number", "int", "image"] } } } }
+    }
+  }
+}

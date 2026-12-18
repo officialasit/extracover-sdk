@@ -58,7 +58,17 @@ feature made with `ctx.pictures`:
 ```lua
 canvas.image("BowlingHUD_RightPanel", 1500, 40, 213, 195)        -- the game's own
 canvas.image(logo, 40, 100, 64, 64, { alpha = 0.8 })              -- your picture, once ready
+canvas.image(icons, 800, 500, 96, 96, { crop = { 0.5, 0, 1, 0.5 },  -- one cell of an image sheet
+  colour = { 1, 0.8, 0.2 } })                                      -- tinted gold
 ```
+
+`crop = { u0, v0, u1, v1 }` draws one cell of an image sheet: the part from
+(`u0`, `v0`) to (`u1`, `v1`), each 0 to 1 across the picture from its top
+left, stretched to `w` x `h`. Anything else (numbers out of range or out of
+order) draws nothing and returns `false` with the reason. `colour = { r, g, b }`
+multiplies the picture's colours (white parts take the colour exactly); its
+transparency stays `alpha`. Both are new: an Extra Cover from before them
+would draw the whole picture untinted.
 
 `w` and `h` are the size it is drawn at. A picture may cover boxes and text
 drawn in the same place. `canvas.image` was seen working in game on
@@ -136,10 +146,54 @@ Fields: `innings`, `overs` (completed), `balls` (legal balls this over),
 can be `nil` (a game update can move one), so check before you use them. In
 tests, `f.setMatch{ ... }` sets what it returns.
 
+### A camera shot
+
+With `"camera": true` a feature can show a short shot of its own between
+balls:
+
+```lua
+function M.onMoment(name)
+  if name == "boundary" then wanted = true elseif name == "ballDead" and wanted then
+    wanted = false
+    ctx.camera.shot{ at = { 60, 3, 20 }, look = { 0, 1, 0 }, fov = 30, seconds = 4,
+      to = { at = { 50, 6, 30 } } }                  -- moves there, eased
+  end
+end
+```
+
+Places are in metres: the middle of the pitch is 0, `y` is up. Extra Cover
+allows a shot only while the ball is dead and no replay runs, because
+footwork and fielding follow the camera; the moment the ball is live your shot
+ends and the game's camera is back, with nothing to undo. `shot` answers
+`true`, or `false` and the reason (try again at the next dead ball).
+`ctx.camera.stop()` hands back early. Keep shots short and clear of players
+and stands, and never over a scene the game is showing. In tests, `f.camera()`
+says what the picture shows and `f.ballDead(false)` sends the ball live. Not
+yet seen in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+
+### Slow motion
+
+With `"time": true`, `ctx.time.slow(0.4, 2)` runs the game at 40% of its
+speed for two seconds, for a celebration or the moment a wicket falls:
+
+```lua
+function M.onMoment(name)
+  if name == "wicket" then wanted = true
+  elseif name == "ballDead" and wanted then wanted = false ctx.time.slow(0.4, 2) end
+end
+```
+
+It works only while the ball is dead, between 0.1 and 0.9 of normal speed, for
+at most 5 seconds. Extra Cover always puts the speed back: at the end, when the
+ball goes live, at a replay, a new match, an error or a switch-off. It answers
+`false` and why when the game is already changing the speed itself. Offline
+features only: online, game time is shared with the other player. In tests,
+`f.speed()`. Not yet seen in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+
 ### Keys and buttons
 
-A feature can react to up to 8 keys or controller buttons, named in
-`feature.json`:
+A feature can react to up to 12 keys, controller buttons and sticks, named
+in `feature.json`:
 
 ```json
 "input": ["k", "triangle"]
@@ -162,6 +216,32 @@ moment (a toggle on `k` is fine; `cross` while batting plays a shot as well).
 `start` is the game's pause and cannot be named. The review checks what each
 does is plain to the player. In tests, `f.press("k")` presses one and
 `f.hold("triangle", true)` holds one.
+
+The D-pad is `dpad-up`, `dpad-down`, `dpad-left` and `dpad-right`. Letting
+go of a key or button calls `onRelease(name)`, if the feature has one. The
+sticks, `ljoy-x`, `ljoy-y`, `rjoy-x` and `rjoy-y`, have a position instead
+of presses, and `l2`/`r2` have a pressure besides theirs:
+
+```json
+"input": ["l1", "cross", "rjoy-x", "rjoy-y"]
+```
+
+```lua
+function M.onInput(name) if name == "l1" then open = true end end
+function M.onRelease(name) if name == "l1" then open = false end end   -- a hold-to-open menu
+function M.draw(canvas)
+  local x, y = ctx.input.axis("rjoy-x"), ctx.input.axis("rjoy-y")  -- each -1 to 1
+  ...
+end
+```
+
+The game uses the sticks too (the left one moves players, the right one aims
+shots and spin), and it still reads them while your feature does: read a
+stick only when your feature has the player's attention, such as while a
+menu of yours is open between balls. The stick and D-pad names are the
+game's own but have not been tried in a match yet; check which way is up on
+each stick in your own game. In tests, `f.release("l1")` lets go and
+`f.axis("rjoy-x", 0.8)` moves a stick.
 
 ### A debug panel
 
@@ -337,6 +417,35 @@ is called (only when something changed). Read `ctx.settings` when you use a
 value rather than copying it once in `setup`, or copy it again in
 `onSettings`. Tests: `f.setSettings{ key = value }`, then `f.reset()`.
 
+### A page in the pause menu
+
+`"menu": "Steady Hands"` puts your settings in the game as well: a row with
+that title at the top of Pause → Settings, opening a page of its own.
+
+```json
+"menu": "Steady Hands",
+"settings": { "strength": 1, "glow": true },
+"controls": {
+  "strength": { "label": "Strength", "min": 0, "max": 2, "step": 0.25 },
+  "glow": { "label": "Glow" }
+}
+```
+
+Extra Cover builds the page from your `controls`, in the game's own menu, so
+there is no menu code to write and no other mod's page to fit beside. Numbers
+go up by `step` (at most about 100 steps are offered; without a `step`, 20
+parts), switches are On and Off, choices are listed. Y puts a setting back to
+your own value. Text and colours stay in Extra Cover.
+
+A change takes effect **at once**: `ctx.settings` holds it and
+`onSettings(settings)` runs, perhaps in the middle of a match, so do not start
+a match over in `onSettings`. It is kept, and Extra Cover shows it too. If a
+setting can only take effect later, say so in its `help` and `label`
+("Stripes (next match)"). The page shows only in matches your feature may act
+in. Tests: `f.menu{ strength = 2 }`; `ec-feature test` also changes every
+setting mid-match in its lifecycle check. Not yet seen in a match
+([COMPATIBILITY.md](COMPATIBILITY.md)).
+
 ### Files of its own
 
 `"files": true` gives `ctx.files`: a folder of the feature's own on the
@@ -369,7 +478,54 @@ file system and frees every picture at the feature's reset.
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
 | `props` | no | Up to 8 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
 
+### Match moments
+
+The simplest way to react to the match: name the moments in `moments` and
+Extra Cover calls `onMoment(name)` when each happens:
+
+```json
+"moments": ["boundary", "wicket"]
+```
+
+```lua
+function M.onMoment(name)
+  if name == "boundary" then tally.boundaries = tally.boundaries + 1 end
+end
+```
+
+| Moment | When |
+|---|---|
+| `toss` | the toss is decided |
+| `innings` | an innings starts |
+| `ball` | a ball starts (the bowler at the mark) |
+| `release` | the bowler lets the ball go |
+| `shot` | bat on ball |
+| `noBall` | a no-ball |
+| `wide` | a wide |
+| `appeal` | an appeal |
+| `boundary` | the ball crosses the rope (four or six) |
+| `wicket` | a wicket falls |
+| `ballDead` | the ball is dead |
+| `over` | an over is completed |
+| `newBatter` | a new batter comes in |
+| `bowlerChange` | the bowler changes |
+| `replay` | the game queues a replay |
+| `matchEnd` | the match ends |
+
+Extra Cover keeps the link from each moment to the game's own events. When a
+game update renames an event, Extra Cover follows it and your feature needs
+no change. `onMoment` gets nothing from the game, so there is nothing to keep
+by mistake. A moment comes each time the game raises it (a replay may bring
+some again): if you want once a ball, keep your own flag and clear it at
+`ball`. With hooks elsewhere, moments need nothing more; a feature that only
+hears moments names `listeners/vibration/vibration_listener.lua` as its file
+with `hooks: []`. In tests, `f.moment("boundary")`. Not yet seen in a match
+(docs/COMPATIBILITY.md).
+
 ### Game events
+
+When you need what the game passes with an event (who bowled, where the ball
+went), use the game's events directly:
 
 Many things in a match reach the game's own code as named events:
 `BowlingStartEvent`, `BowlingReleaseEvent`, `BatStrikeEvent`,
@@ -670,6 +826,30 @@ not act in (see `runsIn`): the game function behaves exactly as it would
 without the feature. The signing review reads every `prefix` and `postfix`
 closely, so keep them small and explain them in your description.
 
+### Holding the game in a step
+
+To keep the game where it is for a few seconds (a walk-off while your scene
+plays, a screen that should stay up), hook the step's update with `hold`:
+
+```json
+{ "target": "WalkOffState.update", "when": "before", "call": "hold", "event": "walkOff", "max": 8 }
+```
+
+```lua
+function M.hold(name, self)
+  if name == "walkOff" and scene.playing then return "hold" end   -- nothing: the game goes on
+end
+```
+
+While `hold` answers `"hold"` the game function does not run, so the step
+waits. `max` (0.5-60 seconds) is required, and it is Extra Cover's limit, not
+yours: past it the game goes on whatever you answer, so a mistake can never
+freeze a match. An error, or a feature switched off, lets the game go too. Let
+go yourself long before `max`. Hold only a function that waits: if the game
+needs it for anything else (timers, the player's input), that stops as well. In
+tests, `f.holding("walkOff")` says whether the game would be held. Not yet seen
+in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+
 ## Code rules
 
 - **Not available** (they read as `nil`): `io`, `os`, `ffi`, `debug`,
@@ -694,6 +874,15 @@ closely, so keep them small and explain them in your description.
   feature is off until the next `reset`. A hook marked `optional` counts its
   own errors instead: 25 switch off only that hook, and the rest keeps running. A feature that fails to load leaves
   the game file as it was.
+- **What no guard catches.** The protection covers Lua errors. A call into
+  the game's own code at a moment it does not expect (asking for the next
+  batter before the innings exists, an object the game has freed) can make the
+  game itself abort: it closes with an error, and nothing in your feature or in
+  Extra Cover gets a say first. Call the game only in the states it calls
+  itself in (the hook's own moment is the safest), and test those states (the
+  lifecycle check drives the match phases; traces bring real ones). After such
+  a crash Extra Cover tells the player what it changed last before it, with one
+  click to turn that off.
 - **Plain Lua text.** One file, at most 1 MB, no `#` first line and no byte 27
   (ESC: write `"\27"` in a string). Extra Cover compiles it with the game's
   LuaJIT version (2.1).
@@ -707,6 +896,34 @@ Files in `test/` ending `_test.lua`, run by `ec-feature test`:
 | `test(name, fn)` | Declare a test. |
 | `expect(cond, msg)`, `expect_eq(actual, expected, msg)`, `expect_near(actual, expected, eps, msg)` | Assertions. |
 | `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()`, `f.prefix(name, ...)`, `f.postfix(name, results, ...)` and `f.line(name, ...)` (they return the answer Extra Cover would act on, or nothing; pass a line hook's locals in `hooks.json` order), `f.errors()`, `f.off()`, `f.stopped()` and `f.match{ offline = false }` (out of an offline match, where only `runsIn: "anywhere"` hooks reach the feature); with sound, `f.sounds()`; with props, `f.viewModel(class)`. The game's rules apply: 25 errors switch the feature off until a reset (an `optional` hook's switch off only that hook), the time limits switch it off for the session. The full list is in `REFERENCE.md`. |
+
+### The lifecycle check
+
+After your own tests and traces, `ec-feature test` takes your feature
+through what every match brings, whatever it hooks, and reports it on a line
+of its own (`lifecycle: 9 passed, 0 failed`):
+
+| Phase | What it does |
+|---|---|
+| menus before a match | out of a match: only `runsIn: "anywhere"` hooks reach the feature |
+| the innings starts | `ctx.match.get()` gives nothing, then an innings with no batters or bowler yet |
+| play | a full innings; every key and button in `input` pressed, held and let go, each stick moved |
+| every match moment it listens for | with `moments`: each one, once |
+| every value each setting allows | each control at its ends and middle, each choice, empty and full text, black and white |
+| the innings break | the second innings starting |
+| the match ends | `completed`, then the menus |
+| an online match | an offline-only feature must do nothing |
+| a second match | a reset, then a new match |
+| the game restarts | with `store`: the saved data read back, then saved data a player edited (other types) |
+
+A phase fails if your feature raises an error there, switches off or is
+stopped by the time limits. It only drives what the SDK knows (`ctx.match`,
+settings, keys, saved data, the match guard): it never invents game objects
+for your hooks, so passing it is not proof your feature works in the game,
+but a failure is a real one. The commonest: reading `ctx.match.get().striker`
+before anyone is in, a setting value the code never expected, and trusting
+saved data. The signing review runs it too (`ec-feature test --replay-only`:
+your traces and this check, never your test files).
 
 ## What `build` makes
 

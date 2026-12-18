@@ -43,6 +43,11 @@ instead of loading it.
 | `ctx.pictures`, `imports` | Stable | player portraits rendered at run time |
 | Own sounds (`sounds`) | Stable | heard |
 | UI edits (`ui.json`), `props`, `ctx.ui` | Stable | a line of text on a pre-match screen |
+| Match moments (`moments`, `onMoment`) | Experimental | |
+| `hold` hooks | Experimental | |
+| `ctx.camera` | Experimental | |
+| `ctx.time` | Experimental | |
+| `menu` (a page in the pause menu) | Experimental | The route is proven in game by one of Extra Cover's own mods; this page is not yet |
 | `input`: keyboard keys | Experimental | |
 | `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
 | `writes` / `ctx.game.set` | Experimental | |
@@ -50,9 +55,12 @@ instead of loading it.
 | `runsIn: "anywhere"` for a whole feature | Experimental | |
 | `fast` | Experimental | |
 | Stopping a feature at the end of a match (menus, a second match, rain, super over) | Experimental | the first steps only |
+| `canvas.image` `crop` and `colour` | Experimental | |
+| `input`: D-pad, sticks (`ctx.input.axis`), trigger pressure, `onRelease` | Experimental | |
 | `debug`, `ctx.debug`, live reload, traces, `inspect` / `fixture` | Developer mode | yes |
 
-A feature built only on stable parts is the safest to publish. If yours
+`ec-feature check` names the experimental parts a feature uses, and
+`check --json` and `submit` carry the tiers (`tiers`). A feature built only on stable parts is the safest to publish. If yours
 needs an experimental part, test that part in your own game in developer mode
 and say so in your submission.
 

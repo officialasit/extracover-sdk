@@ -43,12 +43,16 @@ safely beside every other mod.
 | Capability | How | Example |
 |---|---|---|
 | Run as the game runs, or when a function is called | `update` and `event` hooks | [template](template/) |
-| React to match moments the game announces (a boundary, a wicket, a delivery) | `events` in `hooks.json`, `onGameEvent` | [boundary-tally](examples/boundary-tally/) |
+| React to match moments (a boundary, a wicket, a delivery) | `moments` in `hooks.json`, `onMoment`; `events` and `onGameEvent` when you need what the game passes | [boundary-tally](examples/boundary-tally/) |
 | Change what the game does: new arguments, skip a function, replace its result | `prefix` and `postfix` hooks | [steady-hands](examples/steady-hands/) |
+| Keep the game in a step for a few seconds | a `hold` hook, with its own limit | [format](docs/FORMAT.md#holding-the-game-in-a-step) |
 | Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
 | Settings players can change in Extra Cover, even while the game runs (slider, switch, list, text, colour) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
+| Put those settings in the game's own pause menu too | `"menu": "Title"` beside `controls` | [format](docs/FORMAT.md#a-page-in-the-pause-menu) |
+| Slow the game down for a moment between balls | `"time": true`, `ctx.time.slow(factor, seconds)` | [format](docs/FORMAT.md#slow-motion) |
+| Show a camera shot of your own between balls | `"camera": true`, `ctx.camera.shot{...}` | [format](docs/FORMAT.md#a-camera-shot) |
 | Read the score and the players | `"match": true`, `ctx.match.get()` | [format](docs/FORMAT.md#the-score-and-the-players) |
 | React to a key or controller button | `"input": ["k"]`, `onInput(name)`, `ctx.input.down(name)` | [format](docs/FORMAT.md#keys-and-buttons) |
 | Show a debug panel while you work (developer mode only) | `"debug": true`, `ctx.debug.set(key, value)` | [reference](docs/REFERENCE.md#ctx) |
@@ -79,7 +83,9 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
   with tooling that flags anything that reaches past the rules. Inside the game,
   file and system libraries are hidden and a feature switches itself off after
   repeated errors: guard rails against mistakes, while the review is what keeps
-  players safe.
+  players safe. A call into the game that makes the game itself abort cannot be
+  caught by any guard; Extra Cover then names what it changed last, so the player
+  can turn it off ([details](docs/FORMAT.md#code-rules)).
 - **Safe to test.** `ec-feature test` runs your feature and your tests in the
   same restricted environment: no files, no programs, no loaders. Even so, only
   run tests from people you trust.
@@ -186,26 +192,28 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
    `version`, commit, push and run `submit` again: it adds the new commit to
    your open request.
 4. The signed `.c26pack` arrives as a release in your repository, and the issue
-   is closed. Upload it to GameBanana.
+   is closed. Upload it to GameBanana; `ec-feature listing` writes the page's
+   text for you.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `ec-feature init <id> [folder]` | Start a feature from the template. |
+| `ec-feature init <id> [folder]` | Start a feature from the template, or with `--from <example>` from a working [example](examples/) under your own id. |
 | `ec-feature add <module> [folder]` | Copy a module of the SDK's [library](library/) (timers, saved data with versions, messages between parts) into `src/`. `--list` says what there is. |
 | `ec-feature doctor [folder]` | Is this computer ready: Node.js, LuaJIT (and whether it is the game's version), Extra Cover, the game, developer mode, git, gh, and `game/` in a feature folder. Each missing piece comes with its fix. |
 | `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. `--json` prints one JSON object (problems with file and line) for editors and scripts. |
 | `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks, and replay every trace in `traces/`. `--replay-only` replays the traces alone, as the signing review does. |
 | `ec-feature build [folder]` | `check`, then write `dist/<id>-<version>.c26pack` (unsigned). |
 | `ec-feature submit [folder]` | `test`, then open a signing request on GitHub (see above). |
+| `ec-feature listing [folder]` | The text for your GameBanana page: your description, the settings, what the feature can do (the same lines Extra Cover shows before installing), where it runs and how to install it. Also in `dist/listing.txt`. |
 | `ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]` | Write `ui.json` edits that turn the game's XAML file into your edited copy. |
 | `ec-feature game pull [folder]` | Your game's Lua (decompiled) and XAML into `game/`, read by the Extra Cover you have installed. `check` then tests hooks and UI edits against them. |
 | `ec-feature docs [page]` | The SDK's docs from any folder: each page and where it is, or one page printed (`design`, `reference`, `hooks`, ...). `--path` prints where. |
 | `ec-feature agents [folder]` | Add `AGENTS.md` and `CLAUDE.md` to a feature made before `init` wrote them, or refresh them after an SDK update. Your notes below the last line of `AGENTS.md` are kept; an `AGENTS.md` of your own is never overwritten. |
 | `ec-feature trace [folder]` | Save the trace Extra Cover kept while you played in developer mode (each call that reached the feature, what the game passed, what it answered) as `traces/<name>.trace`. `ec-feature test` replays every trace there and fails when an answer or error differs. `--name <name>`, `--old` (the session before), `--from <file>`. |
 | `ec-feature fixture [folder]` | Turn the values `ctx.debug.inspect` wrote to the log while you played into `test/fixtures.lua`, so tests run on what the game really passed. `--all` keeps every value, `--only <labels>`, `--from <log>` reads a log you were sent. |
-| `ec-feature preview [folder]` | What `draw(canvas, dt)` puts on screen, without the game: `preview/index.html` at 1920x1080 with notes (off screen, text wider than its width, caps, errors). `--shot <png>`: a picture by headless Edge or Chrome; scenes in `test/preview.lua`; `--json` for agents. [docs/PREVIEW.md](docs/PREVIEW.md) |
+| `ec-feature preview [folder]` | What `draw(canvas, dt)` puts on screen, without the game (`--match`: through a scripted match, a picture a step): `preview/index.html` at 1920x1080 with notes (off screen, text wider than its width, caps, errors). `--shot <png>`: a picture by headless Edge or Chrome; scenes in `test/preview.lua`; `--json` for agents. [docs/PREVIEW.md](docs/PREVIEW.md) |
 | `ec-feature screens [name] [folder]` | The game's screens (XAML) and the view model each shows: every property you can bind, with its type; with `game/xaml`, the controls a screen is made of and the bindings that name nothing. `--all` lists every binding. |
 | `ec-feature find <name> [folder]` | Search `game/lua` for a function (where it is defined, called and registered, with the `target` to hook it) or an event (where it is sent and who listens). `--events` lists every event name, `--text` searches plain text, `--all` prints every match. |
 | `ec-feature dev [folder]` | Build, hand the pack to Extra Cover (as a double-click would), and show the feature's log as it grows. While it runs, a save in `src/` reaches the game live (developer mode); `--push` sends `src/` once. |

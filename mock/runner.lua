@@ -195,11 +195,18 @@ local function load_feature(opts)
 	-- developer mode; here f.debug() returns what it would show.
 	-- ctx.input: the keys and buttons feature.json "input" names. In the game
 	-- Extra Cover reads them each frame of a match; here f.press(name) is a
-	-- press (onInput, with the key held during it) and f.hold(name, on) holds one.
-	local held, inputNames = {}, {}
+	-- press (onInput, with the key held during it), f.release(name) a release
+	-- (onRelease), f.hold(name, on) holds one and f.axis(name, v) sets a stick or
+	-- trigger's value (-1 to 1) for ctx.input.axis. Sticks give no presses.
+	local held, inputNames, axisValues = {}, {}, {}
+	local STICKS = { ["ljoy-x"] = true, ["ljoy-y"] = true, ["rjoy-x"] = true, ["rjoy-y"] = true }
+	local VALUES = { ["ljoy-x"] = true, ["ljoy-y"] = true, ["rjoy-x"] = true, ["rjoy-y"] = true, l2 = true, r2 = true }
 	for _, k in ipairs(cfg.input or {}) do inputNames[k] = true end
 	if cfg.input and #cfg.input > 0 then
-		ctx.input = { down = function(name) return type(name) == "string" and held[name] == true end }
+		ctx.input = {
+			down = function(name) return type(name) == "string" and held[name] == true end,
+			axis = function(name) local v = type(name) == "string" and axisValues[name] return type(v) == "number" and v or 0 end,
+		}
 	end
 	-- ctx.match.get(): a copy of what f.setMatch gave (nil until then, as
 	-- outside a match in the game), with what Extra Cover copies: numbers,
@@ -573,7 +580,87 @@ local function load_feature(opts)
 	-- 25 switch the feature off until the next reset, a call past the time limit
 	-- switches it off for the session (f.stopped() says why).
 	local stopped, off = nil, false
-	local function undo() restore() freePictures() own = {} end
+	-- ctx.camera, with Extra Cover's checks: only in a match it may act in, the
+	-- ball dead (f.ballDead(false) sends it live) and no replay. f.camera() is
+	-- what the picture shows now: { at, look, fov } of the feature's shot, or nil
+	-- for the game's own camera. Time is the dt you pass f.update.
+	local shot, ballDead, slow = nil, true, nil
+	local mayAct = function() return true end
+	if cfg.camera then
+		local L = cfg.camera
+		local function num(v, lo, hi) if type(v) ~= "number" or v ~= v or v < lo or v > hi then return nil end return v end
+		local function point(p)
+			if type(p) ~= "table" then return nil end
+			local x, y, z = num(p[1], -L.side, L.side), num(p[2], 0, L.high), num(p[3], -L.side, L.side)
+			return x and y and z and { x, y, z } or nil
+		end
+		local function view(t, from)
+			local at = t.at == nil and from and from.at or point(t.at)
+			local look = t.look == nil and from and from.look or point(t.look)
+			local fov = t.fov == nil and (from and from.fov or 35) or num(t.fov, L.fovMin, L.fovMax)
+			if not at or at[2] < L.low then return nil, "at is { x, y, z } in metres, y " .. L.low .. "-" .. L.high end
+			if not look then return nil, "look is { x, y, z } in metres" end
+			if not fov then return nil, "fov is " .. L.fovMin .. "-" .. L.fovMax .. " degrees" end
+			local dx, dy, dz = look[1] - at[1], look[2] - at[2], look[3] - at[3]
+			if dx * dx + dy * dy + dz * dz < 0.25 then return nil, "look is too close to at" end
+			return { at = at, look = look, fov = fov }
+		end
+		local camera = {}
+		local function live() if shot and (not ballDead or off or not mayAct() or now - shot.start >= shot.seconds) then shot = nil end return shot end
+		function camera.free() return ballDead end
+		function camera.active() return live() ~= nil end
+		function camera.stop() shot = nil end
+		function camera.shot(t)
+			if type(t) ~= "table" then return false, "shot{ at = { x, y, z }, look = { x, y, z }, seconds = n }" end
+			local from, why = view(t)
+			if not from then return false, why end
+			local to
+			if t.to ~= nil then
+				if type(t.to) ~= "table" then return false, "to is { at, look, fov }" end
+				to, why = view(t.to, from)
+				if not to then return false, "to: " .. why end
+			end
+			local seconds = num(t.seconds, L.secondsMin, L.secondsMax)
+			if not seconds then return false, "seconds is " .. L.secondsMin .. "-" .. L.secondsMax end
+			if not mayAct() then return false, "not in a match this feature may act in" end
+			if not ballDead then return false, "the ball is in play, or a replay is on" end
+			shot = { from = from, to = to, seconds = seconds, start = now }
+			return true
+		end
+		ctx.camera = camera
+		function f.camera()
+			local s = live()
+			if not s then return nil end
+			local a, b, u = s.from, s.to or s.from, (now - s.start) / s.seconds
+			u = u * u * (3 - 2 * u)
+			local function mix(p, q) return p + (q - p) * u end
+			local function at(p, q) return { mix(p[1], q[1]), mix(p[2], q[2]), mix(p[3], q[3]) } end
+			return { at = at(a.at, b.at), look = at(a.look, b.look), fov = mix(a.fov, b.fov) }
+		end
+	end
+	-- ctx.time, with Extra Cover's checks; f.speed() is the game's speed now (1
+	-- is normal), put back by Extra Cover whatever the feature does.
+	if cfg.time then
+		local L = cfg.time
+		local function num(v, lo, hi) return type(v) == "number" and v == v and v >= lo and v <= hi end
+		local function live() if slow and (not ballDead or off or not mayAct() or now - slow.start >= slow.seconds) then slow = nil end return slow end
+		ctx.time = {
+			active = function() return live() ~= nil end,
+			stop = function() slow = nil end,
+			slow = function(factor, seconds)
+				if not num(factor, L.factorMin, L.factorMax) then return false, "factor is " .. L.factorMin .. "-" .. L.factorMax .. " (0.5 is half speed)" end
+				if not num(seconds, L.secondsMin, L.secondsMax) then return false, "seconds is " .. L.secondsMin .. "-" .. L.secondsMax end
+				if not mayAct() then return false, "not in a match this feature may act in" end
+				if not ballDead then return false, "the ball is in play, a replay is on, or the game changes the speed itself" end
+				if live() then return false, "already slow" end
+				slow = { factor = factor, seconds = seconds, start = now }
+				return true
+			end,
+		}
+		function f.speed() local s = live() return s and s.factor or 1 end
+	end
+	if cfg.camera or cfg.time then function f.ballDead(v) ballDead = v ~= false end end
+	local function undo() restore() freePictures() own = {} shot, slow = nil, nil end
 	local function stop(why) if not stopped then stopped = why off = true log[#log + 1] = "switched off for this session: " .. why undo() end end
 	-- an optional hook's error (hk) counts for that hook alone: 25 switch off
 	-- just that hook until the next reset, as in the game
@@ -623,6 +710,7 @@ local function load_feature(opts)
 	-- that came meanwhile is delivered before its next allowed call.
 	local inMatch, wasAllowed, resetDue, settingsDue = true, true, false, false
 	local function allowed() return cfg.runsIn == "anywhere" or inMatch end
+	mayAct = allowed
 	local function gate()
 		if allowed() then wasAllowed = true return true end
 		if wasAllowed then wasAllowed = false undo() end
@@ -705,6 +793,24 @@ local function load_feature(opts)
 		end
 		pendingSettings = pendingSettings or {}
 		for k, v in pairs(next) do pendingSettings[k] = v end
+		return next
+	end
+	-- f.menu{ key = value }: the player changes settings on the feature's page
+	-- in the pause menu: numbers, switches and choices, taken at once, in the
+	-- middle of a match. Offered only where the feature may act.
+	if cfg.menu then
+		function f.menu(t)
+			if not allowed() then error("f.menu: the page shows only in matches this feature may act in", 2) end
+			for k in pairs(type(t) == "table" and t or {}) do
+				local c = (cfg.controls or {})[k]
+				if c and (c.kind == "text" or c.kind == "colour") then error("f.menu: \"" .. k .. "\" is a " .. c.kind .. " control: players change it in Extra Cover, not in the pause menu", 2) end
+			end
+			local now = f.setSettings(t)
+			for k, v in pairs(now) do
+				pendingSettings[k] = nil
+				if settings[k] ~= v then settings[k] = v settingsDue = true call("onSettings", settings) end
+			end
+		end
 	end
 	-- A change taken while the feature is switched off or may not act stays
 	-- due until onSettings has run (at the next allowed reset), as in the game.
@@ -717,11 +823,25 @@ local function load_feature(opts)
 	end
 	function f.press(name)
 		if not inputNames[name] then error("f.press: feature.json \"input\" does not name " .. tostring(name), 2) end
+		if STICKS[name] then error("f.press: " .. name .. " is a stick: it has a value (f.axis), not presses", 2) end
 		local was = held[name]
 		held[name] = true
 		local out = call("onInput", name)
 		held[name] = was
 		return out
+	end
+	function f.release(name)
+		if not inputNames[name] then error("f.release: feature.json \"input\" does not name " .. tostring(name), 2) end
+		if STICKS[name] then error("f.release: " .. name .. " is a stick: it has a value (f.axis), not presses", 2) end
+		held[name] = nil
+		return call("onRelease", name)
+	end
+	function f.axis(name, v)
+		if not inputNames[name] then error("f.axis: feature.json \"input\" does not name " .. tostring(name), 2) end
+		if not VALUES[name] then error("f.axis: " .. name .. " is a button: only the sticks and l2/r2 have values", 2) end
+		v = tonumber(v) or 0
+		if v ~= v then v = 0 elseif v > 1 then v = 1 elseif v < -1 then v = -1 end
+		axisValues[name] = v
 	end
 	function f.hold(name, on)
 		if not inputNames[name] then error("f.hold: feature.json \"input\" does not name " .. tostring(name), 2) end
@@ -739,6 +859,8 @@ local function load_feature(opts)
 		now = now + (tonumber(dt) or 0)
 		callH(hk, gated, "update", dt, ...)
 	end
+	-- time passes and no hook is called (f.update also calls the feature's update)
+	function f.wait(seconds) now = now + (tonumber(seconds) or 0) end
 	function f.event(name, ...)
 		local gated, reset, hk = hookInfo("event", name)
 		if reset and autoReset then doReset() end
@@ -747,6 +869,14 @@ local function load_feature(opts)
 	function f.reset() doReset() end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
 	function f.gameEvent(name, ...) call("onGameEvent", name, ...) end
+	-- f.moment(name): a match moment hooks.json names (moments), as Extra Cover
+	-- delivers it: onMoment(name), nothing from the game with it
+	local momentNames = {}
+	for _, m in ipairs(cfg.moments or {}) do momentNames[m] = true end
+	function f.moment(name)
+		if not momentNames[name] then error("f.moment: hooks.json \"moments\" does not name " .. tostring(name), 2) end
+		return call("onMoment", name)
+	end
 	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
 	-- and the values after it, or nil for "the game's own way". An error or a
 	-- verb it does not accept counts as an error and gives nil.
@@ -769,6 +899,25 @@ local function load_feature(opts)
 	end
 	function f.prefix(name, ...) return filter("prefix", { skip = true, args = true }, name, ...) end
 	function f.postfix(name, results, ...) return filter("postfix", { replace = true }, name, results, ...) end
+	-- a hold hook, as Extra Cover runs it: true while the game is held (its
+	-- function would not run), false when it goes on. The hook's max is Extra
+	-- Cover's limit: past it the game goes on whatever M.hold answers, until
+	-- M.hold has let go once; over 2 s without a call starts the count afresh.
+	-- Time is the dt you pass f.update, as for ctx.now. (f.hold is a button.)
+	local holds = {}
+	function f.holdAnswer(name, ...) return filter("hold", { hold = true }, name, ...) end
+	function f.holding(name, ...)
+		local max
+		for _, h in ipairs(cfg.hooks or {}) do if h.call == "hold" and h.event == name then max = h.max end end
+		if not max then error("f.holding: hooks.json has no hold hook with event " .. tostring(name), 2) end
+		local s = holds[name] or {}
+		holds[name] = s
+		if f.holdAnswer(name, ...) ~= "hold" then s.since, s.last, s.spent = nil, nil, nil return false end
+		if s.last and now - s.last > 2 then s.since, s.spent = nil, nil end
+		s.last, s.since = now, s.since or now
+		if not s.spent and now - s.since >= max then s.spent = true log[#log + 1] = "hold " .. name .. ": let go at its limit of " .. max .. " s" end
+		return not s.spent
+	end
 	-- a line hook (hooks.json "lines"), as Extra Cover reads M.line's answer:
 	-- "set", values (new values for its locals, in order) or, only for a line
 	-- hook with canReturn, "return", values. Pass the locals in hooks.json order.
@@ -780,7 +929,7 @@ local function load_feature(opts)
 	function f.errors() return errors end
 	-- f.draw(dt): calls draw(canvas, dt) as each frame does and returns what it
 	-- drew: { boxes = { {x, y, w, h, colour}, ... }, texts = { {x, y, text, size, align, width, colour}, ... },
-	-- images = { {texture or picture, x, y, w, h, alpha}, ... } }, with Extra Cover's caps (64 boxes,
+	-- images = { {texture or picture, x, y, w, h, alpha, crop, colour}, ... } }, with Extra Cover's caps (64 boxes,
 	-- 32 texts, 120 characters, 16 images) and clamping.
 	-- The canvas does nothing outside draw(), as in the game.
 	local frame
@@ -825,6 +974,17 @@ local function load_feature(opts)
 			entry = { picture = src }
 		end
 		if type(opts) ~= "table" then opts = {} end
+		-- opts.crop = { u0, v0, u1, v1 }: one cell of an image sheet (0-1, top
+		-- left to bottom right); a bad one draws nothing and says why, as in
+		-- Extra Cover. opts.colour = { r, g, b } tints the picture.
+		if opts.crop ~= nil then
+			local c = opts.crop
+			if type(c) ~= "table" then return false, "crop is { u0, v0, u1, v1 }" end
+			local u0, v0, u1, v1 = tonumber(c[1]), tonumber(c[2]), tonumber(c[3]), tonumber(c[4])
+			if not (u0 and v0 and u1 and v1) or u0 < 0 or v0 < 0 or u1 > 1 or v1 > 1 or u1 <= u0 or v1 <= v0 then return false, "crop is { u0, v0, u1, v1 }, each 0-1, u0 < u1 and v0 < v1" end
+			entry.crop = { u0, v0, u1, v1 }
+		end
+		if opts.colour ~= nil then local c = rgba(opts.colour) entry.colour = { c[1], c[2], c[3] } end
 		entry.x, entry.y, entry.w, entry.h = n(x, -1920, 3840, 0), n(y, -1080, 2160, 0), n(w, 0, 3840, 0), n(h, 0, 2160, 0)
 		entry.alpha = n(opts.alpha, 0, 1, 1)
 		frame.images[#frame.images + 1] = entry
@@ -932,11 +1092,13 @@ local function replay(list, upto)
 				f.reset()
 			elseif r.call == "event" then f.event(r.name, unpack(args, 1, n))
 			elseif r.call == "gameEvent" then f.gameEvent(r.name, unpack(args, 1, n))
+			elseif r.call == "moment" then f.moment(r.name)
 			elseif r.call == "input" then f.press(r.name)
-			elseif r.call == "prefix" or r.call == "postfix" or r.call == "line" then
+			elseif r.call == "release" then f.release(r.name)
+			elseif r.call == "prefix" or r.call == "postfix" or r.call == "line" or r.call == "hold" then
 				local res = { n = 0 }
 				local function keep(...) res = { n = select("#", ...), ... } end
-				keep(f[r.call](r.name, unpack(args, 1, n)))
+				keep((r.call == "hold" and f.holdAnswer or f[r.call])(r.name, unpack(args, 1, n)))
 				if res.n == 0 or res[1] == nil or res[1] == false then got = false else got = res end
 			end
 		end)
@@ -960,6 +1122,134 @@ for _, tr in ipairs(cfg.traces or {}) do
 	local ran, list = pcall(chunk)
 	if not ran or type(list) ~= "table" then print("FAIL " .. tr.name .. ": not a trace") os.exit(1) end
 	test(string.format("replay %s (%d calls%s)", tr.name, #list - 1, tr.cut > 0 and string.format(", %d with values cut short", tr.cut) or ""), function() replay(list) end)
+end
+-- The lifecycle check: every feature, after its own tests and traces, through
+-- what each match brings in the game, whatever it hooks: the menus before a
+-- match, the start of the innings (no batters or bowler yet), play, every
+-- value each setting allows, the innings break, the end of the match and the
+-- menus, an online match, a second match, and a restart of the game with the
+-- saved data read back, garbage included (players can edit it). A phase fails
+-- if the feature raises an error, switches off or is stopped by the time
+-- limit there. Only what the SDK itself knows is driven: never invented game
+-- objects, so a pass here is not a pass in the game, and a failure is a real one.
+local lifeTests = {}
+if cfg.lifecycle then
+	local f
+	local function frames(n) if cfg.overlay then for _ = 1, n do f.draw(1 / 60) end end end
+	local function phase(name, fn)
+		lifeTests[#lifeTests + 1] = { name = "lifecycle: " .. name, fn = function()
+			if not f then f = load_feature{} end
+			-- f.faults never clears (a reset clears f.errors, as Extra Cover does);
+			-- a restart's new load starts its own count
+			local was = f
+			local before = (f.faults())
+			fn()
+			if f ~= was then before = 0 end
+			local n, last = f.faults()
+			if n > before then error(string.format("%d error(s); the last: %s", n - before, tostring(last)), 0) end
+			if f.off() then error("switched off: " .. tostring(last), 0) end
+			if f.stopped() then error("stopped by the time limit: " .. tostring(f.stopped()), 0) end
+		end }
+	end
+	local function setMatch(t) if cfg.match then f.setMatch(t) end end
+	local BAT, BOWL = "Home XI", "Away XI"
+	local function innings(i, overs)
+		return { innings = i, overs = overs, balls = 2, runs = 40 + overs * 7, wickets = 1, freeHit = false, completed = false,
+			battingTeam = i == 1 and BAT or BOWL, fieldingTeam = i == 1 and BOWL or BAT,
+			striker = { name = "A Batter", runs = 21, balls = 17 }, nonStriker = { name = "B Batter", runs = 9, balls = 11 },
+			bowler = { name = "C Bowler", overs = 2, wickets = 1, runs = 14 } }
+	end
+	phase("menus before a match", function()
+		f.match{ offline = false } frames(30) f.match{ offline = true }
+	end)
+	phase("the innings starts: no batters or bowler yet", function()
+		setMatch(nil) frames(10)
+		setMatch({ innings = 1, overs = 0, balls = 0, runs = 0, wickets = 0, battingTeam = BAT, fieldingTeam = BOWL }) frames(30)
+	end)
+	phase("play, with every key and button", function()
+		setMatch(innings(1, 3)) frames(30)
+		local sticks = { ["ljoy-x"] = true, ["ljoy-y"] = true, ["rjoy-x"] = true, ["rjoy-y"] = true }
+		for _, k in ipairs(cfg.input or {}) do
+			if sticks[k] then
+				if f.axis then for _, v in ipairs({ -1, 1, 0 }) do f.axis(k, v) frames(2) end end
+			else
+				f.press(k) f.hold(k, true) frames(20) f.hold(k, false)
+				if f.release then f.release(k) end
+				frames(5)
+				if (k == "l2" or k == "r2") and f.axis then f.axis(k, 1) frames(2) f.axis(k, 0) end
+			end
+		end
+	end)
+	if cfg.moments and #cfg.moments > 0 then
+		phase("every match moment it listens for", function()
+			setMatch(innings(1, 3))
+			for _, m in ipairs(cfg.moments) do f.moment(m) frames(5) end
+		end)
+	end
+	-- every value each control allows: its ends and middle, each choice, empty
+	-- and full text, black and white
+	local function values(c)
+		if c.kind == "number" then return { c.min, c.max, (c.min + c.max) / 2 } end
+		if c.kind == "toggle" then return { true, false } end
+		if c.kind == "choice" then return c.choices end
+		if c.kind == "text" then return { "", string.rep("W", c.maxLength or 32), "Ünïcödé" } end
+		if c.kind == "colour" then return { "#000000", "#FFFFFF", "#4A8BF5" } end
+		return {}
+	end
+	local keys = {}
+	for k in pairs(cfg.controls or {}) do keys[#keys + 1] = k end
+	table.sort(keys)
+	if #keys > 0 then
+		if cfg.menu then
+			phase("settings changed in the pause menu, in the middle of a match", function()
+				setMatch(innings(1, 4)) frames(5)
+				for _, k in ipairs(keys) do
+					local c = cfg.controls[k]
+					if c.kind == "number" or c.kind == "toggle" or c.kind == "choice" then
+						for _, v in ipairs(values(c)) do f.menu{ [k] = v } frames(5) end
+					end
+				end
+			end)
+		end
+		phase("every value each setting allows", function()
+			for _, k in ipairs(keys) do
+				for _, v in ipairs(values(cfg.controls[k])) do
+					local ok = pcall(f.setSettings, { [k] = v })
+					if ok then f.reset() setMatch(innings(1, 4)) frames(5) end
+				end
+			end
+		end)
+	end
+	phase("the innings break", function()
+		setMatch({ innings = 1, overs = 20, balls = 0, runs = 180, wickets = 6, battingTeam = BAT, fieldingTeam = BOWL }) frames(10)
+		setMatch({ innings = 2, overs = 0, balls = 0, runs = 0, wickets = 0, battingTeam = BOWL, fieldingTeam = BAT }) frames(10)
+		setMatch(innings(2, 1)) frames(20)
+	end)
+	phase("the match ends, back to the menus", function()
+		local done = innings(2, 19) done.completed = true
+		setMatch(done) frames(30)
+		f.match{ offline = false } setMatch(nil) frames(30)
+	end)
+	phase("an online match: an offline feature does nothing there", function()
+		setMatch(innings(1, 2)) frames(30) f.match{ offline = true }
+	end)
+	phase("a second match", function()
+		f.reset() setMatch(nil) frames(5) setMatch(innings(1, 1)) frames(30)
+	end)
+	if cfg.store then
+		phase("the game restarts: saved data read back", function()
+			local saved = f.stored()
+			f = load_feature{ store = saved }
+			setMatch(innings(1, 1)) frames(20)
+		end)
+		phase("the game restarts: saved data a player edited", function()
+			local saved, junk = f.stored(), {}
+			local other = { number = "edited", string = 12345, boolean = "yes" }
+			for k, v in pairs(saved) do junk[k] = other[type(v)] or false end
+			f = load_feature{ store = junk }
+			setMatch(innings(1, 1)) frames(20)
+		end)
+	end
 end
 -- ec-feature preview: draw each scene and write what it drew as JSON
 if cfg.preview then
@@ -1005,7 +1295,7 @@ if cfg.preview then
 			scene(tostring(tr and tr.name or "trace"), function() error("not a trace", 0) end)
 		end
 	end
-	if #scenes == 0 and cfg.overlay then scene("as it loads", function() return load_feature{} end) end
+	if #scenes == 0 and cfg.overlay and not cfg.preview.match then scene("as it loads", function() return load_feature{} end) end
 	-- plain values only (a view model's own fields), at most 8 deep and 4000 in all
 	local function plain(v, depth, budget)
 		local t = type(v)
@@ -1034,6 +1324,95 @@ if cfg.preview then
 	end
 	local frames = tonumber(cfg.preview.frames) or 1
 	local results = {}
+	local function keep(res, drew)
+		res.boxes, res.texts = drew.boxes, drew.texts
+		for _, im in ipairs(drew.images) do
+			local e = { x = im.x, y = im.y, w = im.w, h = im.h, alpha = im.alpha, texture = im.texture, crop = im.crop, colour = im.colour }
+			local tex = im.picture and im.picture.picture and im.picture.picture.texture
+			if im.picture then
+				e.picture = true
+				if tex and tex.width * tex.height <= MAX_PIXELS then e.pw, e.ph, e.rgba = tex.width, tex.height, b64(tex.pixels) end
+			end
+			res.images[#res.images + 1] = e
+		end
+	end
+	-- --match: a short scripted passage of play through ONE running feature: the
+	-- toss, an over with a four, a six, a wide and a wicket, the innings break, the
+	-- winning runs and the menus after. Each step gives the score, the moments and
+	-- the ball going dead, then two seconds pass; its picture is the last frame.
+	-- Hooks into the game's own functions are not called: there is no game here.
+	if cfg.preview.match then
+		scenes = {}
+		local f = load_feature{}
+		local listens = {}
+		for _, m in ipairs(cfg.moments or {}) do listens[m] = true end
+		local BAT, BOWL = "Home XI", "Away XI"
+		local m = { innings = 1, overs = 0, balls = 0, runs = 0, wickets = 0, freeHit = false, completed = false, battingTeam = BAT, fieldingTeam = BOWL }
+		local A, B, C, D = { name = "A Batter", runs = 0, balls = 0 }, { name = "B Batter", runs = 0, balls = 0 }, { name = "C Batter", runs = 0, balls = 0 }, { name = "D Bowler", overs = 0, wickets = 0, runs = 0 }
+		local dead = true
+		local said, heard, faulted = 0, 0, 0
+		local res
+		local function live(v) dead = v if f.ballDead then f.ballDead(v) end end
+		local function score()
+			if not cfg.match then return end
+			f.setMatch(m)
+		end
+		local function did(s) for _, x in ipairs(res.did) do if x == s then return end end res.did[#res.did + 1] = s end
+		local drew
+		local function play(seconds)
+			for _ = 1, math.floor(seconds * 30 + 0.5) do
+				f.wait(1 / 30)
+				if cfg.overlay then drew = f.draw(1 / 30) end
+				if f.camera and f.camera() then did("a camera shot of its own") end
+				if f.speed and f.speed() ~= 1 then did(string.format("the game at %d%% speed", math.floor(f.speed() * 100 + 0.5))) end
+			end
+		end
+		local function now(...) for _, name in ipairs{ ... } do if listens[name] then f.moment(name) end play(0.2) end end
+		local function ball(runs, extra)
+			live(false) now("ball", "release")
+			if extra then m.runs = m.runs + 1 D.runs = D.runs + 1 else
+				m.runs, A.runs, A.balls, D.runs, m.balls = m.runs + runs, A.runs + runs, A.balls + 1, D.runs + runs, m.balls + 1
+			end
+		end
+		local function stop() live(true) score() now("ballDead") end
+		local function step(name, fn)
+			res = { name = name, boxes = {}, texts = {}, images = {}, did = {} }
+			drew = nil
+			local ok, err = pcall(function() fn() play(2) end)
+			if not ok then res.error = where(err) end
+			if m.battingTeam and cfg.preview.scores ~= false and not res.noScore then res.score = string.format("%d/%d, %d.%d overs", m.runs, m.wickets, m.overs, m.balls) end
+			local n, last = f.faults()
+			if n > faulted then res.faults, res.lastFault, faulted = n - faulted, tostring(last), n end
+			res.log = {} for i = said + 1, #f.log do res.log[#res.log + 1] = f.log[i] end said = #f.log
+			if f.sounds then local s = f.sounds() for i = heard + 1, #s do did("the sound " .. tostring(type(s[i]) == "table" and (s[i].name or s[i][1]) or s[i])) end heard = #s end
+			if f.off() then did("switched off") end
+			if drew then keep(res, drew) end
+			results[#results + 1] = res
+		end
+		step("the toss", function() res.noScore = true f.reset() if cfg.match then f.setMatch(nil) end now("toss") end)
+		step("the innings starts", function() score() now("innings") m.striker, m.nonStriker, m.bowler = A, B, D score() end)
+		step("a dot ball", function() ball(0) now("shot") stop() end)
+		step("a four", function() ball(4) now("shot", "boundary") stop() end)
+		step("a six", function() ball(6) now("shot", "boundary") stop() end)
+		step("a wide", function() ball(0, true) now("wide") stop() end)
+		step("a wicket", function() ball(0) m.wickets, D.wickets = 1, 1 now("shot", "appeal", "wicket") stop() end)
+		step("a new batter", function() A = C m.striker = A score() now("replay", "newBatter") end)
+		step("a single, and the over ends", function()
+			ball(1) now("shot") stop() m.striker, m.nonStriker, A = B, C, B score()
+			ball(0) now("shot") stop()
+			m.overs, m.balls, D.overs = 1, 0, 1 m.bowler = { name = "E Bowler", overs = 0, wickets = 0, runs = 0 } score() now("over", "bowlerChange")
+		end)
+		step("the second innings starts", function()
+			A, B, D = { name = "F Batter", runs = 0, balls = 0 }, { name = "G Batter", runs = 0, balls = 0 }, { name = "H Bowler", overs = 0, wickets = 0, runs = 0 }
+			m = { innings = 2, overs = 0, balls = 0, runs = 0, wickets = 0, freeHit = false, completed = false, battingTeam = BOWL, fieldingTeam = BAT, striker = A, nonStriker = B, bowler = D }
+			score() now("innings")
+		end)
+		step("the winning six", function()
+			ball(6) now("shot", "boundary") stop()
+			ball(6) now("shot", "boundary") m.completed = true stop() now("matchEnd")
+		end)
+		step("back in the menus", function() res.noScore = true f.match{ offline = false } if cfg.match then f.setMatch(nil) end play(1) end)
+	end
 	for _, sc in ipairs(scenes) do
 		local res = { name = sc.name, boxes = {}, texts = {}, images = {} }
 		local ok, f = pcall(sc.fn)
@@ -1047,26 +1426,18 @@ if cfg.preview then
 			if n and n > 0 then res.faults, res.lastFault = n, tostring(last) end
 			res.log = f.log
 			if drew then
-				res.boxes, res.texts = drew.boxes, drew.texts
-				for _, im in ipairs(drew.images) do
-					local e = { x = im.x, y = im.y, w = im.w, h = im.h, alpha = im.alpha, texture = im.texture }
-					local tex = im.picture and im.picture.picture and im.picture.picture.texture
-					if im.picture then
-						e.picture = true
-						if tex and tex.width * tex.height <= MAX_PIXELS then e.pw, e.ph, e.rgba = tex.width, tex.height, b64(tex.pixels) end
-					end
-					res.images[#res.images + 1] = e
-				end
+				keep(res, drew)
 			end
 		end
 		results[#results + 1] = res
 	end
 	local out = io.open(cfg.preview.out, "wb")
-	out:write(json({ scenes = results, screens = shown }))
+	out:write(json({ scenes = results, screens = shown, match = cfg.preview.match == true }))
 	out:close()
 	os.exit(0)
 end
-if #tests == 0 then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
+-- no tests only with --replay-only and no trace (test refuses a folder with no test file): the lifecycle check still runs
+if #tests == 0 and (#(cfg.tests or {}) > 0 or #lifeTests == 0) then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
 
 local passed, failed = 0, 0
 for _, t in ipairs(tests) do
@@ -1075,4 +1446,12 @@ for _, t in ipairs(tests) do
 	else failed = failed + 1; print("  FAIL " .. t.name .. ": " .. where(err)) end
 end
 print(string.format("%d passed, %d failed", passed, failed))
-os.exit(failed > 0 and 1 or 0)
+-- the lifecycle check, on a line of its own after the feature's own tests
+local lpassed, lfailed = 0, 0
+for _, t in ipairs(lifeTests) do
+	local ok, err = pcall(t.fn)
+	if ok then lpassed = lpassed + 1; print("  ok   " .. t.name)
+	else lfailed = lfailed + 1; print("  FAIL " .. t.name .. ": " .. where(err)) end
+end
+if #lifeTests > 0 then print(string.format("lifecycle: %d passed, %d failed", lpassed, lfailed)) end
+os.exit((failed > 0 or lfailed > 0) and 1 or 0)
