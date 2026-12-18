@@ -168,8 +168,7 @@ ends and the game's camera is back, with nothing to undo. `shot` answers
 `true`, or `false` and the reason (try again at the next dead ball).
 `ctx.camera.stop()` hands back early. Keep shots short and clear of players
 and stands, and never over a scene the game is showing. In tests, `f.camera()`
-says what the picture shows and `f.ballDead(false)` sends the ball live. Not
-yet seen in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+says what the picture shows and `f.ballDead(false)` sends the ball live.
 
 ### Slow motion
 
