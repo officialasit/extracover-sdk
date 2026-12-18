@@ -519,7 +519,7 @@ function watchSource(dir, built) {
 // The mock runner's config for a feature (test and preview): the source as
 // Extra Cover compiles it, its recipe, and the test or scene files to run
 // (absolute paths). Written into `work`; returns the config file.
-function mockConfig(r, work, { names = [], fixtures = false, traces = [], preview = null } = {}) {
+function mockConfig(r, work, { names = [], fixtures = false, traces = [], preview = null, lifecycle = false } = {}) {
   const cfg = path.join(work, 'config.lua');
   // the source as Extra Cover compiles it (with its modules), and a map back to src/
   const inspectFile = path.join(work, 'inspect.lua');
@@ -557,6 +557,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true} }`).join(', ')} },`,
     `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
     `  tests = { ${names.map((n) => luaString(n)).join(', ')} },`,
+    `  lifecycle = ${lifecycle ? 'true' : 'false'},`,
     `  preview = ${preview ? `{ out = ${luaString(preview.out)}, frames = ${preview.frames}, trace = ${preview.trace ? 'true' : 'false'}, at = ${preview.at == null ? 'nil' : preview.at} }` : 'nil'},`,
     `  inspect = ${luaString(inspectFile)},`,
     `  fixtures = ${fixtures ? luaString(path.join(r.dir, 'test', 'fixtures.lua')) : 'nil'},`,
@@ -782,8 +783,9 @@ const commands = {
   },
 
   test(...rest) {
-    // --replay-only: the traces alone, no test files run (the signing review
-    // replays a contributor's traces this way, never their tests)
+    // --replay-only: no test files run; the traces and the lifecycle check run
+    // the feature's own code only (the signing review runs it this way, never
+    // a contributor's tests)
     const replayOnly = flag(rest, '--replay-only');
     if (rest.some((a) => a.startsWith('--')) || rest.length > 1) die('Usage: ec-feature test [folder] [--replay-only]');
     const dir = path.resolve(rest[0] || '.');
@@ -805,10 +807,10 @@ const commands = {
     } catch (err) { die(`  - ${err.message}`); }
     // traces/*.trace (ec-feature trace): replayed after the tests, as plain data
     const traces = readTraces(dir, r.recipe.id);
-    if (replayOnly && !traces.length) die('No traces to replay: traces/ has no .trace file.');
     const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-'));
     try {
-      const cfg = mockConfig(r, work, { names: names.map((n) => path.join(testDir, n)), fixtures, traces });
+      // the lifecycle check runs every time: it runs the feature's own code only
+      const cfg = mockConfig(r, work, { names: names.map((n) => path.join(testDir, n)), fixtures, traces, lifecycle: true });
       const run = runLua(r.lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { stdio: 'inherit', timeout: TEST_TIMEOUT_MS });
       if (run.error && run.error.code === 'ETIMEDOUT') die(`Tests stopped after ${TEST_TIMEOUT_MS / 1000} s: look for a loop that never ends.`);
       process.exitCode = run.status === 0 ? 0 : 1;

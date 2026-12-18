@@ -141,7 +141,7 @@ the way to show its own art.
 
 ## Done means
 
-`ec-feature check` and `ec-feature test` pass, the tests cover the feature's
+`ec-feature check` and `ec-feature test` pass (the lifecycle check included), the tests cover the feature's
 behaviour (not just that it loads), every game name came from the person's
 game files, `DESIGN.md` says what was built, and the person has the built
 `.c26pack` with instructions to try it in developer mode.

@@ -7,6 +7,17 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The lifecycle check** in `ec-feature test`: after your own tests and
+  traces, every feature goes through what each match brings (the menus, the
+  innings starting with no batters yet, play with every key and button, every
+  value each setting allows, the innings break, the match end, an online
+  match, a second match, and a restart with saved data read back and edited).
+  A phase fails on an error, a switch-off or a time stop there. Reported on a
+  line of its own. `--replay-only` runs the traces and this check, never the
+  test files, and no longer needs a trace. FORMAT.md, "The lifecycle check".
+
 ## [0.3.0] - 2026-12-18
 
 Preview without the game, a self-check for porting a mod, and fixes.
