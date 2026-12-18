@@ -1,0 +1,6 @@
+{
+  "json.schemas": [
+    { "fileMatch": ["/feature.json"], "url": "./schema/feature.schema.json" },
+    { "fileMatch": ["/hooks.json"], "url": "./schema/hooks.schema.json" }
+  ]
+}

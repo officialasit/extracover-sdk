@@ -7,6 +7,14 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Editor help for `feature.json` and `hooks.json`**: JSON Schemas in
+  `template/schema/`, copied into every new feature with a
+  `.vscode/settings.json` that uses them, so VS Code completes fields and
+  marks mistakes as you type. A test holds the schemas to the validator's
+  fields and every example to the schemas.
+
 ## [0.3.0] - 2026-12-18
 
 Preview without the game, a self-check for porting a mod, and fixes.

@@ -71,6 +71,11 @@ A setting's value may be `#RRGGBB` (a colour).
 Every control may have `help`. `label` 1-40 and `help` 1-160 characters of
 `^[A-Za-z0-9 .,'()%&/+?!:-]+$`. No other fields.
 
+Editors check both files as you type: `init` puts `schema/feature.schema.json`
+and `schema/hooks.schema.json` in your feature, and `.vscode/settings.json`
+points VS Code at them (other editors: map the two files to the schemas). The
+schemas give names, types and limits; `ec-feature check` still has the final word.
+
 ## hooks.json
 
 | Field | Type | Rule |

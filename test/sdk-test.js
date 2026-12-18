@@ -826,6 +826,71 @@ try {
       ok(cK.status !== 0 && /"start" is not a key or button/.test(cK.stdout) && /each key once/.test(cK.stdout), 'check refuses start and repeated keys');
     }
 
+    // JSON Schemas for feature.json and hooks.json (template/schema): editor help, held to the validator
+    {
+      const S = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'template', 'schema', n), 'utf8'));
+      const fSchema = S('feature.schema.json'), hSchema = S('hooks.schema.json');
+      const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'format.js'), 'utf8');
+      const onlyList = (label) => { const m = src.match(new RegExp(`only\\((?:feature|hooks), \\[([^\\]]+)\\], '${label}'\\)`)); return m ? m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort() : null; };
+      ok(JSON.stringify(Object.keys(fSchema.properties).sort()) === JSON.stringify(onlyList('feature.json')), `feature.schema.json has exactly the fields feature.json may have (${onlyList('feature.json')})`);
+      ok(JSON.stringify(Object.keys(hSchema.properties).sort()) === JSON.stringify(onlyList('hooks.json')), `hooks.schema.json has exactly the fields hooks.json may have (${onlyList('hooks.json')})`);
+      // a small validator for what these schemas use
+      const validate = (schema, root, v, at = '$') => {
+        const errs = [];
+        if (schema.$ref) return validate(root.definitions[schema.$ref.split('/').pop()], root, v, at);
+        if (schema.anyOf) return schema.anyOf.some((s) => !validate(s, root, v, at).length) ? [] : [`${at}: none of anyOf`];
+        if ('const' in schema && v !== schema.const) errs.push(`${at}: not ${schema.const}`);
+        if (schema.enum && !schema.enum.includes(v)) errs.push(`${at}: not one of ${schema.enum}`);
+        const t = schema.type;
+        const typeOk = !t || (t === 'object' ? v && typeof v === 'object' && !Array.isArray(v) : t === 'array' ? Array.isArray(v) : t === 'integer' ? Number.isInteger(v) : typeof v === t);
+        if (!typeOk) return [`${at}: not ${t}`];
+        if (typeof v === 'string') {
+          if (schema.pattern && !new RegExp(schema.pattern).test(v)) errs.push(`${at}: does not match ${schema.pattern}`);
+          if (schema.maxLength !== undefined && v.length > schema.maxLength) errs.push(`${at}: too long`);
+          if (schema.minLength !== undefined && v.length < schema.minLength) errs.push(`${at}: too short`);
+        }
+        if (typeof v === 'number') {
+          if (schema.minimum !== undefined && v < schema.minimum) errs.push(`${at}: below ${schema.minimum}`);
+          if (schema.maximum !== undefined && v > schema.maximum) errs.push(`${at}: above ${schema.maximum}`);
+        }
+        if (Array.isArray(v)) {
+          if (schema.minItems !== undefined && v.length < schema.minItems) errs.push(`${at}: too few`);
+          if (schema.maxItems !== undefined && v.length > schema.maxItems) errs.push(`${at}: too many`);
+          if (schema.uniqueItems && new Set(v.map((x) => JSON.stringify(x))).size !== v.length) errs.push(`${at}: repeats`);
+          if (schema.items) v.forEach((x, i) => errs.push(...validate(schema.items, root, x, `${at}[${i}]`)));
+        } else if (t === 'object') {
+          const keys = Object.keys(v);
+          for (const r of schema.required || []) if (!(r in v)) errs.push(`${at}: needs ${r}`);
+          if (schema.minProperties !== undefined && keys.length < schema.minProperties) errs.push(`${at}: too few fields`);
+          if (schema.maxProperties !== undefined && keys.length > schema.maxProperties) errs.push(`${at}: too many fields`);
+          for (const k of keys) {
+            if (schema.propertyNames && !new RegExp(schema.propertyNames.pattern).test(k)) errs.push(`${at}.${k}: a name that does not fit`);
+            const sub = schema.properties && schema.properties[k];
+            if (sub) errs.push(...validate(sub, root, v[k], `${at}.${k}`));
+            else if (schema.additionalProperties === false) errs.push(`${at}.${k}: not a field here`);
+            else if (schema.additionalProperties && typeof schema.additionalProperties === 'object') errs.push(...validate(schema.additionalProperties, root, v[k], `${at}.${k}`));
+          }
+        }
+        return errs;
+      };
+      const exDir = path.join(__dirname, '..', 'examples');
+      const problems = [];
+      for (const ex of fs.readdirSync(exDir).filter((d) => fs.statSync(path.join(exDir, d)).isDirectory())) {
+        for (const [file, schema] of [['feature.json', fSchema], ['hooks.json', hSchema]]) {
+          const p = path.join(exDir, ex, file);
+          if (fs.existsSync(p)) problems.push(...validate(schema, schema, JSON.parse(fs.readFileSync(p, 'utf8'))).map((e) => `${ex}/${file} ${e}`));
+        }
+      }
+      ok(!problems.length, `every example's feature.json and hooks.json fits the schemas (${problems.slice(0, 4).join(' | ')})`);
+      ok(validate(fSchema, fSchema, { id: 'x', name: 'X', version: '1', author: 'a', unknown: 1 }).some((e) => /unknown: not a field/.test(e))
+        && validate(hSchema, hSchema, { file: 'a/b.lua', hooks: [{ target: 'A.b', when: 'later', call: 'update' }] }).some((e) => /when: not one of/.test(e)), 'the schemas catch an unknown field and a wrong value');
+      const pSc = path.join(tmp, 'pSchema');
+      cli('init', 'p-schema', pSc);
+      const vs = JSON.parse(fs.readFileSync(path.join(pSc, '.vscode', 'settings.json'), 'utf8'));
+      ok(fs.existsSync(path.join(pSc, 'schema', 'feature.schema.json')) && fs.existsSync(path.join(pSc, 'schema', 'hooks.schema.json')) && vs['json.schemas'].length === 2
+        && !validate(fSchema, fSchema, JSON.parse(fs.readFileSync(path.join(pSc, 'feature.json'), 'utf8'))).length, 'init gives a feature the schemas and the editor settings that use them; its feature.json fits');
+    }
+
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');

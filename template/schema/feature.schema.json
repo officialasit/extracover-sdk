@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Extra Cover feature.json",
+  "description": "What the feature is and what it may use. Every field: docs/REFERENCE.md in the SDK (ec-feature docs reference).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "name", "version", "author"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,39}$", "description": "Never changes after publishing." },
+    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "version": { "type": "string", "pattern": "^\\d{1,4}(\\.\\d{1,4}){0,3}$", "description": "Raise it for every release." },
+    "author": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "description": { "type": "string", "maxLength": 4000 },
+    "runsIn": { "enum": ["offline", "anywhere"], "description": "\"offline\" (default), or \"anywhere\" only for a feature that cannot change play." },
+    "settings": {
+      "type": "object", "maxProperties": 32,
+      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$" },
+      "additionalProperties": { "anyOf": [ { "type": "number", "minimum": -1e9, "maximum": 1e9 }, { "type": "boolean" }, { "type": "string", "maxLength": 64 } ] },
+      "description": "Defaults; a control lets players change one."
+    },
+    "controls": {
+      "type": "object", "minProperties": 1, "maxProperties": 16,
+      "description": "Key = a setting's name. Number: min, max, step. Choice: choices. Text or colour: type.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["label"],
+        "properties": {
+          "label": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "help": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "min": { "type": "number" }, "max": { "type": "number" }, "step": { "type": "number", "exclusiveMinimum": 0 },
+          "choices": { "type": "array", "minItems": 2, "maxItems": 12, "items": { "type": "string" } },
+          "type": { "enum": ["text", "colour"] },
+          "maxLength": { "type": "integer", "minimum": 1, "maximum": 64 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "store": { "type": "boolean", "description": "Gives ctx.store: a few values kept between sessions." },
+    "overlay": { "type": "boolean", "description": "draw(canvas, dt) every frame of a match." },
+    "images": { "type": "boolean", "description": "canvas.image in draw (needs overlay)." },
+    "sound": { "type": "boolean", "description": "Gives ctx.sound: the game's own sounds." },
+    "sounds": {
+      "type": "object", "minProperties": 1, "maxProperties": 3,
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,23}$" },
+      "additionalProperties": { "type": "string", "pattern": "\\.wav$" },
+      "description": "Your own sounds: name → a .wav in data/ (up to 10 s each)."
+    },
+    "files": { "type": "boolean", "description": "Gives ctx.files: a folder of the feature's own." },
+    "pictures": { "type": "boolean", "description": "Gives ctx.pictures: textures from pixels." },
+    "debug": { "type": "boolean", "description": "Gives ctx.debug: a panel in developer mode." },
+    "match": { "type": "boolean", "description": "Gives ctx.match.get(): the score and players." },
+    "input": {
+      "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^([a-z0-9]|F([1-9]|1[0-2])|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3)$" },
+      "description": "Keys and buttons for onInput and ctx.input.down. Never start."
+    },
+    "fast": { "type": "boolean", "description": "Keep the JIT: only for bounded heavy loops." }
+  }
+}
