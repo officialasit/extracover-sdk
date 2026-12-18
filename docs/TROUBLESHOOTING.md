@@ -74,6 +74,7 @@ to fix each piece.
 | `switched off after 25 errors` | The log lines before it say which call failed and on which line of `src/`. The feature comes back at the next match. |
 | `switched off for this session` | A call took more than 1 second, or the feature took more than half the game's time over 5 seconds. Restart the game after fixing it. |
 | `hook N switched off after 25 errors (it is optional…)` | Only that optional hook stopped; the rest keeps running. Fix the call it makes. |
+| The game closes with an error, nothing in the log | A call into the game aborted it: no guard catches that (FORMAT.md, "What no guard catches"). The last lines of your log say what the feature did last; Extra Cover names what it changed last before the crash. Find the game call you make outside the state the game itself makes it in. |
 | The feature card says "needs an update" | The game changed under one of your hooks. Pull again and run `check`: it says which. See [GAME_UPDATES.md](GAME_UPDATES.md). |
 | It works offline but not online | Expected: features run only in ordinary offline matches unless a hook says `runsIn: "anywhere"`. |
 

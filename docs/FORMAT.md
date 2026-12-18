@@ -694,6 +694,15 @@ closely, so keep them small and explain them in your description.
   feature is off until the next `reset`. A hook marked `optional` counts its
   own errors instead: 25 switch off only that hook, and the rest keeps running. A feature that fails to load leaves
   the game file as it was.
+- **What no guard catches.** The protection covers Lua errors. A call into
+  the game's own code at a moment it does not expect (asking for the next
+  batter before the innings exists, an object the game has freed) can make the
+  game itself abort: it closes with an error, and nothing in your feature or in
+  Extra Cover gets a say first. Call the game only in the states it calls
+  itself in (the hook's own moment is the safest), and test those states (the
+  lifecycle check drives the match phases; traces bring real ones). After such
+  a crash Extra Cover tells the player what it changed last before it, with one
+  click to turn that off.
 - **Plain Lua text.** One file, at most 1 MB, no `#` first line and no byte 27
   (ESC: write `"\27"` in a string). Extra Cover compiles it with the game's
   LuaJIT version (2.1).

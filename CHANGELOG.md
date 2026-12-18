@@ -7,6 +7,13 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **The docs say what no guard catches**: a call into the game that makes the
+  game abort ends it before any error guard; FORMAT.md, "What no guard
+  catches", and a troubleshooting row. Extra Cover names what it changed
+  last after such a crash.
+
 ### Added
 
 - **The lifecycle check** in `ec-feature test`: after your own tests and
