@@ -730,6 +730,15 @@ closely, so keep them small and explain them in your description.
   feature is off until the next `reset`. A hook marked `optional` counts its
   own errors instead: 25 switch off only that hook, and the rest keeps running. A feature that fails to load leaves
   the game file as it was.
+- **What no guard catches.** The protection covers Lua errors. A call into
+  the game's own code at a moment it does not expect (asking for the next
+  batter before the innings exists, an object the game has freed) can make the
+  game itself abort: it closes with an error, and nothing in your feature or in
+  Extra Cover gets a say first. Call the game only in the states it calls
+  itself in (the hook's own moment is the safest), and test those states (the
+  lifecycle check drives the match phases; traces bring real ones). After such
+  a crash Extra Cover tells the player what it changed last before it, with one
+  click to turn that off.
 - **Plain Lua text.** One file, at most 1 MB, no `#` first line and no byte 27
   (ESC: write `"\27"` in a string). Extra Cover compiles it with the game's
   LuaJIT version (2.1).
@@ -743,6 +752,33 @@ Files in `test/` ending `_test.lua`, run by `ec-feature test`:
 | `test(name, fn)` | Declare a test. |
 | `expect(cond, msg)`, `expect_eq(actual, expected, msg)`, `expect_near(actual, expected, eps, msg)` | Assertions. |
 | `load_feature{ settings = {...}, game = {...} }` | Load the feature like Extra Cover does. `game` holds pretend game globals. Returns `f` with `f.module`, `f.ctx`, `f.log` (lines logged), `f.update(dt, ...)`, `f.event(name, ...)`, `f.gameEvent(name, event, ...)`, `f.reset()`, `f.prefix(name, ...)`, `f.postfix(name, results, ...)` and `f.line(name, ...)` (they return the answer Extra Cover would act on, or nothing; pass a line hook's locals in `hooks.json` order), `f.errors()`, `f.off()`, `f.stopped()` and `f.match{ offline = false }` (out of an offline match, where only `runsIn: "anywhere"` hooks reach the feature); with sound, `f.sounds()`; with props, `f.viewModel(class)`. The game's rules apply: 25 errors switch the feature off until a reset (an `optional` hook's switch off only that hook), the time limits switch it off for the session. The full list is in `REFERENCE.md`. |
+
+### The lifecycle check
+
+After your own tests and traces, `ec-feature test` takes your feature
+through what every match brings, whatever it hooks, and reports it on a line
+of its own (`lifecycle: 9 passed, 0 failed`):
+
+| Phase | What it does |
+|---|---|
+| menus before a match | out of a match: only `runsIn: "anywhere"` hooks reach the feature |
+| the innings starts | `ctx.match.get()` gives nothing, then an innings with no batters or bowler yet |
+| play | a full innings; every key and button in `input` pressed, held and let go, each stick moved |
+| every value each setting allows | each control at its ends and middle, each choice, empty and full text, black and white |
+| the innings break | the second innings starting |
+| the match ends | `completed`, then the menus |
+| an online match | an offline-only feature must do nothing |
+| a second match | a reset, then a new match |
+| the game restarts | with `store`: the saved data read back, then saved data a player edited (other types) |
+
+A phase fails if your feature raises an error there, switches off or is
+stopped by the time limits. It only drives what the SDK knows (`ctx.match`,
+settings, keys, saved data, the match guard): it never invents game objects
+for your hooks, so passing it is not proof your feature works in the game,
+but a failure is a real one. The commonest: reading `ctx.match.get().striker`
+before anyone is in, a setting value the code never expected, and trusting
+saved data. The signing review runs it too (`ec-feature test --replay-only`:
+your traces and this check, never your test files).
 
 ## What `build` makes
 

@@ -575,7 +575,8 @@ try {
       ok(ro.status === 0 && /ok\s+replay traces\/first-match\.trace/.test(ro.stdout) && /1 passed, 0 failed/.test(ro.stdout) && !/a test file ran/.test(ro.stdout + ro.stderr), `test --replay-only replays the traces and runs no test file (${ro.stdout.trim().split('\n').slice(-2).join(' | ')} ${ro.stderr})`);
       const pNo = path.join(tmp, 'pNoTrace');
       cli('init', 'p-no-trace', pNo);
-      ok(/No traces to replay/.test(cli('test', pNo, '--replay-only').stderr), 'and says so when there is no trace');
+      const rNo = cli('test', pNo, '--replay-only');
+      ok(rNo.status === 0 && /0 passed, 0 failed/.test(rNo.stdout) && /lifecycle: \d+ passed, 0 failed/.test(rNo.stdout), `with no trace, --replay-only still runs the lifecycle check (the signing review's) and no test file (${rNo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
       // only Extra Cover's traces, only this feature's, only plain data
       const bad = (name, text, re, msg) => {
         fs.writeFileSync(path.join(pT, 'traces', name), text);
@@ -854,6 +855,44 @@ try {
       ok(/1-12 key, button or stick names/.test(cli('check', pK).stdout), 'input takes at most 12');
     }
 
+    // the lifecycle check: every feature through each match's phases, after its own tests
+    {
+      const mk = (name, fj, src, extra = {}) => {
+        const d = path.join(tmp, name);
+        cli('init', name, d);
+        const base = JSON.parse(fs.readFileSync(path.join(d, 'feature.json'), 'utf8'));
+        fs.writeFileSync(path.join(d, 'feature.json'), JSON.stringify({ ...base, ...fj }));
+        fs.writeFileSync(path.join(d, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
+        fs.writeFileSync(path.join(d, 'src', 'feature.lua'), src);
+        fs.writeFileSync(path.join(d, 'test', 'feature_test.lua'), 'test("loads", function() load_feature{} end)\n');
+        for (const [n, t] of Object.entries(extra)) fs.writeFileSync(path.join(d, n), t);
+        return d;
+      };
+      const out = (d, ...a) => { const r = cli('test', d, ...a); return { r, text: r.stdout + r.stderr }; };
+      // assumes a batter is always there: fails as the innings starts, before anyone is in
+      const pA = mk('life-batter', { overlay: true, match: true },
+        'local M = {}\nlocal ctx\nfunction M.setup(c) ctx = c end\nfunction M.draw(canvas)\n  local m = ctx.match.get()\n  if m then canvas.text(10, 10, m.striker.name) end\nend\nreturn M\n');
+      const a1 = out(pA);
+      ok(a1.r.status !== 0 && /FAIL.*lifecycle: the innings starts/.test(a1.text) && /striker/.test(a1.text) && /ok\s+loads/.test(a1.text),
+        `lifecycle: a feature that assumes a batter fails as the innings starts, its own test passing (${a1.text.split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')})`);
+      ok(/ok\s+lifecycle: menus before a match/.test(a1.text) && /ok\s+lifecycle: a second match/.test(a1.text), 'lifecycle: the other phases still run and pass');
+      // breaks at the top of a setting's range
+      const pB = mk('life-setting', { overlay: true, settings: { n: 1 }, controls: { n: { label: 'N', min: 0, max: 10 } } },
+        'local M = {}\nfunction M.setup(c) end\nfunction M.onSettings(s) if s.n == 10 then error("n of 10 is not handled") end end\nreturn M\n');
+      const b1 = out(pB);
+      ok(b1.r.status !== 0 && /FAIL.*lifecycle: every value each setting allows/.test(b1.text) && /n of 10/.test(b1.text), `lifecycle: a setting value the code cannot take fails (${b1.text.split('\n').filter((l) => /FAIL/.test(l)).join(' | ')})`);
+      // trusts its saved data
+      const pC = mk('life-store', { overlay: true, store: true },
+        'local M = {}\nlocal store\nfunction M.setup(c) store = c.store local n = store.get("count") or 0 store.set("count", n + 1) end\nfunction M.draw() end\nreturn M\n');
+      const c1 = out(pC);
+      ok(c1.r.status !== 0 && /ok\s+lifecycle: the game restarts: saved data read back/.test(c1.text) && /FAIL.*lifecycle: the game restarts: saved data a player edited/.test(c1.text),
+        `lifecycle: saved data read back works; edited saved data the code trusts fails (${c1.text.split('\n').filter((l) => /restarts/.test(l)).join(' | ')})`);
+      // and the same feature, written to cope, passes every phase
+      fs.writeFileSync(path.join(pC, 'src', 'feature.lua'), 'local M = {}\nlocal store\nfunction M.setup(c) store = c.store local n = tonumber(store.get("count")) or 0 store.set("count", n + 1) end\nfunction M.draw() end\nreturn M\n');
+      const c2 = out(pC);
+      ok(c2.r.status === 0 && /lifecycle: 9 passed, 0 failed/.test(c2.text), `lifecycle: a feature that checks what it reads back passes (${c2.text.split('\n').filter((l) => /passed|FAIL/.test(l)).join(' | ')})`);
+    }
+
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');
@@ -931,6 +970,8 @@ try {
       }
       // ctx.colour only with a colour control; the recipe says it needs text-controls
       fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fjS, settings: { size: 1 }, controls: { size: { label: 'Size', min: 0, max: 2 } } }));
+      // a feature that matches these settings (the one above reads text and colour settings this case no longer has)
+      fs.writeFileSync(path.join(pS, 'src', 'feature.lua'), 'local M = {}\nfunction M.setup(ctx) M.ctx = ctx end\nreturn M\n');
       fs.writeFileSync(path.join(pS, 'test', 'feature_test.lua'), 'test("no colour", function()\n  local f = load_feature{}\n  expect_eq(f.ctx.colour, nil)\nend)\n');
       const tC = cli('test', pS);
       ok(tC.status === 0 && /1 passed, 0 failed/.test(tC.stdout), `ctx.colour is there only with a colour control (${tC.stdout.trim().split('\n').slice(-2).join(' | ')} ${tC.stderr})`);

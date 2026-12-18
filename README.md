@@ -79,7 +79,9 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
   with tooling that flags anything that reaches past the rules. Inside the game,
   file and system libraries are hidden and a feature switches itself off after
   repeated errors: guard rails against mistakes, while the review is what keeps
-  players safe.
+  players safe. A call into the game that makes the game itself abort cannot be
+  caught by any guard; Extra Cover then names what it changed last, so the player
+  can turn it off ([details](docs/FORMAT.md#code-rules)).
 - **Safe to test.** `ec-feature test` runs your feature and your tests in the
   same restricted environment: no files, no programs, no loaders. Even so, only
   run tests from people you trust.

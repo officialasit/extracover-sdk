@@ -49,6 +49,7 @@ to fix each piece.
 | A call does nothing, with no error | Check `f.off()` and `f.stopped()`: after 25 errors the feature is off until `f.reset()`, and after a time stop it is off for good, as in the game. After `f.match{ offline = false }`, only hooks with `runsIn: "anywhere"` reach it. |
 | `ctx.offline(...)` is false in a test | Give the table a `gameMode` that is a plain offline mode, such as `{ gameMode = "Career" }`. |
 | `update took 1.20 s` / `took 60% of the time` | The feature is too slow: Extra Cover switches it off for the session. Move work out of `update`, or do it every few frames. |
+| `FAIL lifecycle: <phase>: …` | Your feature errors in a state every match passes through (FORMAT.md, "The lifecycle check"). The message names the error. Most often: `ctx.match.get()` or one of its players is nil before the innings or at the break, a setting at the end of its range, or saved data of another type after a player edited it. Fix the feature, not the check. |
 | `Tests stopped after N s` | A loop never ends. The 1-second limit covers calls into your feature; this covers the test file itself. |
 | `FAIL replay traces/…: N of M calls differ from the game` | Your feature now answers or fails differently on calls it got in the game. If you changed it on purpose, delete that trace and take a new one (`ec-feature trace`). `an error now` on `obj:method()`: a trace holds values, not the game's functions (FORMAT.md, "Traces"). |
 | `traces/x.trace is a trace of other-id` / `is not plain data` / `not a trace Extra Cover wrote` | Only traces Extra Cover wrote for this feature go in `traces/`. Take them with `ec-feature trace`, never by hand. |
@@ -73,6 +74,7 @@ to fix each piece.
 | `switched off after 25 errors` | The log lines before it say which call failed and on which line of `src/`. The feature comes back at the next match. |
 | `switched off for this session` | A call took more than 1 second, or the feature took more than half the game's time over 5 seconds. Restart the game after fixing it. |
 | `hook N switched off after 25 errors (it is optional…)` | Only that optional hook stopped; the rest keeps running. Fix the call it makes. |
+| The game closes with an error, nothing in the log | A call into the game aborted it: no guard catches that (FORMAT.md, "What no guard catches"). The last lines of your log say what the feature did last; Extra Cover names what it changed last before the crash. Find the game call you make outside the state the game itself makes it in. |
 | The feature card says "needs an update" | The game changed under one of your hooks. Pull again and run `check`: it says which. See [GAME_UPDATES.md](GAME_UPDATES.md). |
 | It works offline but not online | Expected: features run only in ordinary offline matches unless a hook says `runsIn: "anywhere"`. |
 

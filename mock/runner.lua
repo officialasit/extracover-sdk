@@ -994,6 +994,117 @@ for _, tr in ipairs(cfg.traces or {}) do
 	if not ran or type(list) ~= "table" then print("FAIL " .. tr.name .. ": not a trace") os.exit(1) end
 	test(string.format("replay %s (%d calls%s)", tr.name, #list - 1, tr.cut > 0 and string.format(", %d with values cut short", tr.cut) or ""), function() replay(list) end)
 end
+-- The lifecycle check: every feature, after its own tests and traces, through
+-- what each match brings in the game, whatever it hooks: the menus before a
+-- match, the start of the innings (no batters or bowler yet), play, every
+-- value each setting allows, the innings break, the end of the match and the
+-- menus, an online match, a second match, and a restart of the game with the
+-- saved data read back, garbage included (players can edit it). A phase fails
+-- if the feature raises an error, switches off or is stopped by the time
+-- limit there. Only what the SDK itself knows is driven: never invented game
+-- objects, so a pass here is not a pass in the game, and a failure is a real one.
+local lifeTests = {}
+if cfg.lifecycle then
+	local f
+	local function frames(n) if cfg.overlay then for _ = 1, n do f.draw(1 / 60) end end end
+	local function phase(name, fn)
+		lifeTests[#lifeTests + 1] = { name = "lifecycle: " .. name, fn = function()
+			if not f then f = load_feature{} end
+			-- f.faults never clears (a reset clears f.errors, as Extra Cover does);
+			-- a restart's new load starts its own count
+			local was = f
+			local before = (f.faults())
+			fn()
+			if f ~= was then before = 0 end
+			local n, last = f.faults()
+			if n > before then error(string.format("%d error(s); the last: %s", n - before, tostring(last)), 0) end
+			if f.off() then error("switched off: " .. tostring(last), 0) end
+			if f.stopped() then error("stopped by the time limit: " .. tostring(f.stopped()), 0) end
+		end }
+	end
+	local function setMatch(t) if cfg.match then f.setMatch(t) end end
+	local BAT, BOWL = "Home XI", "Away XI"
+	local function innings(i, overs)
+		return { innings = i, overs = overs, balls = 2, runs = 40 + overs * 7, wickets = 1, freeHit = false, completed = false,
+			battingTeam = i == 1 and BAT or BOWL, fieldingTeam = i == 1 and BOWL or BAT,
+			striker = { name = "A Batter", runs = 21, balls = 17 }, nonStriker = { name = "B Batter", runs = 9, balls = 11 },
+			bowler = { name = "C Bowler", overs = 2, wickets = 1, runs = 14 } }
+	end
+	phase("menus before a match", function()
+		f.match{ offline = false } frames(30) f.match{ offline = true }
+	end)
+	phase("the innings starts: no batters or bowler yet", function()
+		setMatch(nil) frames(10)
+		setMatch({ innings = 1, overs = 0, balls = 0, runs = 0, wickets = 0, battingTeam = BAT, fieldingTeam = BOWL }) frames(30)
+	end)
+	phase("play, with every key and button", function()
+		setMatch(innings(1, 3)) frames(30)
+		local sticks = { ["ljoy-x"] = true, ["ljoy-y"] = true, ["rjoy-x"] = true, ["rjoy-y"] = true }
+		for _, k in ipairs(cfg.input or {}) do
+			if sticks[k] then
+				if f.axis then for _, v in ipairs({ -1, 1, 0 }) do f.axis(k, v) frames(2) end end
+			else
+				f.press(k) f.hold(k, true) frames(20) f.hold(k, false)
+				if f.release then f.release(k) end
+				frames(5)
+				if (k == "l2" or k == "r2") and f.axis then f.axis(k, 1) frames(2) f.axis(k, 0) end
+			end
+		end
+	end)
+	-- every value each control allows: its ends and middle, each choice, empty
+	-- and full text, black and white
+	local function values(c)
+		if c.kind == "number" then return { c.min, c.max, (c.min + c.max) / 2 } end
+		if c.kind == "toggle" then return { true, false } end
+		if c.kind == "choice" then return c.choices end
+		if c.kind == "text" then return { "", string.rep("W", c.maxLength or 32), "Ünïcödé" } end
+		if c.kind == "colour" then return { "#000000", "#FFFFFF", "#4A8BF5" } end
+		return {}
+	end
+	local keys = {}
+	for k in pairs(cfg.controls or {}) do keys[#keys + 1] = k end
+	table.sort(keys)
+	if #keys > 0 then
+		phase("every value each setting allows", function()
+			for _, k in ipairs(keys) do
+				for _, v in ipairs(values(cfg.controls[k])) do
+					local ok = pcall(f.setSettings, { [k] = v })
+					if ok then f.reset() setMatch(innings(1, 4)) frames(5) end
+				end
+			end
+		end)
+	end
+	phase("the innings break", function()
+		setMatch({ innings = 1, overs = 20, balls = 0, runs = 180, wickets = 6, battingTeam = BAT, fieldingTeam = BOWL }) frames(10)
+		setMatch({ innings = 2, overs = 0, balls = 0, runs = 0, wickets = 0, battingTeam = BOWL, fieldingTeam = BAT }) frames(10)
+		setMatch(innings(2, 1)) frames(20)
+	end)
+	phase("the match ends, back to the menus", function()
+		local done = innings(2, 19) done.completed = true
+		setMatch(done) frames(30)
+		f.match{ offline = false } setMatch(nil) frames(30)
+	end)
+	phase("an online match: an offline feature does nothing there", function()
+		setMatch(innings(1, 2)) frames(30) f.match{ offline = true }
+	end)
+	phase("a second match", function()
+		f.reset() setMatch(nil) frames(5) setMatch(innings(1, 1)) frames(30)
+	end)
+	if cfg.store then
+		phase("the game restarts: saved data read back", function()
+			local saved = f.stored()
+			f = load_feature{ store = saved }
+			setMatch(innings(1, 1)) frames(20)
+		end)
+		phase("the game restarts: saved data a player edited", function()
+			local saved, junk = f.stored(), {}
+			local other = { number = "edited", string = 12345, boolean = "yes" }
+			for k, v in pairs(saved) do junk[k] = other[type(v)] or false end
+			f = load_feature{ store = junk }
+			setMatch(innings(1, 1)) frames(20)
+		end)
+	end
+end
 -- ec-feature preview: draw each scene and write what it drew as JSON
 if cfg.preview then
 	local function esc(v) return (v:gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end)) end
@@ -1099,7 +1210,8 @@ if cfg.preview then
 	out:close()
 	os.exit(0)
 end
-if #tests == 0 then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
+-- no tests only with --replay-only and no trace (test refuses a folder with no test file): the lifecycle check still runs
+if #tests == 0 and (#(cfg.tests or {}) > 0 or #lifeTests == 0) then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
 
 local passed, failed = 0, 0
 for _, t in ipairs(tests) do
@@ -1108,4 +1220,12 @@ for _, t in ipairs(tests) do
 	else failed = failed + 1; print("  FAIL " .. t.name .. ": " .. where(err)) end
 end
 print(string.format("%d passed, %d failed", passed, failed))
-os.exit(failed > 0 and 1 or 0)
+-- the lifecycle check, on a line of its own after the feature's own tests
+local lpassed, lfailed = 0, 0
+for _, t in ipairs(lifeTests) do
+	local ok, err = pcall(t.fn)
+	if ok then lpassed = lpassed + 1; print("  ok   " .. t.name)
+	else lfailed = lfailed + 1; print("  FAIL " .. t.name .. ": " .. where(err)) end
+end
+if #lifeTests > 0 then print(string.format("lifecycle: %d passed, %d failed", lpassed, lfailed)) end
+os.exit((failed > 0 or lfailed > 0) and 1 or 0)
