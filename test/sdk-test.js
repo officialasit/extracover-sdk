@@ -1108,6 +1108,38 @@ try {
       ok(/camera: true or false/.test(cli('check', pC).stdout), 'camera is true or false');
     }
 
+    // preview --match: a scripted match through one running feature
+    {
+      const pP = path.join(tmp, 'pPlay');
+      cli('init', 'p-play', pP);
+      const fj = JSON.parse(fs.readFileSync(path.join(pP, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(pP, 'feature.json'), JSON.stringify({ ...fj, overlay: true, match: true, camera: true, time: true }));
+      fs.writeFileSync(path.join(pP, 'hooks.json'), JSON.stringify({ file: 'a/b.lua', hooks: [{ target: 'A.b', when: 'after', call: 'event', event: 'b' }], moments: ['boundary', 'wicket', 'ballDead', 'over', 'matchEnd'] }));
+      fs.writeFileSync(path.join(pP, 'src', 'feature.lua'), [
+        'local M, ctx, fours, want = {}, nil, 0, nil',
+        'function M.setup(c) ctx = c end',
+        'function M.reset() fours, want = 0, nil end',
+        'function M.onEvent() error("there is no game to call this") end',
+        'function M.onMoment(n)',
+        '  if n == "boundary" then fours, want = fours + 1, "camera" elseif n == "wicket" then want = "slow"',
+        '  elseif n == "ballDead" and want == "camera" then want = nil ctx.camera.shot{ at = { 30, 5, 0 }, look = { 0, 1, 0 }, seconds = 1 }',
+        '  elseif n == "ballDead" and want == "slow" then want = nil ctx.time.slow(0.4, 1)',
+        '  elseif n == "over" or n == "matchEnd" then local m = ctx.match.get() ctx.log(n .. " " .. m.runs .. "/" .. m.wickets .. " " .. m.overs .. "." .. m.balls .. " " .. tostring(m.completed)) end',
+        'end',
+        'function M.draw(canvas) local m = ctx.match.get() if m then canvas.text(40, 40, m.runs .. "/" .. m.wickets .. " b" .. fours, { width = 300 }) end end',
+        'return M',
+      ].join('\n'));
+      const j = cli('preview', pP, '--match', '--json'), t = cli('preview', pP, '--match');
+      const jo = JSON.parse(j.stdout || '{}'), at = (re) => t.stdout.split(/\r?\n/).find((l) => re.test(l)) || '';
+      ok(j.status === 0 && jo.scenes.length === 12 && !jo.findings.length, `a match in 12 steps, nothing to fix (${j.stdout.slice(0, 300)} ${j.stderr})`);
+      ok(/4\/0, 0\.2 overs\): draws 1 thing, a camera shot of its own/.test(at(/a four/)) && /10\/0, 0\.3/.test(at(/a six/)) && /11\/0, 0\.3/.test(at(/a wide/)), `boundaries count, a wide is a run and no ball, the camera is said (${at(/a four/)} | ${at(/a six/)} | ${at(/a wide/)})`);
+      ok(/11\/1, 0\.4 overs\).*the game at 40% speed/.test(at(/a wicket/)) && t.stdout.includes('log: over 12/1 1.0 false') && t.stdout.includes('log: matchEnd 12/0 0.2 true'), `the score adds up, at the over and at the end (${at(/a wicket/)})`);
+      ok(/draws nothing/.test(at(/back in the menus/)) && /draws nothing/.test(at(/the toss/)) && /Not played: A\.b\./.test(t.stdout), 'nothing before and after the match; the hooks it cannot play are named');
+      ok(cli('preview', pP, '--match', '--frames', '5').status !== 0, '--match plays its own frames');
+      fs.writeFileSync(path.join(pP, 'src', 'feature.lua'), 'local M = {}\nfunction M.onMoment(n) if n == "wicket" then error("no stumps") end end\nreturn M\n');
+      ok(/a wicket: 1 error\(s\) while drawing; the last: .*no stumps/.test(cli('preview', pP, '--match').stdout), 'an error is said at the step it came in');
+    }
+
     // menu: a page with the controls in the pause menu, taken at once
     {
       const pM = path.join(tmp, 'pMenu');

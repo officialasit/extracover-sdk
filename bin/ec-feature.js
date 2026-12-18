@@ -571,7 +571,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
     `  tests = { ${names.map((n) => luaString(n)).join(', ')} },`,
     `  lifecycle = ${lifecycle ? 'true' : 'false'},`,
-    `  preview = ${preview ? `{ out = ${luaString(preview.out)}, frames = ${preview.frames}, trace = ${preview.trace ? 'true' : 'false'}, at = ${preview.at == null ? 'nil' : preview.at} }` : 'nil'},`,
+    `  preview = ${preview ? `{ out = ${luaString(preview.out)}, frames = ${preview.frames}, trace = ${preview.trace ? 'true' : 'false'}, at = ${preview.at == null ? 'nil' : preview.at}, match = ${preview.match ? 'true' : 'false'} }` : 'nil'},`,
     `  inspect = ${luaString(inspectFile)},`,
     `  fixtures = ${fixtures ? luaString(path.join(r.dir, 'test', 'fixtures.lua')) : 'nil'},`,
     `  traces = { ${traces.map((t, i) => { const f = path.join(work, `trace-${i}.lua`); fs.writeFileSync(f, Trace.toLua(t.trace)); return `{ name = ${luaString(`traces/${t.name}`)}, file = ${luaString(f)}, cut = ${t.trace.cut} }`; }).join(', ')} },`,
@@ -932,16 +932,20 @@ const commands = {
     const atOpt = option(rest, '--at');
     const resOpt = option(rest, '--resolution');
     const asJson = flag(rest, '--json');
-    const usage = 'Usage: ec-feature preview [folder] [--shot <file.png>] [--background <screenshot.png>] [--resolution WxH] [--frames N] [--trace <name> [--at N]] [--json]';
+    // --match: a scripted passage of play, a picture a step (mock/runner.lua)
+    const match = flag(rest, '--match');
+    const usage = 'Usage: ec-feature preview [folder] [--match] [--shot <file.png>] [--background <screenshot.png>] [--resolution WxH] [--frames N] [--trace <name> [--at N]] [--json]';
     if (rest.some((a) => a.startsWith('--')) || rest.length > 1) die(usage);
     const frames = framesOpt === null ? 1 : Number(framesOpt);
     if (!Number.isInteger(frames) || frames < 1 || frames > 600) die('--frames is a whole number from 1 to 600 (draw calls before the picture is taken).');
     const at = atOpt === null ? null : Number(atOpt);
     if (atOpt !== null && (traceOpt === null || !Number.isInteger(at) || at < 0)) die('--at N goes with --trace: a whole number of calls (0 or more) to play before drawing.');
+    if (match && (traceOpt !== null || framesOpt !== null)) die('--match plays its own passage of play: not with --trace or --frames.');
     const dir = path.resolve(rest[0] || '.');
     const r = asJson ? inspect(dir) : commands.check(dir);
     if (r.problems && r.problems.length) { r.problems.forEach((p) => say(`  - ${p}`)); die(`${r.problems.length} problem(s).`); }
-    if (!r.recipe.overlay && !r.recipe.ui) die('preview draws what draw(canvas, dt) puts on the overlay and the screens ui.json edits: this feature has no "overlay": true and no ui.json.');
+    if (match && r.uiOnly) die('--match plays a match through your Lua: this feature is made only of UI edits.');
+    if (!match && !r.recipe.overlay && !r.recipe.ui) die('preview draws what draw(canvas, dt) puts on the overlay and the screens ui.json edits: this feature has no "overlay": true and no ui.json.');
     if (!r.uiOnly && !r.lua) die('LuaJIT is needed to run the feature: install it and put it on PATH, or set EC_LUAJIT to its full path.');
     // test/preview.lua: plain Lua, run like a test file (scene(...) instead of test(...))
     let names = [];
@@ -987,7 +991,7 @@ const commands = {
     const work = runs ? fs.mkdtempSync(path.join(os.tmpdir(), 'ec-feature-')) : null;
     if (work) try {
       const out = path.join(work, 'preview.json');
-      const cfg = mockConfig(r.uiOnly ? { ...r, source: 'local M = {}\nreturn M\n', map: [] } : r, work, { names, fixtures, traces, preview: { out, frames, trace: traces.length > 0, at } });
+      const cfg = mockConfig(r.uiOnly ? { ...r, source: 'local M = {}\nreturn M\n', map: [] } : r, work, { names, fixtures, traces, preview: { out, frames, trace: traces.length > 0, at, match } });
       const run = runLua(lua, [path.join(SDK, 'mock', 'runner.lua'), cfg], { timeout: TEST_TIMEOUT_MS });
       if (run.error && run.error.code === 'ETIMEDOUT') die(`preview stopped after ${TEST_TIMEOUT_MS / 1000} s: look for a loop that never ends.`);
       if (run.status !== 0 || !fs.existsSync(out)) die(`The feature could not be drawn:\n${(run.stdout || '') + (run.stderr || '')}`.trim());
@@ -1065,7 +1069,17 @@ const commands = {
     }
     if (asJson) { process.stdout.write(JSON.stringify({ page: html, shots, findings: list, scenes: (result.scenes || []).map((s) => ({ name: s.name, boxes: (s.boxes || []).length, texts: (s.texts || []).length, images: (s.images || []).length, error: s.error || null, log: s.log || [] })), screens: result.screenRenders.map((s) => ({ name: s.name, file: s.file, error: s.error || null })), measured: !!browser }, null, 2) + '\n'); return result; }
     say(`Preview: ${html}`);
-    for (const sc of result.scenes || []) say(`  ${sc.name}: ${(sc.boxes || []).length} box(es), ${(sc.texts || []).length} text(s), ${(sc.images || []).length} image(s)${sc.error ? ' (error)' : ''}`);
+    if (match) {
+      for (const [i, sc] of result.scenes.entries()) {
+        const n = sc.boxes.length + sc.texts.length + sc.images.length;
+        say(`  ${String(i + 1).padStart(2)}. ${sc.name}${sc.score ? ` (${sc.score})` : ''}: ${[n ? `draws ${n} thing${n === 1 ? '' : 's'}` : 'draws nothing', ...(Array.isArray(sc.did) ? sc.did : [])].join(', ')}${sc.error ? ' (error)' : ''}`);
+        for (const l of Array.isArray(sc.log) ? sc.log : []) say(`        log: ${l}`);
+      }
+      const hooks = [r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || [])].map((h) => h.target));
+      const unheard = [...new Set([...hooks, ...(r.recipe.events || [])])];
+      if (unheard.length) say(`Not played: ${unheard.join(', ')}. There is no game here to call them: use a scene in test/preview.lua, or a trace of a match you played.`);
+      if (r.recipe.input) say('No button is pressed in it: use a scene for that.');
+    } else for (const sc of result.scenes || []) say(`  ${sc.name}: ${(sc.boxes || []).length} box(es), ${(sc.texts || []).length} text(s), ${(sc.images || []).length} image(s)${sc.error ? ' (error)' : ''}`);
     for (const sc of result.screenRenders) say(`  ${sc.name}: ${sc.file}${sc.error ? ' (error)' : ''}`);
     if (result.screenRenders.some((x) => x.html) && !browser) say('Note: no Edge or Chrome, so where your screen elements land was not measured (open the page to see it).');
     for (const s2 of shots) say(s2.ok ? `PNG: ${s2.png}` : `No PNG for ${s2.scene}: ${s2.error}`);
@@ -1444,7 +1458,7 @@ function help() {
   say('  trace [folder]       traces/<name>.trace from what reached the feature in the game (developer mode);');
   say('                       test replays each one (--name <name>, --old, --from <file>)');
   say('  preview [folder]     what draw(canvas) puts on screen, without the game: preview/index.html with findings');
-  say('                       (--shot <png>: a picture by headless Edge/Chrome; scenes in test/preview.lua; --trace <name> [--at N]; --json)');
+  say('                       (--match: a scripted passage of play, a picture a step; --shot <png>: a picture by headless Edge/Chrome; scenes in test/preview.lua; --trace <name> [--at N]; --json)');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
   say('  listing [folder]     the text for the feature\'s GameBanana page, from what it really does');

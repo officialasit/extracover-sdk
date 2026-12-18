@@ -859,6 +859,8 @@ local function load_feature(opts)
 		now = now + (tonumber(dt) or 0)
 		callH(hk, gated, "update", dt, ...)
 	end
+	-- time passes and no hook is called (f.update also calls the feature's update)
+	function f.wait(seconds) now = now + (tonumber(seconds) or 0) end
 	function f.event(name, ...)
 		local gated, reset, hk = hookInfo("event", name)
 		if reset and autoReset then doReset() end
@@ -1293,7 +1295,7 @@ if cfg.preview then
 			scene(tostring(tr and tr.name or "trace"), function() error("not a trace", 0) end)
 		end
 	end
-	if #scenes == 0 and cfg.overlay then scene("as it loads", function() return load_feature{} end) end
+	if #scenes == 0 and cfg.overlay and not cfg.preview.match then scene("as it loads", function() return load_feature{} end) end
 	-- plain values only (a view model's own fields), at most 8 deep and 4000 in all
 	local function plain(v, depth, budget)
 		local t = type(v)
@@ -1322,6 +1324,95 @@ if cfg.preview then
 	end
 	local frames = tonumber(cfg.preview.frames) or 1
 	local results = {}
+	local function keep(res, drew)
+		res.boxes, res.texts = drew.boxes, drew.texts
+		for _, im in ipairs(drew.images) do
+			local e = { x = im.x, y = im.y, w = im.w, h = im.h, alpha = im.alpha, texture = im.texture, crop = im.crop, colour = im.colour }
+			local tex = im.picture and im.picture.picture and im.picture.picture.texture
+			if im.picture then
+				e.picture = true
+				if tex and tex.width * tex.height <= MAX_PIXELS then e.pw, e.ph, e.rgba = tex.width, tex.height, b64(tex.pixels) end
+			end
+			res.images[#res.images + 1] = e
+		end
+	end
+	-- --match: a short scripted passage of play through ONE running feature: the
+	-- toss, an over with a four, a six, a wide and a wicket, the innings break, the
+	-- winning runs and the menus after. Each step gives the score, the moments and
+	-- the ball going dead, then two seconds pass; its picture is the last frame.
+	-- Hooks into the game's own functions are not called: there is no game here.
+	if cfg.preview.match then
+		scenes = {}
+		local f = load_feature{}
+		local listens = {}
+		for _, m in ipairs(cfg.moments or {}) do listens[m] = true end
+		local BAT, BOWL = "Home XI", "Away XI"
+		local m = { innings = 1, overs = 0, balls = 0, runs = 0, wickets = 0, freeHit = false, completed = false, battingTeam = BAT, fieldingTeam = BOWL }
+		local A, B, C, D = { name = "A Batter", runs = 0, balls = 0 }, { name = "B Batter", runs = 0, balls = 0 }, { name = "C Batter", runs = 0, balls = 0 }, { name = "D Bowler", overs = 0, wickets = 0, runs = 0 }
+		local dead = true
+		local said, heard, faulted = 0, 0, 0
+		local res
+		local function live(v) dead = v if f.ballDead then f.ballDead(v) end end
+		local function score()
+			if not cfg.match then return end
+			f.setMatch(m)
+		end
+		local function did(s) for _, x in ipairs(res.did) do if x == s then return end end res.did[#res.did + 1] = s end
+		local drew
+		local function play(seconds)
+			for _ = 1, math.floor(seconds * 30 + 0.5) do
+				f.wait(1 / 30)
+				if cfg.overlay then drew = f.draw(1 / 30) end
+				if f.camera and f.camera() then did("a camera shot of its own") end
+				if f.speed and f.speed() ~= 1 then did(string.format("the game at %d%% speed", math.floor(f.speed() * 100 + 0.5))) end
+			end
+		end
+		local function now(...) for _, name in ipairs{ ... } do if listens[name] then f.moment(name) end play(0.2) end end
+		local function ball(runs, extra)
+			live(false) now("ball", "release")
+			if extra then m.runs = m.runs + 1 D.runs = D.runs + 1 else
+				m.runs, A.runs, A.balls, D.runs, m.balls = m.runs + runs, A.runs + runs, A.balls + 1, D.runs + runs, m.balls + 1
+			end
+		end
+		local function stop() live(true) score() now("ballDead") end
+		local function step(name, fn)
+			res = { name = name, boxes = {}, texts = {}, images = {}, did = {} }
+			drew = nil
+			local ok, err = pcall(function() fn() play(2) end)
+			if not ok then res.error = where(err) end
+			if m.battingTeam and cfg.preview.scores ~= false and not res.noScore then res.score = string.format("%d/%d, %d.%d overs", m.runs, m.wickets, m.overs, m.balls) end
+			local n, last = f.faults()
+			if n > faulted then res.faults, res.lastFault, faulted = n - faulted, tostring(last), n end
+			res.log = {} for i = said + 1, #f.log do res.log[#res.log + 1] = f.log[i] end said = #f.log
+			if f.sounds then local s = f.sounds() for i = heard + 1, #s do did("the sound " .. tostring(type(s[i]) == "table" and (s[i].name or s[i][1]) or s[i])) end heard = #s end
+			if f.off() then did("switched off") end
+			if drew then keep(res, drew) end
+			results[#results + 1] = res
+		end
+		step("the toss", function() res.noScore = true f.reset() if cfg.match then f.setMatch(nil) end now("toss") end)
+		step("the innings starts", function() score() now("innings") m.striker, m.nonStriker, m.bowler = A, B, D score() end)
+		step("a dot ball", function() ball(0) now("shot") stop() end)
+		step("a four", function() ball(4) now("shot", "boundary") stop() end)
+		step("a six", function() ball(6) now("shot", "boundary") stop() end)
+		step("a wide", function() ball(0, true) now("wide") stop() end)
+		step("a wicket", function() ball(0) m.wickets, D.wickets = 1, 1 now("shot", "appeal", "wicket") stop() end)
+		step("a new batter", function() A = C m.striker = A score() now("replay", "newBatter") end)
+		step("a single, and the over ends", function()
+			ball(1) now("shot") stop() m.striker, m.nonStriker, A = B, C, B score()
+			ball(0) now("shot") stop()
+			m.overs, m.balls, D.overs = 1, 0, 1 m.bowler = { name = "E Bowler", overs = 0, wickets = 0, runs = 0 } score() now("over", "bowlerChange")
+		end)
+		step("the second innings starts", function()
+			A, B, D = { name = "F Batter", runs = 0, balls = 0 }, { name = "G Batter", runs = 0, balls = 0 }, { name = "H Bowler", overs = 0, wickets = 0, runs = 0 }
+			m = { innings = 2, overs = 0, balls = 0, runs = 0, wickets = 0, freeHit = false, completed = false, battingTeam = BOWL, fieldingTeam = BAT, striker = A, nonStriker = B, bowler = D }
+			score() now("innings")
+		end)
+		step("the winning six", function()
+			ball(6) now("shot", "boundary") stop()
+			ball(6) now("shot", "boundary") m.completed = true stop() now("matchEnd")
+		end)
+		step("back in the menus", function() res.noScore = true f.match{ offline = false } if cfg.match then f.setMatch(nil) end play(1) end)
+	end
 	for _, sc in ipairs(scenes) do
 		local res = { name = sc.name, boxes = {}, texts = {}, images = {} }
 		local ok, f = pcall(sc.fn)
@@ -1335,22 +1426,13 @@ if cfg.preview then
 			if n and n > 0 then res.faults, res.lastFault = n, tostring(last) end
 			res.log = f.log
 			if drew then
-				res.boxes, res.texts = drew.boxes, drew.texts
-				for _, im in ipairs(drew.images) do
-					local e = { x = im.x, y = im.y, w = im.w, h = im.h, alpha = im.alpha, texture = im.texture, crop = im.crop, colour = im.colour }
-					local tex = im.picture and im.picture.picture and im.picture.picture.texture
-					if im.picture then
-						e.picture = true
-						if tex and tex.width * tex.height <= MAX_PIXELS then e.pw, e.ph, e.rgba = tex.width, tex.height, b64(tex.pixels) end
-					end
-					res.images[#res.images + 1] = e
-				end
+				keep(res, drew)
 			end
 		end
 		results[#results + 1] = res
 	end
 	local out = io.open(cfg.preview.out, "wb")
-	out:write(json({ scenes = results, screens = shown }))
+	out:write(json({ scenes = results, screens = shown, match = cfg.preview.match == true }))
 	out:close()
 	os.exit(0)
 end

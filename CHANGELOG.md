@@ -9,6 +9,9 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **`ec-feature preview --match`**: a scripted match through your feature,
+  from the toss to the menus after, with a picture and a log for each step.
+- `f.wait(seconds)` in tests: time passes and no hook is called.
 - **`ec-feature init <id> --from <example>`**: start from a working example under
   your own id, its tests included.
 - **`ec-feature listing`**: the text for your GameBanana page, from what the
