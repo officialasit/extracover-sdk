@@ -7,6 +7,12 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Seen in a real match, now stable:** `moments`, `hold` hooks, `menu`, the
+  D-pad, the sticks, `onRelease`, `ctx.camera` and `ctx.time`.
+- `l2` and `r2` read 0 or 1 in the game, never in between: use them as buttons.
+
 ### Added
 
 - **`ec-feature preview --match`**: a scripted match through your feature,
@@ -19,23 +25,21 @@ All notable changes to the Extra Cover SDK. The format follows
 - **A page in the game's pause menu** (`"menu": "Title"`): your number, switch
   and choice `controls` in Pause → Settings, built by Extra Cover and taken at
   once. Tests: `f.menu{ key = value }`, and the lifecycle check changes each
-  one mid-match. Not yet seen in a match.
+  one mid-match.
 - **`ui` in the library** (`ec-feature add ui`): toasts that queue, a four-way
   wheel for a stick, and eased movement, drawn on the overlay. Quick Wheel
   uses it.
 - **`ctx.time`** (`"time": true`): slow motion while the ball is dead, at most
   5 seconds, offline features only. Extra Cover always puts the speed back.
-  Tests: `f.speed()`. Not yet seen in a match.
+  Tests: `f.speed()`.
 - **`ctx.camera`** (`"camera": true`): a short camera shot while the ball is
   dead, still or moving, at most 10 seconds. The ball going live hands the
-  camera back that frame. Tests: `f.camera()`, `f.ballDead(false)`. Not yet
-  seen in a match.
+  camera back that frame. Tests: `f.camera()`, `f.ballDead(false)`.
 - **The D-pad, releases and the sticks** in `input`: `dpad-up` ...
   `dpad-right` are buttons, `ljoy-x` ... `rjoy-y` are stick values for the new
-  `ctx.input.axis(name)`, and `l2`/`r2` also give their pressure. Let-go
+  `ctx.input.axis(name)`. Let-go
   buttons reach the new, optional `onRelease(name)`. Up to 12 names (was 8).
-  Tests: `f.release(name)`, `f.axis(name, v)`. Names are the game's own; not
-  yet seen in game.
+  Tests: `f.release(name)`, `f.axis(name, v)`.
 - **`examples/quick-wheel`**: hold L1 for a four-option wheel, pick with the
   right stick, let go to choose.
 - **`canvas.image` crops and tints**: `crop = { u0, v0, u1, v1 }` draws one
@@ -77,12 +81,11 @@ All notable changes to the Extra Cover SDK. The format follows
   cricket moments by name (toss, innings, ball, release, shot, boundary,
   wicket, ballDead, over, matchEnd and more). Extra Cover links each to the
   game's events and follows them through game updates; nothing from the game
-  comes with a moment. Tests: `f.moment(name)`. Capability `moments`. Not yet
+  comes with a moment. Tests: `f.moment(name)`. Capability `moments`.
 - **`hold` hooks**: keep the game in a step while your own sequence runs.
   `hold(name, ...)` answers `"hold"`, or nothing to let the game go. `max`
   (0.5-60 seconds, required) is Extra Cover's limit, so a mistake can never
-  freeze a match. Tests: `f.holding(name, ...)`. Capability `holds`. Not yet
-  seen in a match.
+  freeze a match. Tests: `f.holding(name, ...)`. Capability `holds`.
 
 ## [0.3.0] - 2026-12-18
 

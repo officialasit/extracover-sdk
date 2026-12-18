@@ -188,7 +188,7 @@ at most 5 seconds. Extra Cover always puts the speed back: at the end, when the
 ball goes live, at a replay, a new match, an error or a switch-off. It answers
 `false` and why when the game is already changing the speed itself. Offline
 features only: online, game time is shared with the other player. In tests,
-`f.speed()`. Not yet seen in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+`f.speed()`.
 
 ### Keys and buttons
 
@@ -220,7 +220,8 @@ does is plain to the player. In tests, `f.press("k")` presses one and
 The D-pad is `dpad-up`, `dpad-down`, `dpad-left` and `dpad-right`. Letting
 go of a key or button calls `onRelease(name)`, if the feature has one. The
 sticks, `ljoy-x`, `ljoy-y`, `rjoy-x` and `rjoy-y`, have a position instead
-of presses, and `l2`/`r2` have a pressure besides theirs:
+of presses. `l2` and `r2` are buttons: the game reports them as fully down or not
+at all, so `ctx.input.axis("l2")` is 0 or 1, never in between:
 
 ```json
 "input": ["l1", "cross", "rjoy-x", "rjoy-y"]
@@ -238,9 +239,8 @@ end
 The game uses the sticks too (the left one moves players, the right one aims
 shots and spin), and it still reads them while your feature does: read a
 stick only when your feature has the player's attention, such as while a
-menu of yours is open between balls. The stick and D-pad names are the
-game's own but have not been tried in a match yet; check which way is up on
-each stick in your own game. In tests, `f.release("l1")` lets go and
+menu of yours is open between balls. Up and right are
+above 0. In tests, `f.release("l1")` lets go and
 `f.axis("rjoy-x", 0.8)` moves a stick.
 
 ### A debug panel
@@ -443,8 +443,7 @@ a match over in `onSettings`. It is kept, and Extra Cover shows it too. If a
 setting can only take effect later, say so in its `help` and `label`
 ("Stripes (next match)"). The page shows only in matches your feature may act
 in. Tests: `f.menu{ strength = 2 }`; `ec-feature test` also changes every
-setting mid-match in its lifecycle check. Not yet seen in a match
-([COMPATIBILITY.md](COMPATIBILITY.md)).
+setting mid-match in its lifecycle check.
 
 ### Files of its own
 
@@ -519,8 +518,8 @@ by mistake. A moment comes each time the game raises it (a replay may bring
 some again): if you want once a ball, keep your own flag and clear it at
 `ball`. With hooks elsewhere, moments need nothing more; a feature that only
 hears moments names `listeners/vibration/vibration_listener.lua` as its file
-with `hooks: []`. In tests, `f.moment("boundary")`. Not yet seen in a match
-(docs/COMPATIBILITY.md).
+with `hooks: []`. In tests, `f.moment("boundary")`. Seen in a match: all but
+`toss`, `innings` and `matchEnd`.
 
 ### Game events
 
@@ -847,8 +846,9 @@ yours: past it the game goes on whatever you answer, so a mistake can never
 freeze a match. An error, or a feature switched off, lets the game go too. Let
 go yourself long before `max`. Hold only a function that waits: if the game
 needs it for anything else (timers, the player's input), that stops as well. In
-tests, `f.holding("walkOff")` says whether the game would be held. Not yet seen
-in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+tests, `f.holding("walkOff")` says whether the game would be held. Check what the game
+passes by its fields, never with `type(self) == "table"`: in the game `type()`
+names an object's class ([PORTING.md](PORTING.md)).
 
 ## Code rules
 
