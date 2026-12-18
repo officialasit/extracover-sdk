@@ -50,6 +50,8 @@ instead of loading it.
 | `runsIn: "anywhere"` for a whole feature | Experimental | |
 | `fast` | Experimental | |
 | Stopping a feature at the end of a match (menus, a second match, rain, super over) | Experimental | the first steps only |
+| `canvas.image` `crop` and `colour` | Experimental | |
+| `input`: D-pad, sticks (`ctx.input.axis`), trigger pressure, `onRelease` | Experimental | |
 | `debug`, `ctx.debug`, live reload, traces, `inspect` / `fixture` | Developer mode | yes |
 
 A feature built only on stable parts is the safest to publish. If yours
