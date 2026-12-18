@@ -52,7 +52,8 @@ instead of loading it.
 | Stopping a feature at the end of a match (menus, a second match, rain, super over) | Experimental | the first steps only |
 | `debug`, `ctx.debug`, live reload, traces, `inspect` / `fixture` | Developer mode | yes |
 
-A feature built only on stable parts is the safest to publish. If yours
+`ec-feature check` names the experimental parts a feature uses, and
+`check --json` and `submit` carry the tiers (`tiers`). A feature built only on stable parts is the safest to publish. If yours
 needs an experimental part, test that part in your own game in developer mode
 and say so in your submission.
 

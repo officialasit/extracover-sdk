@@ -7,6 +7,14 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`check` names experimental capabilities**: a feature using a part not yet
+  seen in a real match gets a line saying which, to try in the game before
+  publishing. `check --json` and `submit` carry `tiers` (stable, experimental,
+  developer). The tiers live in `lib/capabilities.js` beside the list, the same
+  file as Extra Cover's.
+
 ## [0.3.0] - 2026-12-18
 
 Preview without the game, a self-check for porting a mod, and fixes.
