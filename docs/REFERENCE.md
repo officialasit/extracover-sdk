@@ -15,10 +15,11 @@ src/feature.lua     the feature: one Lua module (plain text)
 src/<name>.lua      optional modules, loaded with use("name") (up to 32; 1 MB of Lua in all)
 data/<name>         optional data files the pack brings, read with ctx.data (up to 32, 1048576 bytes in all)
 test/*_test.lua     tests, run by `ec-feature test`
+test/preview.lua    optional scenes for `ec-feature preview`: scene(name, fn) returns the loaded feature (overlay); screen(name, [file,] fn) returns a screen's values (ui.json)
 cover.png           optional cover picture (at most 768 KB)
 ```
 
-Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of UI edits), `add <module> [folder]` (copies a module of the SDK's [library](../library/) into `src/<module>.lua`, as your own source; `--list`), `check [folder] [--json]` (`--json`: one JSON object, each problem with its file and line), `test`, `build`, `submit`,
+Commands: `ec-feature init <id> [folder] [--ui]` (`--ui`: a feature made only of UI edits), `add <module> [folder]` (copies a module of the SDK's [library](../library/) into `src/<module>.lua`, as your own source; `--list`), `check [folder] [--json]` (`--json`: one JSON object, each problem with its file and line), `test`, `preview [folder] [--shot <png>] [--background <png>] [--resolution WxH] [--frames N] [--trace <name> [--at N]] [--json]` (what `draw` puts on screen, without the game: [PREVIEW.md](PREVIEW.md)), `build`, `submit`,
 `doctor [folder]` (what this computer is missing: LuaJIT and its version, Extra Cover, the game, developer mode, git, gh, `game/`; each with its fix),
 `ui-diff <file> <stock.xaml> <edited.xaml> [folder]`,
 `fixture [folder]` (`test/fixtures.lua` from the values `ctx.debug.inspect` wrote in the game; `--all`, `--only <labels>`, `--from <log>`),

@@ -157,6 +157,11 @@ Things to get right in the XAML:
   `<Style>` replaces it: base that Style on one of the game's text styles
   (`BasedOn="{StaticResource Display_M}"`; the rest are in
   `resources/styles/textstyles_bigant.xaml`), or the game draws no text.
+- **Size on bigger screens.** The game lays its HUD screens out in the
+  player's pixels: what you add is the same number of pixels on a 1080p and
+  a 1440p screen, so it looks smaller on the bigger one. Only what sits in
+  the game's `paResolutionScaledViewbox` grows with the screen. Put your
+  element inside one (the game's controls use it) to grow with them.
 - **Sharing the screen.** Add next to a named element (`before` or `after`)
   rather than replacing a block, and keep each `find` short. Score HUD packs
   and other features may change the same file.
@@ -166,6 +171,7 @@ Things to get right in the XAML:
 ```
 ec-feature check      # the edits fit your game's XAML; bindings that name nothing are noted
 ec-feature test       # f.viewModel("NVMPitchCondition") makes a pretend view model
+ec-feature preview --background shot.png   # the screen with your edits, over a screenshot of the game
 ec-feature dev        # build, install in developer mode, watch the log
 ```
 

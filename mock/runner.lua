@@ -865,7 +865,29 @@ local function game_value(fields, name)
 	return v
 end
 
-local api = { test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value, fixtures = fixtures }
+-- scene(name, fn) (ec-feature preview, test/preview.lua): fn sets the
+-- feature up as it should look and returns it (load_feature, then events,
+-- f.setMatch, f.press ...); preview draws it. Ignored by ec-feature test.
+local scenes = {}
+local function scene(name, fn)
+	if type(name) ~= "string" or type(fn) ~= "function" then error('scene("name", function() ... return f end)', 2) end
+	scenes[#scenes + 1] = { name = name, fn = fn }
+end
+
+-- screen(name, [file,] fn) (ec-feature preview, test/preview.lua): fn
+-- returns the values the screen shows (its view model as a table: the
+-- feature's own properties set as its hooks set them, the game's as you
+-- give them); preview draws the screen ui.json edits with them. file: the
+-- screen (views/hud/prematchhud.xaml) when the feature edits more than one.
+local screens = {}
+local function screen(name, a, b)
+	local file, fn = a, b
+	if type(a) == "function" then file, fn = nil, a end
+	if type(name) ~= "string" or type(fn) ~= "function" or (file ~= nil and type(file) ~= "string") then error('screen("name", [file,] function() ... return values end)', 2) end
+	screens[#screens + 1] = { name = name, file = file, fn = fn }
+end
+
+local api = { scene = scene, screen = screen, test = test, expect = expect, expect_eq = expect_eq, expect_near = expect_near, load_feature = load_feature, game_value = game_value, fixtures = fixtures }
 for _, file in ipairs(cfg.tests) do
 	local chunk, err = loadfile(file)
 	if not chunk then print("FAIL " .. file .. ": " .. tostring(err)) os.exit(1) end
@@ -877,7 +899,10 @@ end
 -- the game, replayed in order with what the game passed. Each answer and
 -- error must be as it was. What the feature reads by itself (ctx.match, the
 -- store, time, update) is the test's, not the game's.
-local function replay(list)
+-- replay(list): every call checked against the game. replay(list, upto)
+-- (ec-feature preview --trace): the first `upto` calls, unchecked, and the
+-- feature as they left it.
+local function replay(list, upto)
 	local recs = {}
 	for i = 2, #list do recs[#recs + 1] = list[i] end
 	local first = recs[1]
@@ -891,7 +916,8 @@ local function replay(list)
 		if #shown < 8 then shown[#shown + 1] = string.format("  #%d %s%s: %s", tonumber(r.seq) or 0, tostring(r.call), r.name ~= nil and (" " .. tostring(r.name)) or "", what) end
 	end
 	local function text(v) local t = inspectWrite(v, nil) if #t > 160 then t = t:sub(1, 157) .. "..." end return t end
-	for _, r in ipairs(recs) do
+	for i, r in ipairs(recs) do
+		if upto and i > upto then break end
 		local args = type(r.args) == "table" and r.args or { n = 0 }
 		local n = tonumber(args.n) or #args
 		local before = f.faults()
@@ -922,6 +948,7 @@ local function replay(list)
 			elseif not why and r.answer ~= nil and got ~= nil and text(got) ~= text(r.answer) then differs(r, "answered " .. text(got) .. ", in the game " .. text(r.answer)) end
 		end
 	end
+	if upto then return f, #recs end
 	if count > 0 then
 		error(string.format("%d of %d calls differ from the game:\n%s%s\n  (a trace holds values, not the game's functions: a call to one, obj:method(), fails in a replay. What the feature reads by itself, ctx.match, the store and time, is the test's.)", count, #recs, table.concat(shown, "\n"), count > #shown and string.format("\n  (%d more)", count - #shown) or ""), 0)
 	end
@@ -933,6 +960,111 @@ for _, tr in ipairs(cfg.traces or {}) do
 	local ran, list = pcall(chunk)
 	if not ran or type(list) ~= "table" then print("FAIL " .. tr.name .. ": not a trace") os.exit(1) end
 	test(string.format("replay %s (%d calls%s)", tr.name, #list - 1, tr.cut > 0 and string.format(", %d with values cut short", tr.cut) or ""), function() replay(list) end)
+end
+-- ec-feature preview: draw each scene and write what it drew as JSON
+if cfg.preview then
+	local function esc(v) return (v:gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end)) end
+	local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	local function b64(data)
+		local out = {}
+		for i = 1, #data, 3 do
+			local a, b, c = data:byte(i, i + 2)
+			local n = a * 65536 + (b or 0) * 256 + (c or 0)
+			local q = { math.floor(n / 262144) % 64, math.floor(n / 4096) % 64, math.floor(n / 64) % 64, n % 64 }
+			out[#out + 1] = B64:sub(q[1] + 1, q[1] + 1) .. B64:sub(q[2] + 1, q[2] + 1) .. (b and B64:sub(q[3] + 1, q[3] + 1) or "=") .. (c and B64:sub(q[4] + 1, q[4] + 1) or "=")
+		end
+		return table.concat(out)
+	end
+	local json
+	local function isArray(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n == #t end
+	json = function(v)
+		local t = type(v)
+		if t == "number" then return (v ~= v or v == math.huge or v == -math.huge) and "0" or string.format("%.4f", v):gsub("%.?0+$", "") end
+		if t == "boolean" then return tostring(v) end
+		if t == "string" then return '"' .. esc(v) .. '"' end
+		if t == "table" then
+			local out = {}
+			if isArray(v) then for i = 1, #v do out[i] = json(v[i]) end return "[" .. table.concat(out, ",") .. "]" end
+			for k, x in pairs(v) do out[#out + 1] = '"' .. esc(tostring(k)) .. '":' .. json(x) end
+			return "{" .. table.concat(out, ",") .. "}"
+		end
+		return "null"
+	end
+	local MAX_PIXELS = 512 * 512
+	if cfg.preview.trace then
+		local tr = cfg.traces[1]
+		local chunk = tr and loadfile(tr.file)
+		if chunk then setfenv(chunk, {}) end
+		local ran, list = false, nil
+		if chunk then ran, list = pcall(chunk) end
+		if ran and type(list) == "table" then
+			local at = tonumber(cfg.preview.at)
+			local total = #list - 1
+			scene(string.format("%s, after %d of %d calls", tr.name, math.min(at or total, total), total), function() return (replay(list, at or total)) end)
+		else
+			scene(tostring(tr and tr.name or "trace"), function() error("not a trace", 0) end)
+		end
+	end
+	if #scenes == 0 and cfg.overlay then scene("as it loads", function() return load_feature{} end) end
+	-- plain values only (a view model's own fields), at most 8 deep and 4000 in all
+	local function plain(v, depth, budget)
+		local t = type(v)
+		if t == "string" or t == "boolean" then return v end
+		if t == "number" then return (v ~= v or v == math.huge or v == -math.huge) and 0 or v end
+		if t ~= "table" or depth > 8 or budget.n <= 0 then return nil end
+		local out = {}
+		for k, x in pairs(v) do
+			budget.n = budget.n - 1
+			if budget.n <= 0 then break end
+			if type(k) == "string" or type(k) == "number" then
+				local y = plain(x, depth + 1, budget)
+				if y ~= nil then out[tostring(k)] = y end
+			end
+		end
+		return out
+	end
+	local shown = {}
+	for _, sc in ipairs(screens) do
+		local res = { name = sc.name, file = sc.file }
+		local ok, v = pcall(sc.fn)
+		if not ok then res.error = where(v)
+		elseif type(v) ~= "table" then res.error = "the screen scene did not return the screen's values (a table)"
+		else res.data = plain(v, 1, { n = 4000 }) end
+		shown[#shown + 1] = res
+	end
+	local frames = tonumber(cfg.preview.frames) or 1
+	local results = {}
+	for _, sc in ipairs(scenes) do
+		local res = { name = sc.name, boxes = {}, texts = {}, images = {} }
+		local ok, f = pcall(sc.fn)
+		if not ok then res.error = where(f)
+		elseif type(f) ~= "table" or type(f.draw) ~= "function" then res.error = "the scene did not return the feature (return f)"
+		else
+			local drew
+			local ok2, err = pcall(function() for _ = 1, frames do drew = f.draw(1 / 60) end end)
+			if not ok2 then res.error = where(err) end
+			local n, last = f.faults()
+			if n and n > 0 then res.faults, res.lastFault = n, tostring(last) end
+			res.log = f.log
+			if drew then
+				res.boxes, res.texts = drew.boxes, drew.texts
+				for _, im in ipairs(drew.images) do
+					local e = { x = im.x, y = im.y, w = im.w, h = im.h, alpha = im.alpha, texture = im.texture }
+					local tex = im.picture and im.picture.picture and im.picture.picture.texture
+					if im.picture then
+						e.picture = true
+						if tex and tex.width * tex.height <= MAX_PIXELS then e.pw, e.ph, e.rgba = tex.width, tex.height, b64(tex.pixels) end
+					end
+					res.images[#res.images + 1] = e
+				end
+			end
+		end
+		results[#results + 1] = res
+	end
+	local out = io.open(cfg.preview.out, "wb")
+	out:write(json({ scenes = results, screens = shown }))
+	out:close()
+	os.exit(0)
 end
 if #tests == 0 then print("FAIL no tests: call test(\"name\", function() ... end) in test/*_test.lua") os.exit(1) end
 

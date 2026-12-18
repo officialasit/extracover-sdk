@@ -1158,7 +1158,9 @@ try {
     const bjo = JSON.parse(bj.stdout);
     ok(bj.status === 1 && bjo.ok === false && bjo.problems.some((p) => p.file === 'src/feature.lua' && p.line === 2 && /"os"/.test(p.message)), `check --json gives each problem's file and line (${bj.stdout.slice(0, 200)})`);
     const doc = spawnSync(process.execPath, [CLI, 'doctor', path.join(EX, 'extra-reviews')], { encoding: 'utf8', env: { ...process.env, EC_LUAJIT: lua } });
-    ok(/LuaJIT/.test(doc.stdout) && /Node\.js/.test(doc.stdout) && /game\/\s+not pulled/.test(doc.stdout) && doc.status === 0, `doctor lists what is ready (${doc.stdout.trim().split('\n').pop()})`);
+    // its exit code says whether anything is left to fix (git or gh may be
+    // missing on the machine running the tests, as in the SDK zip's own test)
+    ok(/LuaJIT/.test(doc.stdout) && /Node\.js/.test(doc.stdout) && /game\/\s+not pulled/.test(doc.stdout) && (doc.status === 0) === /Ready to make features/.test(doc.stdout), `doctor lists what is ready, and exits 1 only with something to fix (${doc.stdout.trim().split('\n').pop()})`);
     const docNo = spawnSync(process.execPath, [CLI, 'doctor'], { encoding: 'utf8', cwd: tmp, env: { ...process.env, EC_LUAJIT: 'relative-luajit', PATH: '' } });
     ok(docNo.status === 1 && /FIX\s+LuaJIT/.test(docNo.stdout), 'and says what to fix when LuaJIT is missing');
 
@@ -1501,6 +1503,164 @@ try {
     fs.appendFileSync(lvFile, Buffer.from('😀').subarray(2));
     const g2 = LV.gained(lvFile, g1.pos);
     ok(g1.text === 'ok ' && g2.text === '😀', 'a character still being written is read whole, next time');
+  }
+  // ec-feature preview: findings, the page, and the command on an example
+  {
+    const Preview = require('../lib/preview.js');
+    const fx = Preview.findings({ scenes: [
+      { name: 'a', boxes: [{ x: 1900, y: 10, w: 100, h: 20, colour: [1, 1, 1, 1] }], texts: [{ x: 10, y: 10, text: 'x'.repeat(80), size: 'small', width: 100, colour: [1, 1, 1, 0] }], images: [] },
+      { name: 'b', boxes: [], texts: [], images: [] },
+      { name: 'c', error: 'boom' },
+      { name: 'd', boxes: Array.from({ length: 64 }, () => ({ x: 0, y: 0, w: 1, h: 1 })), texts: [], images: [{ x: 0, y: 0, w: 10, h: 10, picture: true }] },
+    ] });
+    const of = (sc) => fx.filter((x) => x.scene === sc).map((x) => x.text).join(' | ');
+    ok(/box 1 .* off the 1920x1080 screen/.test(of('a')) && /wider than its width 100/.test(of('a')) && /does not cut it/.test(of('a')) && /fully transparent/.test(of('a')), `preview notes: off screen, wider than its width (not cut), transparent (${of('a')})`);
+    ok(/draws nothing/.test(of('b')) && /error: boom/.test(of('c')) && /64 boxes: the cap/.test(of('d')) && /larger than 512x512/.test(of('d')), `preview notes: nothing drawn, errors, caps, big pictures (${of('b')} | ${of('d')})`);
+    ok(!Preview.findings({ scenes: [{ name: 'ok', boxes: [{ x: 40, y: 40, w: 330, h: 52, colour: [0, 0, 0, 1] }], texts: [{ x: 62, y: 47, text: 'BOUNDARIES 1   WICKETS 0', size: 'small', width: 300, colour: [1, 1, 1, 1] }], images: [] }] }).length, 'corner-tally\'s panel has no notes (its text fits, as in game)');
+    const evil = Preview.page({ scenes: [{ name: '<b>x</b>', boxes: [], texts: [{ x: 0, y: 0, text: '</script><script>alert(1)</script>', size: 'small', width: 10 }], images: [] }] }, { id: 'p<x>' });
+    const scriptPart = evil.slice(evil.indexOf('<script>') + 8, evil.lastIndexOf('</script>'));
+    ok(/Content-Security-Policy" content="default-src 'none'/.test(evil) && !scriptPart.includes('</script') && !evil.includes('<b>x</b>') && evil.includes('&lt;b&gt;x&lt;/b&gt;') && !evil.includes('<title>p<x>'), 'the preview page: strict CSP, a feature\'s text cannot end the script, names are escaped');
+    const one = Preview.page({ scenes: [{ name: 'a', boxes: [], texts: [], images: [] }, { name: 'b', boxes: [], texts: [], images: [] }] }, { single: 1 });
+    ok((one.match(/<canvas /g) || []).length === 1 && one.includes('id="c1"') && one.includes('width: 1920px'), 'a page for one scene (the PNG) holds that scene alone, at 1920x1080');
+    ok(Preview.findBrowser({ EC_BROWSER: 'relative/chrome.exe' }) === null, 'EC_BROWSER must be a full path');
+    const plua = findLua();
+    if (!plua) console.log('  (LuaJIT not found: preview command checks skipped)');
+    else {
+      const pv = path.join(tmp, 'pv-corner');
+      fs.cpSync(path.join(ROOT, 'examples', 'corner-tally'), pv, { recursive: true });
+      let r = spawnSync(process.execPath, [CLI, 'preview', pv, '--json'], { encoding: 'utf8' });
+      let j = null; try { j = JSON.parse(r.stdout); } catch { /* shown below */ }
+      ok(r.status === 0 && j && j.scenes.length === 2 && j.scenes[0].boxes === 2 && j.scenes[0].texts === 1 && !j.findings.length && fs.existsSync(path.join(pv, 'preview', 'index.html')), `preview --json draws corner-tally's two scenes, with no notes (${r.stdout.slice(0, 200)}${r.stderr.slice(0, 200)})`);
+      const html = fs.readFileSync(path.join(pv, 'preview', 'index.html'), 'utf8');
+      ok(html.includes('BOUNDARIES 4   WICKETS 2') && html.includes('four boundaries and two wickets'), 'the page holds what each scene drew');
+      r = spawnSync(process.execPath, [CLI, 'test', pv], { encoding: 'utf8' });
+      ok(r.status === 0 && /4 passed, 0 failed/.test(r.stdout), 'ec-feature test ignores test/preview.lua');
+      fs.writeFileSync(path.join(pv, 'test', 'preview.lua'), 'scene("broken", function() return 1 end)\nscene("throws", function() error("bad scene") end)\n');
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--json'], { encoding: 'utf8' });
+      j = JSON.parse(r.stdout);
+      ok(j.findings.some((x) => x.scene === 'broken' && /did not return the feature/.test(x.text)) && j.findings.some((x) => x.scene === 'throws' && /bad scene/.test(x.text)), 'a scene that returns nothing or throws is a note, not a crash');
+      fs.rmSync(path.join(pv, 'test', 'preview.lua'));
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--json'], { encoding: 'utf8' });
+      j = JSON.parse(r.stdout);
+      ok(j.scenes.length === 1 && j.scenes[0].name === 'as it loads' && j.findings.some((x) => /draws nothing/.test(x.text)), 'no scenes: the feature as it loads (corner-tally shows nothing until something happens)');
+      // preview/ as a link elsewhere: refused, nothing written there
+      const elsewhere = path.join(tmp, 'pv-elsewhere');
+      fs.mkdirSync(elsewhere);
+      fs.rmSync(path.join(pv, 'preview'), { recursive: true, force: true });
+      let linked = true;
+      try { fs.symlinkSync(elsewhere, path.join(pv, 'preview'), 'junction'); } catch { linked = false; }
+      if (linked) {
+        r = spawnSync(process.execPath, [CLI, 'preview', pv], { encoding: 'utf8' });
+        ok(r.status !== 0 && /plain folder/.test(r.stdout + r.stderr) && !fs.readdirSync(elsewhere).length, 'preview/ that is a link is refused, and nothing is written through it');
+        fs.unlinkSync(path.join(pv, 'preview'));
+      }
+      // --trace <name> --at N: a match as it went, played up to a call
+      fs.mkdirSync(path.join(pv, 'traces'), { recursive: true });
+      fs.writeFileSync(path.join(pv, 'traces', 'game.trace'), [
+        '{ trace = 1, id = "corner-tally", version = "1.0.0" }',
+        '{ seq = 1, t = 0.010, call = "setup", args = { { seconds = 4 }, n = 1 } }',
+        '{ seq = 2, t = 1.000, call = "gameEvent", name = "BoundaryCrossEvent", args = { {}, n = 1 } }',
+        '{ seq = 3, t = 2.000, call = "gameEvent", name = "BoundaryCrossEvent", args = { {}, n = 1 } }',
+        '{ seq = 4, t = 3.000, call = "gameEvent", name = "FallOfWicketEvent", args = { {}, n = 1 } }',
+        ''].join('\n'));
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--trace', 'game', '--json'], { encoding: 'utf8' });
+      fs.rmSync(path.join(pv, 'preview'), { recursive: true, force: true });
+      j = JSON.parse(r.stdout);
+      const ts = j.scenes.find((x) => /traces\/game\.trace, after 4 of 4 calls/.test(x.name));
+      ok(r.status === 0 && ts && ts.texts === 1 && !ts.error, `--trace plays the whole match, then draws (${r.stdout.slice(0, 300)})`);
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--trace', 'game', '--at', '0', '--json'], { encoding: 'utf8' });
+      fs.rmSync(path.join(pv, 'preview'), { recursive: true, force: true });
+      j = JSON.parse(r.stdout);
+      ok(j.scenes.some((x) => /after 0 of 4 calls/.test(x.name) && x.texts === 0), '--at 0: before anything happened, nothing drawn');
+      const html2 = (() => { spawnSync(process.execPath, [CLI, 'preview', pv, '--trace', 'game', '--at', '2'], { encoding: 'utf8' }); return fs.readFileSync(path.join(pv, 'preview', 'index.html'), 'utf8'); })();
+      ok(html2.includes('BOUNDARIES 1   WICKETS 0'), '--at 2: the state after the first boundary');
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--trace', 'nope'], { encoding: 'utf8' });
+      ok(r.status !== 0 && /No traces\/nope\.trace/.test(r.stdout + r.stderr), 'a trace that is not there says how to make one');
+      r = spawnSync(process.execPath, [CLI, 'preview', pv, '--at', '2'], { encoding: 'utf8' });
+      ok(r.status !== 0 && /--at N goes with --trace/.test(r.stdout + r.stderr), '--at needs --trace');
+      fs.rmSync(path.join(pv, 'traces'), { recursive: true, force: true });
+      const tpl = path.join(tmp, 'pv-tpl');
+      cli('init', 'pv-tpl', tpl);
+      r = spawnSync(process.execPath, [CLI, 'preview', tpl], { encoding: 'utf8' });
+      ok(r.status !== 0 && /no "overlay": true/.test(r.stdout + r.stderr), 'a feature with no overlay: preview says what it previews');
+      ok(fs.readFileSync(path.join(tpl, '.gitignore'), 'utf8').includes('preview/'), 'a new feature keeps preview/ out of git');
+      const browser = Preview.findBrowser();
+      if (!browser) console.log('  (no Edge or Chrome: preview --shot not checked)');
+      else {
+        fs.cpSync(path.join(ROOT, 'examples', 'corner-tally', 'test', 'preview.lua'), path.join(pv, 'test', 'preview.lua'));
+        const png = path.join(tmp, 'shot.png');
+        r = spawnSync(process.execPath, [CLI, 'preview', pv, '--shot', png], { encoding: 'utf8', timeout: 180000 });
+        const p1 = path.join(tmp, 'shot-1.png');
+        const head = fs.existsSync(p1) ? fs.readFileSync(p1).subarray(0, 24) : Buffer.alloc(0);
+        ok(r.status === 0 && head.subarray(1, 4).toString() === 'PNG' && head.readUInt32BE(16) === 1920 && head.readUInt32BE(20) === 1080, `--shot writes a 1920x1080 PNG per scene (${r.stdout.slice(-200)})`);
+      }
+    }
+  }
+  // ec-feature preview of ui.json: a stand-in game screen (no game files in the repo)
+  {
+    const SP = require('../lib/screen-preview.js');
+    const ScreensL = require('../lib/screens.js');
+    const gx = path.join(tmp, 'fake-xaml');
+    const put = (rel, text) => { const p = path.join(gx, ...rel.split('/')); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); };
+    const NS = 'xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008"';
+    put('resources/fonts.xaml', '<ResourceDictionary ' + NS + '>\n  <FontFamily x:Key="Technor">../Fonts/#Technor, ../Fonts/x.otf#Noto Sans CJK JP,</FontFamily>\n  <FontFamily x:Key="Chorus">../Fonts/#TeXGyreChorus</FontFamily>\n</ResourceDictionary>\n');
+    put('resources/colours_bigant.xaml', '<ResourceDictionary ' + NS + '>\n  <Color x:Key="Blue">#FF0559C3</Color>\n  <SolidColorBrush x:Key="BlueBrush" Color="{StaticResource Blue}"/>\n</ResourceDictionary>\n');
+    put('resources/styles/textstyles_bigant.xaml', '<ResourceDictionary ' + NS + '>\n  <Style TargetType="{x:Type TextBlock}"><Setter Property="FontFamily" Value="{StaticResource Chorus}"/><Setter Property="Foreground" Value="Red"/></Style>\n  <Style x:Key="Display_XL" TargetType="{x:Type TextBlock}"><Setter Property="FontFamily" Value="{StaticResource Technor}"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="40"/><Setter Property="Foreground" Value="White"/></Style>\n  <Style x:Key="Display_M" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource Display_XL}"><Setter Property="FontSize" Value="22"/></Style>\n</ResourceDictionary>\n');
+    put('views/hud/papanel.xaml', '<UserControl x:Class="Workspace.Views.HUD.paPanel" ' + NS + ' xmlns:controls="clr-namespace:Workspace.Controls" d:DesignWidth="1300" d:DesignHeight="140" Visibility="{Binding IsVisible, Converter={StaticResource BooleanToVisibilityConverter}}">\n  <controls:paResolutionScaledViewbox><Grid Width="1300" Height="140"/></controls:paResolutionScaledViewbox>\n</UserControl>\n');
+    put('views/hud/myscreen.xaml', '<UserControl x:Class="Workspace.Views.HUD.MyScreen" ' + NS + ' xmlns:local="clr-namespace:Workspace.Views.HUD" d:DesignWidth="1920" d:DesignHeight="1080">\r\n  <Grid>\r\n    <Grid>\r\n      <Grid.RowDefinitions>\r\n        <RowDefinition Height="0.05*" />\r\n        <RowDefinition Height="0.6*" />\r\n        <RowDefinition Height="0.13*" />\r\n        <RowDefinition Height="0.05*" />\r\n      </Grid.RowDefinitions>\r\n      <local:paPanel DataContext="{Binding Panel}" Grid.Row="1" VerticalAlignment="Bottom" HorizontalAlignment="Center" />\r\n      <TextBlock x:Name="Marker" Grid.Row="2" Text="game" />\r\n    </Grid>\r\n  </Grid>\r\n</UserControl>\r\n');
+    const index = ScreensL.xamlIndex(gx);
+    const line = (extra) => ({ file: 'views/hud/myscreen.xaml', find: '<TextBlock x:Name="Marker"', action: 'before', text: '<TextBlock x:Name="ECLine" Grid.Row="1" DataContext="{Binding Panel}" Text="{Binding EcLine}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,185" FontSize="32"' + extra + '/>\n      ' });
+    const styled = line(' Style="{StaticResource Display_M}"');
+    const tr = SP.applyTracked(fs.readFileSync(path.join(gx, 'views', 'hud', 'myscreen.xaml'), 'utf8'), [styled], 'views/hud/myscreen.xaml');
+    ok(tr.ranges.length === 1 && tr.text.slice(tr.ranges[0][0], tr.ranges[0][1]).startsWith('<TextBlock x:Name="ECLine"') && !tr.text.includes('\r'), 'the edits applied with their ranges (LF), so preview knows what the feature added');
+    ok(SP.color('{StaticResource BlueBrush}', SP.readResources(gx)) === 'rgba(5,89,195,1.000)' && SP.color('#80FFFFFF', new Map()) === 'rgba(255,255,255,0.502)', 'brushes resolve through the game\'s colour keys; #AARRGGBB keeps its alpha');
+    const rs = (edit, data, size = {}) => SP.renderScreen({ xamlRoot: gx, file: 'views/hud/myscreen.xaml', edits: [edit], data, ctrlFile: index.ctrlFile, editedFiles: new Map([['views/hud/myscreen.xaml', true]]), ...size });
+    let o = rs(styled, { Panel: { IsVisible: true, EcLine: 'Live from Pallekele' } });
+    ok(o.yours.length === 1 && o.yours[0].name === 'ECLine' && /Live from Pallekele/.test(o.html) && /Technor/.test(o.html) && /font-size:32px/.test(o.html) && /font-weight:700/.test(o.html), 'the feature\'s line: its scene value, the game\'s style (BasedOn chain) and its own size');
+    ok(/minmax\(0, 0\.0602fr\) minmax\(0, 0\.7229fr\)/.test(o.html), 'star rows that add up to less than 1 share all the height, as in the game');
+    ok(/data-name="paPanel" style="[^"]*width:1300px;height:140px/.test(o.html), 'a game control is outlined at its design size where its grid places it');
+    o = rs(styled, { Panel: { IsVisible: false, EcLine: 'x' } });
+    ok(!/data-name="paPanel"/.test(o.html), 'a control hidden by its own IsVisible is left out');
+    o = rs(styled, { Panel: { IsVisible: true, EcLine: 'x' } }, { width: 2560, height: 1440 });
+    ok(/width:2560px;height:1440px/.test(o.html) && /data-name="paPanel" style="[^"]*width:1733\.33\d*px;height:186\.66\d*px/.test(o.html) && /font-size:32px/.test(o.html), 'at 2560x1440 the screen is in pixels: the game\'s scaled viewbox grows, the feature\'s 32px text does not');
+    o = rs(line(''), { Panel: { IsVisible: true, EcLine: 'x' } });
+    ok(/Chorus/.test(o.html) && /color:red/.test(o.html), 'a TextBlock with no style of its own gets the game\'s default TextBlock style');
+    const own = line('');
+    o = rs({ ...own, text: own.text.replace('/>', '><TextBlock.Style><Style TargetType="TextBlock"/></TextBlock.Style></TextBlock>') }, { Panel: { IsVisible: true, EcLine: 'x' } });
+    ok(o.notes.some((n2) => /ECLine: no font/.test(n2)) && /ec-nofont/.test(o.html), 'a Style of its own with no font: noted, and drawn as the game draws it (no text)');
+    // a stranger's edit cannot put markup or script into the page
+    const hostile = { ...styled, text: '<TextBlock x:Name="EC&quot;&gt;&lt;img src=x onerror=alert(1)&gt;" Grid.Row="1" Text="&lt;script&gt;alert(2)&lt;/script&gt;" TextAlignment="x&quot; onmouseover=&quot;alert(3)" FontFamily="a&apos;;} body{display:none} x{&quot; onclick=&quot;alert(4)" Foreground="red;background:url(http://evil)" Width="10&quot; onfocus=&quot;alert(5)"/>\n      ' };
+    o = rs(hostile, { Panel: { IsVisible: true } });
+    const pageH = require('../lib/preview.js').page({ scenes: [], screenRenders: [{ name: 'h', file: 'f', html: o.html, notes: o.notes, width: 1920, height: 1080 }] });
+    ok(!/<img src=x/.test(pageH) && !/<script>alert/.test(pageH) && !/onmouseover="/.test(pageH) && !/onclick="/.test(pageH) && !/onfocus="/.test(pageH) && !/url\(http/.test(pageH) && !/display:none\} x/.test(pageH), 'a hostile edit cannot add markup, handlers or CSS to the preview page');
+    const nonceM = /script-src 'nonce-([A-Za-z0-9+/=]+)'/.exec(pageH);
+    ok(nonceM && pageH.includes('<script nonce="' + nonceM[1] + '">') && !/script-src[^;]*unsafe-inline/.test(pageH) && (pageH.match(/<script/g) || []).length === 1, 'the page runs only its own script, under a fresh nonce');
+    o = rs(styled, null);
+    ok(/\{EcLine\}/.test(o.html) && /data-name="paPanel"/.test(o.html), 'with no scene values, bindings show their names and every control shows');
+    // the command: a feature made only of UI edits, on the stand-in game
+    if (findLua()) {
+      const pu = path.join(tmp, 'pv-ui');
+      cli('init', 'pv-ui', pu, '--ui');
+      fs.writeFileSync(path.join(pu, 'ui.json'), JSON.stringify({ edits: [styled] }, null, 2));
+      let r = spawnSync(process.execPath, [CLI, 'preview', pu, '--json'], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gx } });
+      let j = null; try { j = JSON.parse(r.stdout); } catch { /* shown below */ }
+      ok(r.status === 0 && j && j.screens.length === 1 && j.screens[0].file === 'views/hud/myscreen.xaml' && !j.screens[0].error, 'preview draws the screen a UI-only feature changes (' + (r.stdout + r.stderr).slice(0, 300) + ')');
+      if (j && j.measured) {
+        const far = { ...styled, text: styled.text.replace('Margin="0,0,0,185"', 'Margin="0,0,0,40"') };
+        fs.writeFileSync(path.join(pu, 'ui.json'), JSON.stringify({ edits: [far] }, null, 2));
+        fs.mkdirSync(path.join(pu, 'test'), { recursive: true });
+        fs.writeFileSync(path.join(pu, 'test', 'preview.lua'), 'screen("shown", function() return { Panel = { IsVisible = true, EcLine = "Live" } } end)\n');
+        r = spawnSync(process.execPath, [CLI, 'preview', pu, '--json'], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gx } });
+        j = JSON.parse(r.stdout);
+        ok(j.findings.some((x) => /ECLine overlaps the game's paPanel/.test(x.text)), 'the browser measures where the feature\'s line landed: on top of the game\'s panel (' + JSON.stringify(j.findings).slice(0, 300) + ')');
+        fs.rmSync(path.join(pu, 'test', 'preview.lua'));
+        r = spawnSync(process.execPath, [CLI, 'preview', pu, '--json'], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: gx } });
+        j = JSON.parse(r.stdout);
+        ok(!j.findings.some((x) => /overlaps/.test(x.text)), 'with no scene values every control counts as shown, so no overlap is claimed');
+      } else console.log('  (no Edge or Chrome: measured screen notes not checked)');
+      r = spawnSync(process.execPath, [CLI, 'preview', pu], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: '' } });
+      ok(/run ec-feature game pull/.test(r.stdout + r.stderr), 'without the game\'s XAML, preview says how to get it');
+    }
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
