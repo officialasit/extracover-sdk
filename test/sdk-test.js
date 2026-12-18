@@ -915,6 +915,11 @@ try {
       const onlyList = (label) => { const m = src.match(new RegExp(`only\\((?:feature|hooks), \\[([^\\]]+)\\], '${label}'\\)`)); return m ? m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort() : null; };
       ok(JSON.stringify(Object.keys(fSchema.properties).sort()) === JSON.stringify(onlyList('feature.json')), `feature.schema.json has exactly the fields feature.json may have (${onlyList('feature.json')})`);
       ok(JSON.stringify(Object.keys(hSchema.properties).sort()) === JSON.stringify(onlyList('hooks.json')), `hooks.schema.json has exactly the fields hooks.json may have (${onlyList('hooks.json')})`);
+      const inner = (v) => { const m = src.match(new RegExp(`only\\(${v}, \\[([^\\]]+)\\], where\\)`)); return m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort(); };
+      ok(JSON.stringify(Object.keys(hSchema.definitions.hook.properties).sort()) === JSON.stringify(inner('h')) && JSON.stringify(Object.keys(hSchema.definitions.lineHook.properties).sort()) === JSON.stringify(inner('l')), `and a hook and a line hook exactly their fields (${inner('h')})`);
+      const F = require('../lib/format.js');
+      ok(JSON.stringify(hSchema.properties.moments.items.enum) === JSON.stringify(require('../lib/moments.js').NAMES) && F.INPUT_NAMES.every((k) => new RegExp(fSchema.properties.input.items.pattern).test(k)) && !new RegExp(fSchema.properties.input.items.pattern).test('start')
+        && hSchema.definitions.hook.properties.max.maximum === F.HOLD_MAX.max && hSchema.definitions.hook.properties.max.minimum === F.HOLD_MAX.min, 'and the same moments, input names and hold limits');
       // a small validator for what these schemas use
       const validate = (schema, root, v, at = '$') => {
         const errs = [];
@@ -996,6 +1001,58 @@ try {
       const bMo = cli('check', pMo);
       ok(bMo.status !== 0 && /"sixer" is not a moment/.test(bMo.stdout) && /each moment once/.test(bMo.stdout), 'check refuses an unknown moment and a repeated one');
       ok(require('../lib/moments.js').NAMES.length === 16 && require('../lib/capabilities.js').KNOWN.has('moments'), 'sixteen moments; capability moments');
+    }
+
+    // hold hooks: the game kept in a step, with Extra Cover's limit
+    {
+      const pH = path.join(tmp, 'pHold');
+      cli('init', 'p-hold', pH);
+      const hook = { target: 'ExampleHud.update', when: 'before', call: 'hold', event: 'walkOff', max: 3 };
+      const hooks = (h) => fs.writeFileSync(path.join(pH, 'hooks.json'), JSON.stringify({ file: 'sim/hud/example_hud.lua', hooks: [h] }));
+      hooks(hook);
+      fs.writeFileSync(path.join(pH, 'src', 'feature.lua'), 'local M = {}\nfunction M.hold(name, want) if want == "err" then error("bad") end if want then return "hold" end end\nreturn M\n');
+      fs.writeFileSync(path.join(pH, 'test', 'feature_test.lua'), [
+        'test("held while it answers hold, and let go", function()',
+        '  local f = load_feature{}',
+        '  expect_eq(f.holding("walkOff", true), true) f.update(1) expect_eq(f.holding("walkOff", true), true)',
+        '  expect_eq(f.holding("walkOff", false), false)',
+        'end)',
+        'test("never past its max, until it has let go once", function()',
+        '  local f = load_feature{}',
+        '  local held = 0',
+        '  for _ = 1, 20 do if f.holding("walkOff", true) then held = held + 1 end f.update(0.5) end',
+        '  expect_eq(held, 6)',
+        '  expect(table.concat(f.log, "|"):find("let go at its limit of 3 s", 1, true))',
+        '  f.holding("walkOff", false) expect_eq(f.holding("walkOff", true), true)',
+        'end)',
+        'test("a new match holds from its own start; an error lets go", function()',
+        '  local f = load_feature{}',
+        '  for _ = 1, 5 do f.holding("walkOff", true) f.update(0.5) end',
+        '  f.update(60) expect_eq(f.holding("walkOff", true), true)',
+        '  expect_eq(f.holding("walkOff", "err"), false) expect_eq(f.errors(), 1)',
+        '  expect(not pcall(f.holding, "other"), "a hold hooks.json does not name")',
+        'end)',
+      ].join('\n'));
+      const cH = cli('check', pH);
+      ok(cH.status === 0 && /hold on ExampleHud\.update \(walkOff, at most 3 s\): the review checks it lets go by itself/.test(cH.stdout), `check takes a hold hook and notes it for the review (${cH.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      const tH = cli('test', pH);
+      ok(tH.status === 0 && /3 passed, 0 failed/.test(tH.stdout), `f.holding follows Extra Cover's limit (${tH.stdout.trim().split('\n').slice(-4).join(' | ')} ${tH.stderr})`);
+      for (const [h, why] of [[{ ...hook, max: undefined }, /has max, its limit in seconds \(0\.5-60\)/], [{ ...hook, max: 61 }, /has max, its limit/], [{ ...hook, when: 'after' }, /a hold hook runs "before"/], [{ ...hook, call: 'prefix' }, /only a hold hook has max/]]) {
+        hooks(h);
+        const r = cli('check', pH);
+        ok(r.status !== 0 && why.test(r.stdout), `check refuses a bad hold (${why})`);
+      }
+    }
+
+    // every kind of call Extra Cover traces is one the SDK reads and replays
+    {
+      const T = require('../lib/trace.js');
+      const kinds = ['reset', 'event', 'gameEvent', 'moment', 'input', 'release', 'prefix', 'postfix', 'hold', 'line'];
+      const text = ['{ trace = 1, id = "kinds", version = "1.0.0" }', ...kinds.map((k, i) => `{ seq = ${i + 1}, t = ${i}.0, call = "${k}", name = "x", args = { n = 0 } }`), ''].join('\n');
+      let why = ''; try { T.parse(text); } catch (e) { why = e.message; }
+      ok(!why, `a trace with every kind of call is read (${why})`);
+      const run = fs.readFileSync(path.join(__dirname, '..', 'mock', 'runner.lua'), 'utf8');
+      ok(kinds.every((k) => run.includes(`r.call == "${k}"`)), 'and replayed');
     }
 
     // ctx.match: a plain copy of the score and players

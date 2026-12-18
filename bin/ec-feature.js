@@ -209,6 +209,7 @@ function inspect(dir) {
   if (recipe.sounds) reviewNotes.unshift(`sounds: ${Object.keys(recipe.sounds).join(', ')}: own sounds, played in matches in place of the local multiplayer side-swap sounds: the review listens to every one`);
   if (recipe.images) reviewNotes.unshift('images: canvas.image shows the game\'s own UI textures by name or pictures it made: the review checks every picture it shows');
   if (recipe.controls && Object.values(recipe.controls).some((c) => c.type === 'text')) reviewNotes.unshift('controls: a text box: text the player types reaches the code: the review checks it is shown or compared, never used as code, a path or a pattern');
+  for (const h of [recipe, ...(recipe.more || [])].flatMap((p) => p.hooks || []).filter((x) => x.call === 'hold')) reviewNotes.unshift(`hold on ${h.target} (${h.event}, at most ${h.max} s): the review checks it lets go by itself long before that, what the player sees meanwhile, and that the function only waits`);
   if (recipe.match) reviewNotes.unshift('ctx.match: reads the score and the players: the review checks it copes with any value being nil');
   if (recipe.moments) reviewNotes.unshift(`moments: ${recipe.moments.join(', ')}: what it does at each moment is plain to the player (it gets no game object, so it can keep none)`);
   if (recipe.input) reviewNotes.unshift(`input: ${recipe.input.join(', ')}: react to keys or controller buttons during matches: the review checks what each does is plain to the player and does not get in the way of the game's own use of it`);
@@ -557,7 +558,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,
     // how each hook calls the feature, for f.match: where it runs, whether it resets first
     `  runsIn = ${luaString(r.recipe.runsIn || 'offline')},`,
-    `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true} }`).join(', ')} },`,
+    `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true}${h.call === 'hold' ? `, max = ${h.max}` : ''} }`).join(', ')} },`,
     `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
     `  tests = { ${names.map((n) => luaString(n)).join(', ')} },`,
     `  lifecycle = ${lifecycle ? 'true' : 'false'},`,

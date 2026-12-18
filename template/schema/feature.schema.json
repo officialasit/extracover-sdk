@@ -50,9 +50,9 @@
     "debug": { "type": "boolean", "description": "Gives ctx.debug: a panel in developer mode." },
     "match": { "type": "boolean", "description": "Gives ctx.match.get(): the score and players." },
     "input": {
-      "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
-      "items": { "type": "string", "pattern": "^([a-z0-9]|F([1-9]|1[0-2])|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3)$" },
-      "description": "Keys and buttons for onInput and ctx.input.down. Never start."
+      "type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^([a-z0-9]|F([1-9]|1[0-2])|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|dpad-(up|down|left|right)|[lr]joy-[xy])$" },
+      "description": "Keys, buttons and sticks for onInput, onRelease, ctx.input.down and ctx.input.axis. Never start."
     },
     "fast": { "type": "boolean", "description": "Keep the JIT: only for bounded heavy loops." }
   }

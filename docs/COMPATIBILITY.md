@@ -44,6 +44,7 @@ instead of loading it.
 | Own sounds (`sounds`) | Stable | heard |
 | UI edits (`ui.json`), `props`, `ctx.ui` | Stable | a line of text on a pre-match screen |
 | Match moments (`moments`, `onMoment`) | Experimental | |
+| `hold` hooks | Experimental | |
 | `input`: keyboard keys | Experimental | |
 | `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
 | `writes` / `ctx.game.set` | Experimental | |

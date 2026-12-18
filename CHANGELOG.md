@@ -57,6 +57,10 @@ All notable changes to the Extra Cover SDK. The format follows
   wicket, ballDead, over, matchEnd and more). Extra Cover links each to the
   game's events and follows them through game updates; nothing from the game
   comes with a moment. Tests: `f.moment(name)`. Capability `moments`. Not yet
+- **`hold` hooks**: keep the game in a step while your own sequence runs.
+  `hold(name, ...)` answers `"hold"`, or nothing to let the game go. `max`
+  (0.5-60 seconds, required) is Extra Cover's limit, so a mistake can never
+  freeze a match. Tests: `f.holding(name, ...)`. Capability `holds`. Not yet
   seen in a match.
 
 ## [0.3.0] - 2026-12-18

@@ -45,6 +45,7 @@ safely beside every other mod.
 | Run as the game runs, or when a function is called | `update` and `event` hooks | [template](template/) |
 | React to match moments (a boundary, a wicket, a delivery) | `moments` in `hooks.json`, `onMoment`; `events` and `onGameEvent` when you need what the game passes | [boundary-tally](examples/boundary-tally/) |
 | Change what the game does: new arguments, skip a function, replace its result | `prefix` and `postfix` hooks | [steady-hands](examples/steady-hands/) |
+| Keep the game in a step for a few seconds | a `hold` hook, with its own limit | [format](docs/FORMAT.md#holding-the-game-in-a-step) |
 | Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
 | Settings players can change in Extra Cover, even while the game runs (slider, switch, list, text, colour) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |

@@ -109,8 +109,9 @@ Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI e
 |---|---|
 | `target` | `Name.fn`, up to four parts (`[A-Za-z_][A-Za-z0-9_]{0,47}` each, no Lua keywords), or one name for a function of the file itself (`function setupWeather(` at the top level, never a `local function`). Defined exactly once in its file. |
 | `when` | `"before"` or `"after"` the game's function. |
-| `call` | `"update"`, `"event"`, `"prefix"` (needs `before`) or `"postfix"` (needs `after`). |
-| `event` | Required for `event`, `prefix`, `postfix`; absent for `update`. `^[A-Za-z][A-Za-z0-9]{0,31}$`. |
+| `call` | `"update"`, `"event"`, `"prefix"` (needs `before`), `"postfix"` (needs `after`) or `"hold"` (needs `before` and `max`). |
+| `max` | Only for `hold`, and required there: the longest it may keep the game, 0.5-60 seconds. Extra Cover's limit, whatever the feature answers. |
+| `event` | Required for `event`, `prefix`, `postfix`, `hold`; absent for `update`. `^[A-Za-z][A-Za-z0-9]{0,31}$`. |
 | `reset` | Optional `true`: call `reset()` before this hook. |
 | `optional` | Optional `true`: the feature works without this hook. If the game no longer has the function, the hook is left out and the feature still installs; and 25 errors from this hook switch off only this hook until the next reset. |
 | `runsIn` | Optional `"anywhere"`: this hook also runs outside an ordinary offline match, in menus and while a match is set up (before Extra Cover knows what kind of match it is). If the hook changes play, ask `ctx.offline(matchInData)` first. Such a hook runs in every mode, online, ranked and co-op included, and players are told so. |
@@ -165,6 +166,7 @@ game file: a file a HUD pack or another feature changes is refused. Details:
 | `onInput(name)` | Each press of a key or button in `input`, during a match (read once a frame). |
 | `onRelease(name)` | Each time one of them is let go. Optional. |
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
+| `hold(name, ...)` | From a `hold` hook, each time the game would run the function. |
 | `postfix(name, results, ...)` | From a `postfix` hook. `results` is a copy with `results.n`. |
 | `line(name, ...)` | From a line hook: its `event`, then its `locals` in order. |
 | `reset()` | Before a hook marked `reset`, and at each new match for a feature with `events`. |
@@ -174,7 +176,7 @@ With `runsIn` `"offline"` (default), only `setup` runs outside ordinary
 offline matches: nothing else is called online, ranked, co-op, in nets or
 tutorials.
 
-### Answers from prefix, postfix and line
+### Answers from prefix, postfix, hold and line
 
 | From | Return | Effect |
 |---|---|---|
@@ -183,6 +185,8 @@ tutorials.
 | `prefix` | `"skip", r1, ...` | It does not run; the call returns these. |
 | `postfix` | nothing | Its results stand. |
 | `postfix` | `"replace", r1, ...` | The call returns these. |
+| `hold` | nothing | The game function runs: the game goes on. |
+| `hold` | `"hold"` | It does not run and the call returns nothing, until the hook's `max`. After that it runs until `hold` has answered nothing once. |
 | `line` | nothing | The game carries on. |
 | `line` | `"set", v1, ...` | The line hook's locals get these values, in order (as many as given). |
 | `line` | `"return", r1, ...` | Only with `canReturn`: the function returns these now. |
@@ -328,6 +332,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.module`, `f.ctx`, `f.log` | The module, its ctx, the lines it logged. |
 | `f.update(dt, ...)`, `f.event(name, ...)`, `f.moment(name)` (a moment in `moments`), `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. `f.reset()` also puts back what `ctx.game.set` wrote, frees pictures and clears the error count and a switch-off after errors, as Extra Cover does. When every hook calling this way (for `f.event`, with this event) has `reset: true`, the call resets first. |
 | `f.match{ offline = false }` | Leave the ordinary offline match tests start in (a menu, an online, ranked or co-op match, nets…). Then, as in the game, only calls from hooks with `runsIn: "anywhere"` reach the feature (unless `feature.json` says `"runsIn": "anywhere"`), what `ctx.game.set` wrote goes back at the next call (in the game, the next frame), and a reset that comes meanwhile waits for the next call that may act. `f.match{ offline = true }` comes back. |
+| `f.holding(name, ...)` | Calls `hold` as the game would: `true` while the game is held, `false` when it goes on, the hook's `max` included (time is the `dt` you pass `f.update`). `f.hold` is for buttons. |
 | `f.prefix(name, ...)`, `f.postfix(name, results, ...)`, `f.line(name, ...)` | The answer Extra Cover would act on, or nothing. For `f.line`, pass the locals in `hooks.json` order; `"return"` counts only for a line hook with `canReturn`. |
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...}, images = {...} }` as drawn (an image has `texture` (a name) or `picture`, and `x`, `y`, `w`, `h`, `alpha`) (needs `"overlay": true`). |

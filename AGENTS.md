@@ -59,6 +59,7 @@ says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
 | Know when something happens (a call it can hook) | an `event` hook, `reset` on the match start | the template |
 | React to a match moment | `moments` in hooks.json, `onMoment` (nothing from the game to keep); `events`/`onGameEvent` only when you need what the game passes | boundary-tally |
 | Change a function's arguments or skip it | a `prefix` hook | steady-hands |
+| Keep the game in a step for a few seconds | a `hold` hook with `max` (never a `prefix` that keeps answering `"skip"`); `f.holding` in tests | docs/FORMAT.md |
 | Change what a function returns | a `postfix` hook | steady-hands |
 | Act in the middle of a function, in a `local function`, or flip a flag the game sets | a line hook (`lines` in hooks.json, `line(name, ...)`); `canReturn` only if it must end the function; `check` prints where it landed | extra-reviews |
 | Hooks in more than one game file | `more` in hooks.json | over-pace |
