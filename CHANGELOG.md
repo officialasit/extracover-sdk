@@ -47,6 +47,11 @@ All notable changes to the Extra Cover SDK. The format follows
   publishing. `check --json` and `submit` carry `tiers` (stable, experimental,
   developer). The tiers live in `lib/capabilities.js` beside the list, the same
   file as Extra Cover's.
+- **Editor help for `feature.json` and `hooks.json`**: JSON Schemas in
+  `template/schema/`, copied into every new feature with a
+  `.vscode/settings.json` that uses them, so VS Code completes fields and
+  marks mistakes as you type. A test holds the schemas to the validator's
+  fields and every example to the schemas.
 
 ## [0.3.0] - 2026-12-18
 
