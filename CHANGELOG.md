@@ -7,6 +7,13 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **`canvas.image` crops and tints**: `crop = { u0, v0, u1, v1 }` draws one
+  cell of an image sheet, `colour = { r, g, b }` tints the picture. The same
+  calls Extra Sledging's wheel makes in game; a bad crop draws nothing and
+  says why. `preview` draws both.
+
 ## [0.3.0] - 2026-12-18
 
 Preview without the game, a self-check for porting a mod, and fixes.

@@ -118,8 +118,9 @@ not the game's:
   a similar system font at the size the game uses (about 0.6 of the row
   height for `small` and `medium`).
 - **Game textures**: `canvas.image("Name", ...)` shows a labelled outline of
-  its size. The SDK never reads the game's art. Pictures your feature makes
-  (`ctx.pictures`) are drawn from their own pixels, up to 512x512.
+  its size (with its cell, and shaded in its tint, when it has them). The SDK never reads the game's art. Pictures your feature makes
+  (`ctx.pictures`) are drawn from their own pixels, up to 512x512, cropped and
+  tinted as asked.
 - **The background** is a plain stand-in unless you pass `--background`.
 - **Screens**: the game's own controls are outlines, not drawn (their
   templates and animations are the game's code); fonts are the nearest

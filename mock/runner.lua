@@ -780,7 +780,7 @@ local function load_feature(opts)
 	function f.errors() return errors end
 	-- f.draw(dt): calls draw(canvas, dt) as each frame does and returns what it
 	-- drew: { boxes = { {x, y, w, h, colour}, ... }, texts = { {x, y, text, size, align, width, colour}, ... },
-	-- images = { {texture or picture, x, y, w, h, alpha}, ... } }, with Extra Cover's caps (64 boxes,
+	-- images = { {texture or picture, x, y, w, h, alpha, crop, colour}, ... } }, with Extra Cover's caps (64 boxes,
 	-- 32 texts, 120 characters, 16 images) and clamping.
 	-- The canvas does nothing outside draw(), as in the game.
 	local frame
@@ -825,6 +825,17 @@ local function load_feature(opts)
 			entry = { picture = src }
 		end
 		if type(opts) ~= "table" then opts = {} end
+		-- opts.crop = { u0, v0, u1, v1 }: one cell of an image sheet (0-1, top
+		-- left to bottom right); a bad one draws nothing and says why, as in
+		-- Extra Cover. opts.colour = { r, g, b } tints the picture.
+		if opts.crop ~= nil then
+			local c = opts.crop
+			if type(c) ~= "table" then return false, "crop is { u0, v0, u1, v1 }" end
+			local u0, v0, u1, v1 = tonumber(c[1]), tonumber(c[2]), tonumber(c[3]), tonumber(c[4])
+			if not (u0 and v0 and u1 and v1) or u0 < 0 or v0 < 0 or u1 > 1 or v1 > 1 or u1 <= u0 or v1 <= v0 then return false, "crop is { u0, v0, u1, v1 }, each 0-1, u0 < u1 and v0 < v1" end
+			entry.crop = { u0, v0, u1, v1 }
+		end
+		if opts.colour ~= nil then local c = rgba(opts.colour) entry.colour = { c[1], c[2], c[3] } end
 		entry.x, entry.y, entry.w, entry.h = n(x, -1920, 3840, 0), n(y, -1080, 2160, 0), n(w, 0, 3840, 0), n(h, 0, 2160, 0)
 		entry.alpha = n(opts.alpha, 0, 1, 1)
 		frame.images[#frame.images + 1] = entry
@@ -1049,7 +1060,7 @@ if cfg.preview then
 			if drew then
 				res.boxes, res.texts = drew.boxes, drew.texts
 				for _, im in ipairs(drew.images) do
-					local e = { x = im.x, y = im.y, w = im.w, h = im.h, alpha = im.alpha, texture = im.texture }
+					local e = { x = im.x, y = im.y, w = im.w, h = im.h, alpha = im.alpha, texture = im.texture, crop = im.crop, colour = im.colour }
 					local tex = im.picture and im.picture.picture and im.picture.picture.texture
 					if im.picture then
 						e.picture = true

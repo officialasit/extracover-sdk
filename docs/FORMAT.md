@@ -58,7 +58,17 @@ feature made with `ctx.pictures`:
 ```lua
 canvas.image("BowlingHUD_RightPanel", 1500, 40, 213, 195)        -- the game's own
 canvas.image(logo, 40, 100, 64, 64, { alpha = 0.8 })              -- your picture, once ready
+canvas.image(icons, 800, 500, 96, 96, { crop = { 0.5, 0, 1, 0.5 },  -- one cell of an image sheet
+  colour = { 1, 0.8, 0.2 } })                                      -- tinted gold
 ```
+
+`crop = { u0, v0, u1, v1 }` draws one cell of an image sheet: the part from
+(`u0`, `v0`) to (`u1`, `v1`), each 0 to 1 across the picture from its top
+left, stretched to `w` x `h`. Anything else (numbers out of range or out of
+order) draws nothing and returns `false` with the reason. `colour = { r, g, b }`
+multiplies the picture's colours (white parts take the colour exactly); its
+transparency stays `alpha`. Both are new: an Extra Cover from before them
+would draw the whole picture untinted.
 
 `w` and `h` are the size it is drawn at. A picture may cover boxes and text
 drawn in the same place. `canvas.image` was seen working in game on
