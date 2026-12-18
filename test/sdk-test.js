@@ -826,6 +826,32 @@ try {
       ok(cK.status !== 0 && /"start" is not a key or button/.test(cK.stdout) && /each key once/.test(cK.stdout), 'check refuses start and repeated keys');
     }
 
+    // match moments: names only (lib/moments.js), onMoment with nothing from the game
+    {
+      const pMo = path.join(tmp, 'pMoments');
+      cli('init', 'p-moments', pMo);
+      const fjMo = JSON.parse(fs.readFileSync(path.join(pMo, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(pMo, 'feature.json'), JSON.stringify({ ...fjMo, runsIn: 'anywhere' }));
+      fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['boundary', 'wicket'] }));
+      fs.writeFileSync(path.join(pMo, 'src', 'feature.lua'), 'local M = { seen = {} }\nfunction M.onMoment(name, extra) M.seen[#M.seen + 1] = name .. ":" .. tostring(extra) end\nreturn M\n');
+      fs.writeFileSync(path.join(pMo, 'test', 'feature_test.lua'), [
+        'test("moments", function()',
+        '  local f = load_feature{}',
+        '  f.moment("boundary") f.moment("wicket")',
+        '  expect_eq(table.concat(f.module.seen, ","), "boundary:nil,wicket:nil")',
+        '  expect(not pcall(f.moment, "ball"), "a moment hooks.json does not name is a mistake in the test")',
+        'end)',
+      ].join('\n'));
+      const cMo = cli('check', pMo);
+      ok(cMo.status === 0 && /moments: boundary, wicket: what it does at each moment/.test(cMo.stdout), `check accepts moments on the event file with no hooks, and notes the capability (${cMo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+      const tMo = cli('test', pMo);
+      ok(tMo.status === 0 && /1 passed, 0 failed/.test(tMo.stdout), `f.moment reaches onMoment with nothing from the game (${tMo.stdout.trim().split('\n').slice(-2).join(' | ')} ${tMo.stderr})`);
+      fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['sixer', 'wicket', 'wicket'] }));
+      const bMo = cli('check', pMo);
+      ok(bMo.status !== 0 && /"sixer" is not a moment/.test(bMo.stdout) && /each moment once/.test(bMo.stdout), 'check refuses an unknown moment and a repeated one');
+      ok(require('../lib/moments.js').NAMES.length === 16 && require('../lib/capabilities.js').KNOWN.has('moments'), 'sixteen moments; capability moments');
+    }
+
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');

@@ -43,7 +43,7 @@ safely beside every other mod.
 | Capability | How | Example |
 |---|---|---|
 | Run as the game runs, or when a function is called | `update` and `event` hooks | [template](template/) |
-| React to match moments the game announces (a boundary, a wicket, a delivery) | `events` in `hooks.json`, `onGameEvent` | [boundary-tally](examples/boundary-tally/) |
+| React to match moments (a boundary, a wicket, a delivery) | `moments` in `hooks.json`, `onMoment`; `events` and `onGameEvent` when you need what the game passes | [boundary-tally](examples/boundary-tally/) |
 | Change what the game does: new arguments, skip a function, replace its result | `prefix` and `postfix` hooks | [steady-hands](examples/steady-hands/) |
 | Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
 | Settings players can change in Extra Cover, even while the game runs (slider, switch, list, text, colour) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
