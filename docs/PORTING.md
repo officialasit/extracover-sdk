@@ -7,6 +7,11 @@ hand-installed mod becomes something a feature can do.
 
 ## Before you start
 
+Not sure the mod fits? Run [CAN_IT_PORT.md](CAN_IT_PORT.md) first: a
+fifteen-minute self-check that ends with a clear answer and a list of what
+is missing.
+
+
 You need three things besides the mod's source:
 
 1. **The game's stock files it changes**, from your own game (see
