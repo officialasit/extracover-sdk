@@ -146,6 +146,31 @@ Fields: `innings`, `overs` (completed), `balls` (legal balls this over),
 can be `nil` (a game update can move one), so check before you use them. In
 tests, `f.setMatch{ ... }` sets what it returns.
 
+### A camera shot
+
+With `"camera": true` a feature can show a short shot of its own between
+balls:
+
+```lua
+function M.onMoment(name)
+  if name == "boundary" then wanted = true elseif name == "ballDead" and wanted then
+    wanted = false
+    ctx.camera.shot{ at = { 60, 3, 20 }, look = { 0, 1, 0 }, fov = 30, seconds = 4,
+      to = { at = { 50, 6, 30 } } }                  -- moves there, eased
+  end
+end
+```
+
+Places are in metres: the middle of the pitch is 0, `y` is up. Extra Cover
+allows a shot only while the ball is dead and no replay runs, because
+footwork and fielding follow the camera; the moment the ball is live your shot
+ends and the game's camera is back, with nothing to undo. `shot` answers
+`true`, or `false` and the reason (try again at the next dead ball).
+`ctx.camera.stop()` hands back early. Keep shots short and clear of players
+and stands, and never over a scene the game is showing. In tests, `f.camera()`
+says what the picture shows and `f.ballDead(false)` sends the ball live. Not
+yet seen in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+
 ### Keys and buttons
 
 A feature can react to up to 12 keys, controller buttons and sticks, named

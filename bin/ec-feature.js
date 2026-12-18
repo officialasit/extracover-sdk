@@ -57,6 +57,7 @@ const { spawnSync } = require('child_process');
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
 const Caps = require('../lib/capabilities.js');
+const Format = require('../lib/format.js');
 const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024, fixtures: 4 * 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
@@ -210,6 +211,7 @@ function inspect(dir) {
   if (recipe.images) reviewNotes.unshift('images: canvas.image shows the game\'s own UI textures by name or pictures it made: the review checks every picture it shows');
   if (recipe.controls && Object.values(recipe.controls).some((c) => c.type === 'text')) reviewNotes.unshift('controls: a text box: text the player types reaches the code: the review checks it is shown or compared, never used as code, a path or a pattern');
   for (const h of [recipe, ...(recipe.more || [])].flatMap((p) => p.hooks || []).filter((x) => x.call === 'hold')) reviewNotes.unshift(`hold on ${h.target} (${h.event}, at most ${h.max} s): the review checks it lets go by itself long before that, what the player sees meanwhile, and that the function only waits`);
+  if (recipe.camera) reviewNotes.unshift('ctx.camera: moves the camera while the ball is dead, at most 10 s: the review checks each shot is short, clear of players and stands, and never replaces a scene the game is showing');
   if (recipe.match) reviewNotes.unshift('ctx.match: reads the score and the players: the review checks it copes with any value being nil');
   if (recipe.moments) reviewNotes.unshift(`moments: ${recipe.moments.join(', ')}: what it does at each moment is plain to the player (it gets no game object, so it can keep none)`);
   if (recipe.input) reviewNotes.unshift(`input: ${recipe.input.join(', ')}: react to keys or controller buttons during matches: the review checks what each does is plain to the player and does not get in the way of the game's own use of it`);
@@ -550,6 +552,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
     `  moments = { ${(r.recipe.moments || []).map((k) => luaString(k)).join(', ')} },`,
     `  match = ${r.recipe.match ? 'true' : 'false'},`,
+    `  camera = ${r.recipe.camera ? `{ ${Object.entries(Format.CAMERA).map(([k, v]) => `${k} = ${v}`).join(', ')} }` : 'nil'},`,
     `  imagesWanted = ${r.recipe.images ? 'true' : 'false'},`,
     // the controls, as Extra Cover checks a live change (f.setSettings)
     `  controls = { ${Object.entries(r.recipe.controls || {}).map(([k, c]) => `${k} = { kind = ${luaString(typeof (r.recipe.settings || {})[k] === 'number' ? 'number' : typeof (r.recipe.settings || {})[k] === 'boolean' ? 'toggle' : c.type || 'choice')}${c.min !== undefined ? `, min = ${luaValue(c.min)}, max = ${luaValue(c.max)}` : ''}${c.choices ? `, choices = { ${c.choices.map((v) => luaString(v)).join(', ')} }` : ''}${c.maxLength ? `, maxLength = ${c.maxLength}` : ''} }`).join(', ')} },`,

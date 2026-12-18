@@ -12,6 +12,7 @@
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
 ---@field match? { get: fun(): ExtraCoverMatch|nil }  Only with "match": true: a plain copy of the score and players (nil outside a match).
+---@field camera? { shot: fun(shot: { at: number[], look: number[], fov?: number, seconds: number, to?: { at?: number[], look?: number[], fov?: number } }): (boolean, string?), stop: fun(), active: (fun(): boolean), free: (fun(): boolean) }  Only with "camera": true: a short shot while the ball is dead. Metres, the middle of the pitch at 0, y up.
 ---@field input? { down: fun(name: string): boolean, axis: fun(name: string): number }  Only with "input" in feature.json: whether one of its keys or buttons is held, and a stick's position or a trigger's pressure (-1 to 1, as of the last frame of a match).
 ---@field sound? ExtraCoverSound  With "sound": true (the game's sounds) or "sounds" (your own) in feature.json.
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.

@@ -9,6 +9,10 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **`ctx.camera`** (`"camera": true`): a short camera shot while the ball is
+  dead, still or moving, at most 10 seconds. The ball going live hands the
+  camera back that frame. Tests: `f.camera()`, `f.ballDead(false)`. Not yet
+  seen in a match.
 - **The D-pad, releases and the sticks** in `input`: `dpad-up` ...
   `dpad-right` are buttons, `ljoy-x` ... `rjoy-y` are stick values for the new
   `ctx.input.axis(name)`, and `l2`/`r2` also give their pressure. Let-go

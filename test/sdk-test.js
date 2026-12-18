@@ -1055,6 +1055,39 @@ try {
       ok(kinds.every((k) => run.includes(`r.call == "${k}"`)), 'and replayed');
     }
 
+    // ctx.camera: a short shot while the ball is dead
+    {
+      const pC = path.join(tmp, 'pCamera');
+      cli('init', 'p-camera', pC);
+      const fj = JSON.parse(fs.readFileSync(path.join(pC, 'feature.json'), 'utf8'));
+      const set = (v) => fs.writeFileSync(path.join(pC, 'feature.json'), JSON.stringify({ ...fj, camera: v }));
+      set(true);
+      fs.writeFileSync(path.join(pC, 'hooks.json'), JSON.stringify({ file: 'sim/universe/universe.lua', hooks: [] }));
+      fs.writeFileSync(path.join(pC, 'src', 'feature.lua'), 'local M = {}\nfunction M.setup(ctx) M.cam = ctx.camera end\nreturn M\n');
+      fs.writeFileSync(path.join(pC, 'test', 'feature_test.lua'), [
+        'local S = { at = { 30, 2, 0 }, look = { 0, 1, 0 }, fov = 30, seconds = 2, to = { at = { 10, 2, 0 }, fov = 50 } }',
+        'test("a shot moves, then the game has its camera back", function()',
+        '  local f = load_feature{} expect_eq(f.camera(), nil)',
+        '  expect_eq(f.module.cam.shot(S), true) expect_eq(f.camera().at[1], 30)',
+        '  f.update(1) expect_near(f.camera().at[1], 20, 1e-9) expect_near(f.camera().fov, 40, 1e-9)',
+        '  f.update(1.1) expect_eq(f.camera(), nil) expect_eq(f.module.cam.active(), false)',
+        'end)',
+        'test("never in play, online, or with bad numbers", function()',
+        '  local f = load_feature{} f.module.cam.shot(S) f.ballDead(false) expect_eq(f.camera(), nil)',
+        '  local ok, why = f.module.cam.shot(S) expect_eq(ok, false) expect(why:find("in play"))',
+        '  f.ballDead(true) f.match{ offline = false } expect_eq((f.module.cam.shot(S)), false) f.match{ offline = true }',
+        '  expect_eq((f.module.cam.shot{ at = { 0 / 0, 2, 0 }, look = { 0, 1, 0 }, seconds = 2 }), false)',
+        '  expect_eq((f.module.cam.shot{ at = { 30, 2, 0 }, look = { 0, 1, 0 }, seconds = 60 }), false)',
+        '  f.module.cam.shot(S) f.reset() expect_eq(f.camera(), nil)',
+        'end)',
+      ].join('\n'));
+      const cC = cli('check', pC), tC = cli('test', pC);
+      ok(cC.status === 0 && /ctx\.camera: moves the camera while the ball is dead/.test(cC.stdout) && /Experimental[^\n]*camera/.test(cC.stdout), `check takes camera, notes it and its tier (${cC.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(tC.status === 0 && /2 passed, 0 failed/.test(tC.stdout), `ctx.camera in tests follows Extra Cover's rules (${tC.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tC.stderr})`);
+      set('yes');
+      ok(/camera: true or false/.test(cli('check', pC).stdout), 'camera is true or false');
+    }
+
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');
