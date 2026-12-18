@@ -1,0 +1,18 @@
+{
+  "id": "quick-wheel",
+  "name": "Quick Wheel",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Hold L1 to open a four-option wheel, point the right stick at an option, let go to pick it. Shows the pick; changes nothing in the game.",
+  "runsIn": "anywhere",
+  "settings": { "up": "Cheer", "right": "Wave", "down": "Clap", "left": "Salute", "invertY": false },
+  "controls": {
+    "up": { "label": "Top option", "type": "text", "maxLength": 12 },
+    "right": { "label": "Right option", "type": "text", "maxLength": 12 },
+    "down": { "label": "Bottom option", "type": "text", "maxLength": 12 },
+    "left": { "label": "Left option", "type": "text", "maxLength": 12 },
+    "invertY": { "label": "Invert stick up/down" }
+  },
+  "overlay": true,
+  "input": ["l1", "rjoy-x", "rjoy-y"]
+}

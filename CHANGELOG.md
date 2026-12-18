@@ -15,6 +15,8 @@ All notable changes to the Extra Cover SDK. The format follows
   buttons reach the new, optional `onRelease(name)`. Up to 12 names (was 8).
   Tests: `f.release(name)`, `f.axis(name, v)`. Names are the game's own; not
   yet seen in game.
+- **`examples/quick-wheel`**: hold L1 for a four-option wheel, pick with the
+  right stick, let go to choose.
 - **`canvas.image` crops and tints**: `crop = { u0, v0, u1, v1 }` draws one
   cell of an image sheet, `colour = { r, g, b }` tints the picture. The same
   calls Extra Sledging's wheel makes in game; a bad crop draws nothing and

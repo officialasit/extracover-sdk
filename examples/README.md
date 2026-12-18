@@ -15,6 +15,7 @@ Small, complete features. Each passes `ec-feature check` and
 | [pitch-tips](pitch-tips/) | Modules (`src/<name>.lua`, `use`), data files (`data/`, `ctx.data`) and a folder of its own (`files`) |
 | [extra-reviews](extra-reviews/) | Changing one value in the middle of a game function (`lines`, `line(name, ...)`): DRS reviews per innings, on a function of the file itself |
 | [chant-control](chant-control/) | Changing game fields (`writes`, `ctx.game.set`), an `optional` hook, the debug panel (`debug`), a list (`controls`) |
+| [quick-wheel](quick-wheel/) | A hold-to-open menu from the pad (`input`): a button's release (`onRelease`), the right stick (`ctx.input.axis`), text boxes (`controls`) |
 | [boundary-bells](boundary-bells/) | Your own sounds (`sounds`), replacing a game sound (`prefix` with `"skip"`), an `optional` hook in a second file |
 
 Every game file, function, field, event and XAML text in the examples is the
