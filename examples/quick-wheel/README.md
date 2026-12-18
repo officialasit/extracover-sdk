@@ -4,6 +4,9 @@ Hold **L1** to open a four-option wheel, point the **right stick** at an
 option, let go of L1 to pick it. A short toast shows the pick. It changes
 nothing in the game: copy it as the start of a menu of your own.
 
+The wheel and the toast are the SDK's `ui` library module (`src/ui.lua`, added
+with `ec-feature add ui`); `src/feature.lua` is only this feature's own part.
+
 Shows:
 
 - **Releases**: `onRelease("l1")` closes the wheel and picks.

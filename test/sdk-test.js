@@ -1513,8 +1513,8 @@ try {
     ok(cli('add', 'timers', lp).status === 0 && !/Note: src\/timers/.test(cli('check', lp).stdout), 'add again updates it');
     fs.writeFileSync(path.join(lp, 'src', 'bus.lua'), 'return {}\n');
     ok(cli('add', 'bus', lp).status !== 0 && fs.readFileSync(path.join(lp, 'src', 'bus.lua'), 'utf8') === 'return {}\n', 'add never overwrites the author\'s own file of that name');
-    const ulp = path.join(tmp, 'lib-ui');
-    cli('init', 'lib-ui', ulp, '--ui');
+    const ulp = path.join(tmp, 'lib-uionly');
+    cli('init', 'lib-uionly', ulp, '--ui');
     ok(cli('add', 'timers', ulp).status !== 0 && !fs.existsSync(path.join(ulp, 'src')), 'add refuses a feature made only of UI edits');
     const linked = path.join(tmp, 'lib-linked');
     cli('init', 'lib-linked', linked);

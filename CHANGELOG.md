@@ -9,6 +9,9 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **`ui` in the library** (`ec-feature add ui`): toasts that queue, a four-way
+  wheel for a stick, and eased movement, drawn on the overlay. Quick Wheel
+  uses it.
 - **`ctx.time`** (`"time": true`): slow motion while the ball is dead, at most
   5 seconds, offline features only. Extra Cover always puts the speed back.
   Tests: `f.speed()`. Not yet seen in a match.

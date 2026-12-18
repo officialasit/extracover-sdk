@@ -18,6 +18,7 @@ file.
 | `timers` | Something after a delay, or every few seconds, on the game's time (`dt`) |
 | `saved` | Saved values with a version, so a new release can convert an older one's data (`ctx.store`) |
 | `bus` | Messages between the parts of one large feature |
+| `ui` | Short messages, a four-way wheel for a stick, and eased movement, drawn on the overlay (`examples/quick-wheel`) |
 
 `ec-feature add <module>` again replaces your copy with the SDK's current one.
 `check` notes a copy that differs from the library's (you changed it, or the
