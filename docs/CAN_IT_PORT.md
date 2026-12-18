@@ -75,6 +75,7 @@ port's `DESIGN.md`.
 | Draws its own HUD from Lua **during a match** (boxes, text, the game's UI textures, a cell of an image sheet, a tint) | `overlay` + `draw(canvas, dt)`, `images` for pictures (`crop`, `colour`) |
 | Puts its own values on one of the game's screens, in or out of a match (a label, a number, a picture) | `props` + `ctx.ui.set`, `ui.json`; a hook with `runsIn: "anywhere"` to reach menu screens |
 | Edits a game screen's XAML | `ui.json` |
+| Reads where players stand, who is batting or bowling, where the ball is | `"players": true`, `ctx.players` (read only) |
 | Reads the score, the players, the teams | `"match": true`, `ctx.match.get()` |
 | Reacts to keys, face and shoulder buttons, the D-pad, presses and releases, **during a match** | `input` + `onInput`, `onRelease` |
 | Reads a stick's position **during a match** (how far a trigger is pressed cannot be read) | `input` (`ljoy-x` ... `rjoy-y`) + `ctx.input.axis` |

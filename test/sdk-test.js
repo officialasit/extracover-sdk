@@ -1108,6 +1108,38 @@ try {
       ok(/camera: true or false/.test(cli('check', pC).stdout), 'camera is true or false');
     }
 
+    // ctx.players: who is on the field and where
+    {
+      const pW = path.join(tmp, 'pWho');
+      cli('init', 'p-who', pW);
+      const fj = JSON.parse(fs.readFileSync(path.join(pW, 'feature.json'), 'utf8'));
+      const set = (x) => fs.writeFileSync(path.join(pW, 'feature.json'), JSON.stringify({ ...fj, overlay: true, camera: true, players: true, ...x }));
+      set({});
+      fs.writeFileSync(path.join(pW, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [], moments: ['ballDead'] }));
+      const code = (x) => fs.writeFileSync(path.join(pW, 'src', 'feature.lua'), `local M, ctx = {}, nil\nfunction M.setup(c) ctx = c M.p = c.players end\nfunction M.onMoment() local b = ctx.players.find("bowler") ${x} ctx.camera.shot{ at = { b.at[1] + 6, 1.8, b.at[3] + 4 }, look = { b.at[1], 1.5, b.at[3] }, seconds = 2 } end\nfunction M.draw(c) for i, p in ipairs(ctx.players.get() or {}) do c.box(900 + p.at[1] * 4, 500 + p.at[3] * 4, 6, 6) end end\nreturn M\n`);
+      code('if not b then return end');
+      fs.writeFileSync(path.join(pW, 'test', 'feature_test.lua'), [
+        'test("copies of who is there", function()',
+        '  local f = load_feature{} local p = f.module.p',
+        '  expect_eq(p.get(), nil) expect_eq(p.find("bowler"), nil) expect_eq(p.ball(), nil)',
+        '  f.setPlayers{ { id = 9, side = "fielding", role = "bowler", at = { 1, 0, 26 } }, { id = 4, side = "batting", role = "striker", at = { 0, 0, -9 } } } f.setBall{ 1, 2, 3 }',
+        '  local l = p.get() expect_eq(#l, 2) expect_eq(l[1].id, 4) l[1].at[1] = 50 expect_eq(p.find("striker").at[1], 0) expect_eq(p.ball().at[2], 2)',
+        '  f.moment("ballDead") expect_eq(f.camera().look[3], 26)',
+        '  expect(not pcall(f.setPlayers, { { id = 1, side = "umpire", at = { 0, 0, 0 } } })) expect(not pcall(f.setPlayers, { { id = 1, side = "batting" } }))',
+        '  f.setPlayers(nil) expect_eq(p.get(), nil)',
+        'end)',
+      ].join('\n'));
+      const cW = cli('check', pW), tW = cli('test', pW), mW = cli('preview', pW, '--match');
+      ok(cW.status === 0 && /ctx\.players: reads who is on the field/.test(cW.stdout) && /Experimental[^\n]*players/.test(cW.stdout), `check takes players, notes it and its tier (${cW.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(tW.status === 0 && /1 passed, 0 failed/.test(tW.stdout), `ctx.players in tests gives copies and refuses a player who could not be (${tW.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tW.stderr})`);
+      ok(/a dot ball[^\n]*draws 13 things, a camera shot of its own/.test(mW.stdout) && /the toss[^\n]*draws nothing/.test(mW.stdout) && /back in the menus: draws nothing/.test(mW.stdout), `the scripted match has two batters and eleven in the field, and nobody outside it (${mW.stdout.split('\n').filter((l) => /^ +\d/.test(l)).join(' | ')})`);
+      code('');
+      fs.writeFileSync(path.join(pW, 'test', 'feature_test.lua'), 'test("nobody there", function() local f = load_feature{} f.moment("ballDead") expect_eq(f.errors(), 0) end)\n');
+      ok(/FAIL nobody there/.test(cli('test', pW).stdout), 'nobody is there until f.setPlayers, so a feature that trusts find() is caught');
+      set({ players: 'yes' });
+      ok(/players: true or false/.test(cli('check', pW).stdout), 'players is true or false');
+    }
+
     // preview --match: a scripted match through one running feature
     {
       const pP = path.join(tmp, 'pPlay');

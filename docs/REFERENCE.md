@@ -55,6 +55,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `debug` | boolean | `true` gives `ctx.debug`, a panel Extra Cover draws while developer mode is on. |
 | `time` | boolean | `true` gives `ctx.time`: slow motion while the ball is dead. Not with `runsIn: "anywhere"`. |
 | `camera` | boolean | `true` gives `ctx.camera`: a short camera shot while the ball is dead. |
+| `players` | boolean | `true` gives `ctx.players`: who is on the field, where they stand, and the ball. |
 | `match` | boolean | `true` gives `ctx.match.get()`, a plain copy of the score and players. |
 | `input` | list | 1-12 keys, buttons or sticks the feature reads during matches: keyboard `a`-`z`, `0`-`9`, `F1`-`F12`; pad `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad-up`, `dpad-down`, `dpad-left`, `dpad-right` (never `start`, the game's pause); sticks `ljoy-x`, `ljoy-y`, `rjoy-x`, `rjoy-y` (values only, no presses). `l2` and `r2` are presses and a pressure. Gives `onInput(name)`, `onRelease(name)`, `ctx.input.down(name)` and `ctx.input.axis(name)`. |
 | `sounds` | object | 1-3 of your own sounds, name → a `.wav` in `data/` (name `^[a-z][a-z0-9_]{0,23}$`, not `sfx…`). Played with `ctx.sound.play(name)` in matches. WAV: 8-32 bit or float, mono/stereo, 8-96 kHz, up to 10 s. |
@@ -213,6 +214,8 @@ always gives the game's own behaviour.
 | `ctx.time.stop()`, `ctx.time.active()` | Normal speed now; whether your slow motion is on. |
 | `ctx.camera.shot{ at, look, fov, seconds, to }` | Only with `"camera": true`. `at` and `look` are `{ x, y, z }` in metres (the middle of the pitch at 0, `y` up; up to 250 m out, 0.3-120 m high), `fov` 5-90 degrees (default 35), `seconds` 0.5-10. `to` (any of `at`, `look`, `fov`) moves there, eased. Returns `true`, or `false` and why. Only while the ball is dead and no replay runs; the ball going live ends it that frame. |
 | `ctx.camera.stop()`, `ctx.camera.active()`, `ctx.camera.free()` | Hand the camera back now; whether your shot is on; whether one may start. |
+| `ctx.players.get()` | Only with `"players": true`. A fresh list of everyone on the field, by id: `id`, `side` (`"batting"` or `"fielding"`), `role` (`"striker"`, `"nonStriker"`, `"bowler"`, `"keeper"` or nil), `name`, `at` `{ x, 0, z }`, `facing` `{ x, z }`. `nil` outside a match; any value but `id`, `side` and `at` may be nil. |
+| `ctx.players.find(role)`, `ctx.players.ball()` | The player with that role, or nil; `{ at = { x, y, z } }` for the ball, or nil. |
 | `ctx.match.get()` | Only with `"match": true`. A fresh table: `innings`, `overs` (completed), `balls` (legal balls this over), `runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`, and `striker`, `nonStriker` (`name`, `runs`, `balls`) and `bowler` (`name`, `overs`, `wickets`, `runs`). `nil` outside a match; any value can be `nil`. Read as the score bar reads it, at most once a frame. |
 | `ctx.input.down(name)` | Only with `input`. Whether that key or button is held, as of the last frame of a match. |
 | `ctx.input.axis(name)` | Only with `input`. A stick's position (`ljoy-x` ... `rjoy-y`, -1 to 1) or a trigger (`l2`, `r2`: 0 or 1, never in between), as of the last frame; 0 for a name `input` does not list. |
@@ -350,6 +353,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.wait(seconds)` | Time passes and none of your hooks is called; `f.update(dt)` passes time and calls your `update`. |
 | `f.speed()` | The game's speed with your slow motion (1 is normal; with `time`). `f.ballDead(false)` sends the ball live. |
 | `f.camera()`, `f.ballDead(dead)` | What the picture shows: `{ at, look, fov }` of your shot, or nil for the game's camera (time is the `dt` you pass `f.update`); the ball dead (how tests start) or, with `false`, live. |
+| `f.setPlayers(list)`, `f.setBall(at)` | Who and what `ctx.players` sees from now on (with `players`); `nil` for nobody, as out of a match. Each player needs `id`, `side` and `at`. |
 | `f.setMatch(m)` | What `ctx.match.get()` returns from now on (copied as Extra Cover copies it). |
 | `f.press(name)`, `f.hold(name, on)` | A press of one of the feature's `input` keys (calls `onInput`, with it held meanwhile); hold or let go of one for `ctx.input.down`. |
 | `f.release(name)`, `f.axis(name, v)` | Let one go (calls `onRelease`); set a stick's or trigger's value for `ctx.input.axis` (clamped to -1..1). |

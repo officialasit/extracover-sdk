@@ -242,6 +242,17 @@ local function load_feature(opts)
 		return o
 	end
 	if cfg.match then ctx.match = { get = function() return matchNow and copyMatch(matchNow) or nil end } end
+	-- ctx.players: copies of what f.setPlayers and f.setBall gave (nil until
+	-- then, as out of a match), each place { x, 0, z } as Extra Cover gives it.
+	local playersNow, ballNow
+	local function copyAll(t) if type(t) ~= "table" then return t end local o = {} for k, v in pairs(t) do o[k] = copyAll(v) end return o end
+	if cfg.players then
+		ctx.players = {
+			get = function() return copyAll(playersNow) end,
+			find = function(role) for _, p in ipairs(playersNow or {}) do if p.role ~= nil and p.role == role then return copyAll(p) end end return nil end,
+			ball = function() return copyAll(ballNow) end,
+		}
+	end
 	-- ctx.colour("#RRGGBB", alpha): a colour setting as canvas takes it (only
 	-- with a colour control, as in Extra Cover).
 	local hasColour = false
@@ -766,6 +777,28 @@ local function load_feature(opts)
 		if not cfg.match then error("f.setMatch: feature.json has no \"match\": true", 2) end
 		matchNow = t
 	end
+	-- f.setPlayers{ { id = 4, side = "batting", role = "striker", name = "...", at = { 0, 0, -9 } }, ... }
+	-- (nil: nobody, as out of a match) and f.setBall{ x, y, z }
+	if cfg.players then
+		local SIDES, ROLES = { batting = true, fielding = true }, { striker = true, nonStriker = true, bowler = true, keeper = true }
+		local function place(p) return type(p) == "table" and type(p[1]) == "number" and type(p[2]) == "number" and type(p[3]) == "number" end
+		function f.setPlayers(list)
+			if list == nil then playersNow = nil return end
+			if type(list) ~= "table" then error("f.setPlayers{ { id, side, role, name, at = { x, 0, z } }, ... }, or nil", 2) end
+			local out = {}
+			for i, p in ipairs(list) do
+				if type(p) ~= "table" or type(p.id) ~= "number" or not SIDES[p.side] or not place(p.at) then error("f.setPlayers: player " .. i .. " needs id (a number), side (\"batting\" or \"fielding\") and at = { x, 0, z }", 2) end
+				if p.role ~= nil and not ROLES[p.role] then error("f.setPlayers: player " .. i .. ": role is \"striker\", \"nonStriker\", \"bowler\", \"keeper\" or nil", 2) end
+				out[i] = copyAll(p) out[i].at[2] = 0
+			end
+			table.sort(out, function(a, b) return a.id < b.id end)
+			playersNow = #out > 0 and out or nil
+		end
+		function f.setBall(at)
+			if at ~= nil and not place(at) then error("f.setBall{ x, y, z }, or nil", 2) end
+			ballNow = at and { at = { at[1], at[2], at[3] } } or nil
+		end
+	end
 	-- f.setSettings{ key = value, ... }: the player changes settings in Extra
 	-- Cover while the game runs. As there, each value is checked against its
 	-- control (one that does not fit is an error here, left out in the game),
@@ -1132,6 +1165,21 @@ end
 -- if the feature raises an error, switches off or is stopped by the time
 -- limit there. Only what the SDK itself knows is driven: never invented game
 -- objects, so a pass here is not a pass in the game, and a failure is a real one.
+-- an ordinary field for the lifecycle check and preview --match: two batters,
+-- the bowler at his mark, the keeper and nine fielders; the ball in his hand
+local function standIn(f, m)
+	if not cfg.players then return end
+	if type(m) ~= "table" or not m.striker then f.setPlayers(nil) f.setBall(nil) return end
+	local n = function(p) return type(p) == "table" and p.name or nil end
+	local l = { { id = 1, side = "batting", role = "striker", name = n(m.striker), at = { 0.5, 0, -9 }, facing = { 0, 1 } },
+		{ id = 2, side = "batting", role = "nonStriker", name = n(m.nonStriker), at = { -1.2, 0, 9 }, facing = { 0, -1 } },
+		{ id = 12, side = "fielding", role = "bowler", name = n(m.bowler), at = { 1, 0, 26 }, facing = { 0, -1 } },
+		{ id = 13, side = "fielding", role = "keeper", name = "K Keeper", at = { 0.3, 0, -21 }, facing = { 0, 1 } } }
+	for i, p in ipairs{ { 4, -20 }, { 24, -12 }, { 26, 14 }, { 14, 30 }, { -16, 30 }, { -26, 10 }, { -24, -14 }, { 48, -38 }, { -50, -34 } } do
+		l[#l + 1] = { id = 13 + i, side = "fielding", name = "Fielder " .. i, at = { p[1], 0, p[2] }, facing = { 0, 1 } }
+	end
+	f.setPlayers(l) f.setBall{ 1, 1.2, 26 }
+end
 local lifeTests = {}
 if cfg.lifecycle then
 	local f
@@ -1151,7 +1199,7 @@ if cfg.lifecycle then
 			if f.stopped() then error("stopped by the time limit: " .. tostring(f.stopped()), 0) end
 		end }
 	end
-	local function setMatch(t) if cfg.match then f.setMatch(t) end end
+	local function setMatch(t) if cfg.match then f.setMatch(t) end standIn(f, t) end
 	local BAT, BOWL = "Home XI", "Away XI"
 	local function innings(i, overs)
 		return { innings = i, overs = overs, balls = 2, runs = 40 + overs * 7, wickets = 1, freeHit = false, completed = false,
@@ -1354,6 +1402,7 @@ if cfg.preview then
 		local res
 		local function live(v) dead = v if f.ballDead then f.ballDead(v) end end
 		local function score()
+			standIn(f, m)
 			if not cfg.match then return end
 			f.setMatch(m)
 		end
@@ -1389,7 +1438,7 @@ if cfg.preview then
 			if drew then keep(res, drew) end
 			results[#results + 1] = res
 		end
-		step("the toss", function() res.noScore = true f.reset() if cfg.match then f.setMatch(nil) end now("toss") end)
+		step("the toss", function() res.noScore = true f.reset() if cfg.match then f.setMatch(nil) end standIn(f, nil) now("toss") end)
 		step("the innings starts", function() score() now("innings") m.striker, m.nonStriker, m.bowler = A, B, D score() end)
 		step("a dot ball", function() ball(0) now("shot") stop() end)
 		step("a four", function() ball(4) now("shot", "boundary") stop() end)
@@ -1411,7 +1460,7 @@ if cfg.preview then
 			ball(6) now("shot", "boundary") stop()
 			ball(6) now("shot", "boundary") m.completed = true stop() now("matchEnd")
 		end)
-		step("back in the menus", function() res.noScore = true f.match{ offline = false } if cfg.match then f.setMatch(nil) end play(1) end)
+		step("back in the menus", function() res.noScore = true f.match{ offline = false } if cfg.match then f.setMatch(nil) end standIn(f, nil) play(1) end)
 	end
 	for _, sc in ipairs(scenes) do
 		local res = { name = sc.name, boxes = {}, texts = {}, images = {} }
