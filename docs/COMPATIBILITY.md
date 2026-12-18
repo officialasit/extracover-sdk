@@ -9,6 +9,53 @@ What stays working when the SDK, Extra Cover or the feature format changes.
 | **The SDK** (`ec-feature`) | [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH` | `package.json`, [CHANGELOG.md](../CHANGELOG.md) |
 | **The feature format** | A whole number: `format: 1` | inside every feature pack |
 
+## Which Extra Cover runs which SDK
+
+| SDK | Feature format | Extra Cover |
+|---|---|---|
+| 0.1.0, 0.2.0, 0.3.0 | 1 | Internal builds with the feature host only. Extra Cover 0.6.x and earlier cannot run features at all. |
+
+The first public Extra Cover that runs features will be listed here. Inside
+format 1, each capability a feature uses is recorded in its pack (`needs`):
+an Extra Cover that lacks one says "This feature needs a newer Extra Cover"
+instead of loading it.
+
+## How proven each part is
+
+| Tier | Meaning |
+|---|---|
+| **Stable** | Seen working in a real match on a maintainer's PC. Its names and behaviour follow the promises below. |
+| **Experimental** | Built and tested without the game, not yet seen in a match, or seen only in part. Names may still change before it is stable; the changelog says so if they do. |
+| **Developer mode** | Tools for building a feature on your own PC. Never part of a signed feature. |
+
+| Part | Tier | Seen in game |
+|---|---|---|
+| Hooks: `update`, `event`, `reset` | Stable | December 2026 |
+| `prefix` / `postfix` answers (`args`, `skip`, `replace`) | Stable | a game sound replaced through `skip` |
+| Line hooks (`lines`) | Stable | a game value changed mid-function |
+| Game events (`events`, `onGameEvent`) | Stable | |
+| Overlay (`draw`, `canvas.box`, `canvas.text`) | Stable | |
+| `canvas.image` (`images`) | Stable | a game UI texture |
+| `ctx.match` | Stable | compared ball by ball with the score bar |
+| `input`: pad buttons | Stable | L3; keyboard keys not yet seen |
+| `controls`, live settings, text and colour controls | Stable | |
+| `store`, `files`, `data`, `ctx.data.image` | Stable | |
+| `ctx.pictures`, `imports` | Stable | player portraits rendered at run time |
+| Own sounds (`sounds`) | Stable | heard |
+| UI edits (`ui.json`), `props`, `ctx.ui` | Stable | a line of text on a pre-match screen |
+| `input`: keyboard keys | Experimental | |
+| `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
+| `writes` / `ctx.game.set` | Experimental | |
+| `tune`, hooks with `runsIn: "anywhere"`, `ctx.offline` | Experimental | |
+| `runsIn: "anywhere"` for a whole feature | Experimental | |
+| `fast` | Experimental | |
+| Stopping a feature at the end of a match (menus, a second match, rain, super over) | Experimental | the first steps only |
+| `debug`, `ctx.debug`, live reload, traces, `inspect` / `fixture` | Developer mode | yes |
+
+A feature built only on stable parts is the safest to publish. If yours
+needs an experimental part, test that part in your own game in developer mode
+and say so in your submission.
+
 ## The promises
 
 1. **Older features keep loading where possible.** When the format changes,

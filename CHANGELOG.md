@@ -7,32 +7,17 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+Preview without the game, a self-check for porting a mod, and fixes.
+
 ### Added
+
 - **`docs/CAN_IT_PORT.md`** (`ec-feature docs can-it-port`): a self-check a
   modder, or their coding agent, runs on a mod before porting it. It sorts
   every part into feature, Extra Cover pack or not possible yet, and ends with
   one of four answers and the capability requests to send.
 
-### Fixed
-- **`check` no longer crashes on a line hook when LuaJIT cannot list
-  bytecode.** LuaJIT 2.1.0-beta3 exits with success when `-bl` fails (for
-  example without `jit/bc.lua`), so `check` read a listing that was never
-  written. It now gives the note it already had for such a LuaJIT.
-
-### Changed
-- **`canvas.image` is on**: seen in game (2026-12-13), so Extra Cover draws
-  it and tests do too by default. `load_feature{ images = false }` tests an
-  older Extra Cover, where it returns false.
-- **`examples/intro-tagline`** sits above the pre-match pitch report: the
-  introduction card it was under is shown only in online matches. `check`
-  notes text with no font (a TextBlock whose own Style is not based on one of
-  the game's).
-
-### Fixed
-- `check` lists bytecode with a LuaJIT that keeps its jit modules beside the
-  program.
-
-### Added
 - **`ec-feature preview`**: what `draw(canvas, dt)` puts on screen, without
   the game: `preview/index.html` with notes (off screen, text wider than its
   width, caps, errors) and, with `--shot`, a PNG by headless Edge or Chrome.
@@ -110,7 +95,26 @@ All notable changes to the Extra Cover SDK. The format follows
   match and `ctx.input.down(name)`; tests use `f.press` and `f.hold`.
   Capability `input`.
 
+### Changed
+
+- **`canvas.image` is on**: seen in game (2026-12-13), so Extra Cover draws
+  it and tests do too by default. `load_feature{ images = false }` tests an
+  older Extra Cover, where it returns false.
+- **`examples/intro-tagline`** sits above the pre-match pitch report: the
+  introduction card it was under is shown only in online matches. `check`
+  notes text with no font (a TextBlock whose own Style is not based on one of
+  the game's).
+
 ### Fixed
+
+- **`check` no longer crashes on a line hook when LuaJIT cannot list
+  bytecode.** LuaJIT 2.1.0-beta3 exits with success when `-bl` fails (for
+  example without `jit/bc.lua`), so `check` read a listing that was never
+  written. It now gives the note it already had for such a LuaJIT.
+
+- `check` lists bytecode with a LuaJIT that keeps its jit modules beside the
+  program.
+
 - `check` with a LuaJIT that has no `jit.*` library (so no bytecode
   listing) skipped the line hook compile check with only a note. It now
   still proves the file with your line hooks compiles, and says the locals
@@ -379,6 +383,7 @@ Cover".
 - A template, a mock test runner and `docs/FORMAT.md`.
 - Unsigned developer packs carrying Lua source, for Extra Cover's developer mode.
 
-[Unreleased]: https://github.com/officialasit/extracover-sdk/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/officialasit/extracover-sdk/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/officialasit/extracover-sdk/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/officialasit/extracover-sdk/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/officialasit/extracover-sdk/releases/tag/v0.1.0
