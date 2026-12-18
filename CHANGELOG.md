@@ -7,6 +7,14 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **`docs/CAN_IT_PORT.md`, after its first real use**: a Step 0 on rights
+  (photos of real people, league names and logos, music, voices) before
+  anything else; where the mod runs (the overlay and input work only in a
+  match, so menu screens of a mod's own are red); red lines marked never or
+  not yet; programs a mod starts, and save files read back as Lua; the PNG
+  pixel budget; the answer judged by the part a player describes the mod by.
+
 ### Added
 
 - **The D-pad, releases and the sticks** in `input`: `dpad-up` ...
