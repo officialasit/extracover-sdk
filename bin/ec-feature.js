@@ -56,6 +56,7 @@ const { spawnSync } = require('child_process');
 
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
+const Caps = require('../lib/capabilities.js');
 const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024, fixtures: 4 * 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
@@ -567,6 +568,13 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
   return cfg;
 }
 
+// How proven the capabilities a feature uses are (docs/COMPATIBILITY.md):
+// experimental ones are named, so they get tried in the game before publishing.
+function sayTiers(recipe) {
+  const t = Caps.tiers(recipe);
+  if (t.experimental.length) say(`Experimental, not yet seen in a real match: ${t.experimental.join(', ')}. Try that part in your own game in developer mode before you publish, and say so in your submission (docs/COMPATIBILITY.md).`);
+}
+
 const commands = {
   game(sub, ...rest) {
     if (sub !== 'pull') die('Usage: ec-feature game pull [folder] [--only <path,...>] [--lua-only | --xaml-only]');
@@ -763,6 +771,7 @@ const commands = {
     if (r.uiOnly) {
       r.gameChecked = checkUi(r.recipe.ui, r.dir, r.recipe.props);
       if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
+      sayTiers(r.recipe);
       say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
       return r;
     }
@@ -775,6 +784,7 @@ const commands = {
     if (r.recipe.debug && /\.inspect\s*\(/.test(r.source) && !/\bif\b[^\n]*\.inspect\s+then\b/.test(r.source)) say('Note: ctx.debug.inspect is nil on an Extra Cover older than inspect, and calling nil is an error there. Call it as: if ctx.debug.inspect then ctx.debug.inspect(value, "label") end');
     for (const n of libChanged(r.dir)) say(`Note: src/${n}.lua is not the SDK's library ${n} (you changed it, or the SDK has a newer one). ec-feature add ${n} replaces it with the library's.`);
     if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
+    sayTiers(r.recipe);
     if (r.lua) {
       const v = luaVersion(r.lua);
       if (!v.game) say(`Note: checked with ${v.line}. Extra Cover compiles with ${GAME_LUAJIT}, which refuses newer syntax (bit operators like & and |, continue, !=). Avoid it, or check with ${GAME_LUAJIT}.`);
@@ -1242,6 +1252,7 @@ const commands = {
           : `passed (${parts.map((p) => `${p.hooks.length} hook(s)${p.lines ? ` and ${p.lines.length} line hook(s)` : ''} in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}), ec-feature ${VERSION}`,
         lua: r.uiOnly ? 'no Lua' : luaVersion(r.lua).line,
         notes: r.notes,
+        tiers: Caps.tiers(r.recipe),
       };
       say(`Asking for a signed build of ${r.manifest.name || r.recipe.id} ${r.recipe.version}`);
       say(`  ${f.repository} @ ${f.commit.slice(0, 7)}${f.folder ? ` (${f.folder})` : ''}`);
@@ -1289,7 +1300,7 @@ function checkJson(folder) {
     ok: !stopped, tool: 'ec-feature', version: VERSION,
     feature: r ? { id: r.recipe.id, version: r.recipe.version } : null,
     checkedAgainstGame: Boolean(r && r.gameChecked),
-    problems, notes, review, summary: stopped || lines.filter((l) => /^OK: /.test(l)).pop() || '', lines,
+    problems, notes, review, tiers: r && r.recipe ? Caps.tiers(r.recipe) : null, summary: stopped || lines.filter((l) => /^OK: /.test(l)).pop() || '', lines,
   }, null, 2)}\n`);
   process.exitCode = stopped ? 1 : 0;
   return r;

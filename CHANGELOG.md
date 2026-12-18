@@ -42,6 +42,11 @@ All notable changes to the Extra Cover SDK. The format follows
   game abort ends it before any error guard; FORMAT.md, "What no guard
   catches", and a troubleshooting row. Extra Cover names what it changed
   last after such a crash.
+- **`check` names experimental capabilities**: a feature using a part not yet
+  seen in a real match gets a line saying which, to try in the game before
+  publishing. `check --json` and `submit` carry `tiers` (stable, experimental,
+  developer). The tiers live in `lib/capabilities.js` beside the list, the same
+  file as Extra Cover's.
 
 ## [0.3.0] - 2026-12-18
 

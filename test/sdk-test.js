@@ -893,6 +893,20 @@ try {
       ok(c2.r.status === 0 && /lifecycle: 9 passed, 0 failed/.test(c2.text), `lifecycle: a feature that checks what it reads back passes (${c2.text.split('\n').filter((l) => /passed|FAIL/.test(l)).join(' | ')})`);
     }
 
+    // how proven each capability is: every one has a tier, check names the experimental ones
+    {
+      const Caps = require('../lib/capabilities.js');
+      ok(Caps.IDS.every((id) => ['stable', 'experimental', 'developer'].includes(Caps.TIER[id])) && Object.keys(Caps.TIER).every((k) => Caps.KNOWN.has(k)), 'every capability has a tier, and only known ones');
+      const comp = fs.readFileSync(path.join(__dirname, '..', 'docs', 'COMPATIBILITY.md'), 'utf8');
+      ok(/\| \*\*Stable\*\* \|/.test(comp) && /\| \*\*Experimental\*\* \|/.test(comp), 'COMPATIBILITY.md explains the tiers');
+      const exp = cli('check', path.join(__dirname, '..', 'examples', 'chant-control'));
+      ok(exp.status === 0 && /Experimental, not yet seen in a real match: writes\./.test(exp.stdout), `check names the experimental capabilities a feature uses (${exp.stdout.split('\n').filter((l) => /Experimental/.test(l)).join(' | ')})`);
+      const st = cli('check', path.join(__dirname, '..', 'examples', 'steady-hands'));
+      ok(st.status === 0 && !/Experimental/.test(st.stdout), 'and says nothing when every capability it uses is stable');
+      const js = JSON.parse(cli('check', path.join(__dirname, '..', 'examples', 'chant-control'), '--json').stdout);
+      ok(js.tiers && js.tiers.experimental.includes('writes') && js.tiers.developer.includes('debug') && js.tiers.stable.includes('controls'), `check --json carries the tiers (${JSON.stringify(js.tiers)})`);
+    }
+
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');
