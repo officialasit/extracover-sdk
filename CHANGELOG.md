@@ -52,6 +52,12 @@ All notable changes to the Extra Cover SDK. The format follows
   `.vscode/settings.json` that uses them, so VS Code completes fields and
   marks mistakes as you type. A test holds the schemas to the validator's
   fields and every example to the schemas.
+- **Match moments** (`moments` in hooks.json, `onMoment(name)`): sixteen
+  cricket moments by name (toss, innings, ball, release, shot, boundary,
+  wicket, ballDead, over, matchEnd and more). Extra Cover links each to the
+  game's events and follows them through game updates; nothing from the game
+  comes with a moment. Tests: `f.moment(name)`. Capability `moments`. Not yet
+  seen in a match.
 
 ## [0.3.0] - 2026-12-18
 

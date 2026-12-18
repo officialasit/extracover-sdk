@@ -768,6 +768,14 @@ local function load_feature(opts)
 	function f.reset() doReset() end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
 	function f.gameEvent(name, ...) call("onGameEvent", name, ...) end
+	-- f.moment(name): a match moment hooks.json names (moments), as Extra Cover
+	-- delivers it: onMoment(name), nothing from the game with it
+	local momentNames = {}
+	for _, m in ipairs(cfg.moments or {}) do momentNames[m] = true end
+	function f.moment(name)
+		if not momentNames[name] then error("f.moment: hooks.json \"moments\" does not name " .. tostring(name), 2) end
+		return call("onMoment", name)
+	end
 	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
 	-- and the values after it, or nil for "the game's own way". An error or a
 	-- verb it does not accept counts as an error and gives nil.
@@ -964,6 +972,7 @@ local function replay(list, upto)
 				f.reset()
 			elseif r.call == "event" then f.event(r.name, unpack(args, 1, n))
 			elseif r.call == "gameEvent" then f.gameEvent(r.name, unpack(args, 1, n))
+			elseif r.call == "moment" then f.moment(r.name)
 			elseif r.call == "input" then f.press(r.name)
 			elseif r.call == "release" then f.release(r.name)
 			elseif r.call == "prefix" or r.call == "postfix" or r.call == "line" then

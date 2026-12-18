@@ -130,6 +130,8 @@ use = use
 ---From each game event in hooks.json "events": its name (e.g. "BowlingStartEvent"),
 ---then what the game sends (the event, then its own extras). Read what you need
 ---and keep only numbers and text: never keep the event or a player after returning.
+---Each match moment hooks.json "moments" names: nothing from the game comes with it.
+---@field onMoment? fun(name: "toss"|"innings"|"ball"|"release"|"shot"|"noBall"|"wide"|"appeal"|"boundary"|"wicket"|"ballDead"|"over"|"newBatter"|"bowlerChange"|"replay"|"matchEnd")
 ---@field onGameEvent? fun(name: string, event: any, ...: any)
 ---Before a hook marked "reset" (a new match): forget everything about the last one.
 ---@field reset? fun()

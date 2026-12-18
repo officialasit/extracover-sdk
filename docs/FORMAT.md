@@ -405,7 +405,54 @@ file system and frees every picture at the feature's reset.
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
 | `props` | no | Up to 8 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
 
+### Match moments
+
+The simplest way to react to the match: name the moments in `moments` and
+Extra Cover calls `onMoment(name)` when each happens:
+
+```json
+"moments": ["boundary", "wicket"]
+```
+
+```lua
+function M.onMoment(name)
+  if name == "boundary" then tally.boundaries = tally.boundaries + 1 end
+end
+```
+
+| Moment | When |
+|---|---|
+| `toss` | the toss is decided |
+| `innings` | an innings starts |
+| `ball` | a ball starts (the bowler at the mark) |
+| `release` | the bowler lets the ball go |
+| `shot` | bat on ball |
+| `noBall` | a no-ball |
+| `wide` | a wide |
+| `appeal` | an appeal |
+| `boundary` | the ball crosses the rope (four or six) |
+| `wicket` | a wicket falls |
+| `ballDead` | the ball is dead |
+| `over` | an over is completed |
+| `newBatter` | a new batter comes in |
+| `bowlerChange` | the bowler changes |
+| `replay` | the game queues a replay |
+| `matchEnd` | the match ends |
+
+Extra Cover keeps the link from each moment to the game's own events. When a
+game update renames an event, Extra Cover follows it and your feature needs
+no change. `onMoment` gets nothing from the game, so there is nothing to keep
+by mistake. A moment comes each time the game raises it (a replay may bring
+some again): if you want once a ball, keep your own flag and clear it at
+`ball`. With hooks elsewhere, moments need nothing more; a feature that only
+hears moments names `listeners/vibration/vibration_listener.lua` as its file
+with `hooks: []`. In tests, `f.moment("boundary")`. Not yet seen in a match
+(docs/COMPATIBILITY.md).
+
 ### Game events
+
+When you need what the game passes with an event (who bowled, where the ball
+went), use the game's events directly:
 
 Many things in a match reach the game's own code as named events:
 `BowlingStartEvent`, `BowlingReleaseEvent`, `BatStrikeEvent`,

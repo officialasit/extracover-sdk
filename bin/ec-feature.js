@@ -210,6 +210,7 @@ function inspect(dir) {
   if (recipe.images) reviewNotes.unshift('images: canvas.image shows the game\'s own UI textures by name or pictures it made: the review checks every picture it shows');
   if (recipe.controls && Object.values(recipe.controls).some((c) => c.type === 'text')) reviewNotes.unshift('controls: a text box: text the player types reaches the code: the review checks it is shown or compared, never used as code, a path or a pattern');
   if (recipe.match) reviewNotes.unshift('ctx.match: reads the score and the players: the review checks it copes with any value being nil');
+  if (recipe.moments) reviewNotes.unshift(`moments: ${recipe.moments.join(', ')}: what it does at each moment is plain to the player (it gets no game object, so it can keep none)`);
   if (recipe.input) reviewNotes.unshift(`input: ${recipe.input.join(', ')}: react to keys or controller buttons during matches: the review checks what each does is plain to the player and does not get in the way of the game's own use of it`);
   if (recipe.debug) reviewNotes.unshift('debug: a debug panel Extra Cover draws while developer mode is on: the review checks its rows show nothing a player should not see');
   if (recipe.fast) reviewNotes.unshift('fast: its code keeps the JIT, so Extra Cover cannot stop a runaway loop in it: the review checks every loop is bounded');
@@ -546,6 +547,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
     `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
     `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
+    `  moments = { ${(r.recipe.moments || []).map((k) => luaString(k)).join(', ')} },`,
     `  match = ${r.recipe.match ? 'true' : 'false'},`,
     `  imagesWanted = ${r.recipe.images ? 'true' : 'false'},`,
     // the controls, as Extra Cover checks a live change (f.setSettings)
