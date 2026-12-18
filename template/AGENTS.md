@@ -70,6 +70,7 @@ says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
 | Play one of the game's own sounds | `"sound": true`, `ctx.sound.play(name)` | pitch-wind-note |
 | Play sounds of its own, or replace one of the game's | `sounds` in feature.json (WAVs in `data/`), `ctx.sound.play(name)`; a `prefix` answering `"skip"` on the function that plays the game's | boundary-bells |
+| Slow motion between balls | `"time": true`, `ctx.time.slow(factor, seconds)` (offline only; Extra Cover puts the speed back); tests use `f.speed` / `f.ballDead` | docs/FORMAT.md |
 | Show a camera shot between balls | `"camera": true`, `ctx.camera.shot{...}` (only while the ball is dead); tests use `f.camera` / `f.ballDead` | docs/FORMAT.md |
 | Read the score and players | `"match": true`, `ctx.match.get()` (any field may be nil); tests use `f.setMatch` | docs/FORMAT.md |
 | React to keys, controller buttons, the D-pad and sticks | `"input"` in feature.json (up to 12 names), `onInput(name)`, `onRelease(name)`, `ctx.input.down(name)`, `ctx.input.axis(name)`; tests use `f.press` / `f.release` / `f.hold` / `f.axis` | docs/FORMAT.md |

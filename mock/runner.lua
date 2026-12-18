@@ -584,7 +584,7 @@ local function load_feature(opts)
 	-- ball dead (f.ballDead(false) sends it live) and no replay. f.camera() is
 	-- what the picture shows now: { at, look, fov } of the feature's shot, or nil
 	-- for the game's own camera. Time is the dt you pass f.update.
-	local shot, ballDead = nil, true
+	local shot, ballDead, slow = nil, true, nil
 	local mayAct = function() return true end
 	if cfg.camera then
 		local L = cfg.camera
@@ -637,9 +637,30 @@ local function load_feature(opts)
 			local function at(p, q) return { mix(p[1], q[1]), mix(p[2], q[2]), mix(p[3], q[3]) } end
 			return { at = at(a.at, b.at), look = at(a.look, b.look), fov = mix(a.fov, b.fov) }
 		end
-		function f.ballDead(v) ballDead = v ~= false live() end
 	end
-	local function undo() restore() freePictures() own = {} shot = nil end
+	-- ctx.time, with Extra Cover's checks; f.speed() is the game's speed now (1
+	-- is normal), put back by Extra Cover whatever the feature does.
+	if cfg.time then
+		local L = cfg.time
+		local function num(v, lo, hi) return type(v) == "number" and v == v and v >= lo and v <= hi end
+		local function live() if slow and (not ballDead or off or not mayAct() or now - slow.start >= slow.seconds) then slow = nil end return slow end
+		ctx.time = {
+			active = function() return live() ~= nil end,
+			stop = function() slow = nil end,
+			slow = function(factor, seconds)
+				if not num(factor, L.factorMin, L.factorMax) then return false, "factor is " .. L.factorMin .. "-" .. L.factorMax .. " (0.5 is half speed)" end
+				if not num(seconds, L.secondsMin, L.secondsMax) then return false, "seconds is " .. L.secondsMin .. "-" .. L.secondsMax end
+				if not mayAct() then return false, "not in a match this feature may act in" end
+				if not ballDead then return false, "the ball is in play, a replay is on, or the game changes the speed itself" end
+				if live() then return false, "already slow" end
+				slow = { factor = factor, seconds = seconds, start = now }
+				return true
+			end,
+		}
+		function f.speed() local s = live() return s and s.factor or 1 end
+	end
+	if cfg.camera or cfg.time then function f.ballDead(v) ballDead = v ~= false end end
+	local function undo() restore() freePictures() own = {} shot, slow = nil, nil end
 	local function stop(why) if not stopped then stopped = why off = true log[#log + 1] = "switched off for this session: " .. why undo() end end
 	-- an optional hook's error (hk) counts for that hook alone: 25 switch off
 	-- just that hook until the next reset, as in the game

@@ -9,6 +9,9 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **`ctx.time`** (`"time": true`): slow motion while the ball is dead, at most
+  5 seconds, offline features only. Extra Cover always puts the speed back.
+  Tests: `f.speed()`. Not yet seen in a match.
 - **`ctx.camera`** (`"camera": true`): a short camera shot while the ball is
   dead, still or moving, at most 10 seconds. The ball going live hands the
   camera back that frame. Tests: `f.camera()`, `f.ballDead(false)`. Not yet

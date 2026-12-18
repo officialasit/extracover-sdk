@@ -1088,6 +1088,36 @@ try {
       ok(/camera: true or false/.test(cli('check', pC).stdout), 'camera is true or false');
     }
 
+    // ctx.time: slow motion while the ball is dead, always put back
+    {
+      const pT = path.join(tmp, 'pTime');
+      cli('init', 'p-time', pT);
+      const fj = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
+      const set = (x) => fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fj, time: true, ...x }));
+      set({});
+      fs.writeFileSync(path.join(pT, 'hooks.json'), JSON.stringify({ file: 'sim/universe/universe.lua', hooks: [] }));
+      fs.writeFileSync(path.join(pT, 'src', 'feature.lua'), 'local M = {}\nfunction M.setup(ctx) M.time = ctx.time end\nreturn M\n');
+      fs.writeFileSync(path.join(pT, 'test', 'feature_test.lua'), [
+        'test("slow, then back by itself", function()',
+        '  local f = load_feature{} local t = f.module.time',
+        '  expect_eq(f.speed(), 1) expect_eq(t.slow(0.4, 2), true) expect_eq(f.speed(), 0.4) expect_eq((t.slow(0.5, 1)), false)',
+        '  f.update(1) expect_eq(f.speed(), 0.4) f.update(1) expect_eq(f.speed(), 1) expect_eq(t.active(), false)',
+        'end)',
+        'test("the ball live, a reset, out of the match: normal speed", function()',
+        '  local f = load_feature{} local t = f.module.time',
+        '  t.slow(0.4, 5) f.ballDead(false) expect_eq(f.speed(), 1) expect_eq((t.slow(0.4, 1)), false) f.ballDead(true)',
+        '  t.slow(0.4, 5) f.reset() expect_eq(f.speed(), 1)',
+        '  t.slow(0.4, 5) f.match{ offline = false } expect_eq(f.speed(), 1) expect_eq((t.slow(0.4, 1)), false) f.match{ offline = true }',
+        '  expect_eq((t.slow(0, 1)), false) expect_eq((t.slow(0.5, 60)), false) expect_eq((t.slow(0 / 0, 1)), false)',
+        'end)',
+      ].join('\n'));
+      const cT = cli('check', pT), tT = cli('test', pT);
+      ok(cT.status === 0 && /ctx\.time: slows the game/.test(cT.stdout), `check takes time and notes it (${cT.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+      ok(tT.status === 0 && /2 passed, 0 failed/.test(tT.stdout), `ctx.time in tests follows Extra Cover's rules (${tT.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tT.stderr})`);
+      set({ runsIn: 'anywhere' });
+      ok(/slow motion is for offline features only/.test(cli('check', pT).stdout), 'never in a feature that runs online');
+    }
+
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');

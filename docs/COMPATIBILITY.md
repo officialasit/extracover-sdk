@@ -46,6 +46,7 @@ instead of loading it.
 | Match moments (`moments`, `onMoment`) | Experimental | |
 | `hold` hooks | Experimental | |
 | `ctx.camera` | Experimental | |
+| `ctx.time` | Experimental | |
 | `input`: keyboard keys | Experimental | |
 | `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
 | `writes` / `ctx.game.set` | Experimental | |

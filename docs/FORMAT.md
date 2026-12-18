@@ -171,6 +171,25 @@ and stands, and never over a scene the game is showing. In tests, `f.camera()`
 says what the picture shows and `f.ballDead(false)` sends the ball live. Not
 yet seen in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
 
+### Slow motion
+
+With `"time": true`, `ctx.time.slow(0.4, 2)` runs the game at 40% of its
+speed for two seconds, for a celebration or the moment a wicket falls:
+
+```lua
+function M.onMoment(name)
+  if name == "wicket" then wanted = true
+  elseif name == "ballDead" and wanted then wanted = false ctx.time.slow(0.4, 2) end
+end
+```
+
+It works only while the ball is dead, between 0.1 and 0.9 of normal speed, for
+at most 5 seconds. Extra Cover always puts the speed back: at the end, when the
+ball goes live, at a replay, a new match, an error or a switch-off. It answers
+`false` and why when the game is already changing the speed itself. Offline
+features only: online, game time is shared with the other player. In tests,
+`f.speed()`. Not yet seen in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+
 ### Keys and buttons
 
 A feature can react to up to 12 keys, controller buttons and sticks, named

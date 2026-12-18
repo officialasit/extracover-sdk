@@ -48,6 +48,7 @@
     "files": { "type": "boolean", "description": "Gives ctx.files: a folder of the feature's own." },
     "pictures": { "type": "boolean", "description": "Gives ctx.pictures: textures from pixels." },
     "debug": { "type": "boolean", "description": "Gives ctx.debug: a panel in developer mode." },
+    "time": { "type": "boolean", "description": "Gives ctx.time.slow(factor, seconds) while the ball is dead. Offline features only." },
     "camera": { "type": "boolean", "description": "Gives ctx.camera.shot{...}: a short shot while the ball is dead." },
     "match": { "type": "boolean", "description": "Gives ctx.match.get(): the score and players." },
     "input": {
