@@ -18,7 +18,9 @@ and where each is, and `ec-feature docs <page>` prints one.
 
 ## Workflow
 
-1. `ec-feature init <id>` (or work in the existing feature folder).
+1. `ec-feature init <id>` (or work in the existing feature folder). When one
+   of the examples is close to what the person wants (`ec-feature docs examples`),
+   `ec-feature init <id> --from <example>` starts from it, tests included.
 2. **Design before code** (`ec-feature docs design`). Work out with the
    person what the player sees and when, find those moments in their game
    files (step 3), and pick the lightest capabilities that do it (table

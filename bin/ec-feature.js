@@ -2,12 +2,13 @@
 'use strict';
 
 // ec-feature: build an Extra Cover feature on your own machine.
-//   ec-feature init <id> [folder]   start a feature from the template
+//   ec-feature init <id> [folder] [--from <example>]  start a feature from the template, or from an example
 //   ec-feature add <module> [folder] copy a module of the SDK's library into src/ (--list)
 //   ec-feature check [folder]       check feature.json, hooks.json, src/ and data/
 //   ec-feature test  [folder] [--replay-only]  run test/*_test.lua against the mocks and replay traces/ (needs LuaJIT)
 //   ec-feature build [folder]       make dist/<id>-<version>.c26pack (unsigned, developer mode)
 //   ec-feature submit [folder]      test, then open a signing request (GitHub issue)
+//   ec-feature listing [folder]     the text for the feature's GameBanana page
 //   ec-feature game pull [folder] [--only <path,...>] [--lua-only|--xaml-only]
 //                                   your game's Lua (decompiled) and XAML into game/, through Extra Cover
 //   ec-feature dev [folder] [--no-open] [--no-watch] [--no-reload] [--push]
@@ -50,6 +51,7 @@ const Preview = require('../lib/preview.js');
 const ScreenPreview = require('../lib/screen-preview.js');
 const Trace = require('../lib/trace.js');
 const Agents = require('../lib/agents.js');
+const Listing = require('../lib/listing.js');
 const Png = require('../lib/png.js');
 const Wav = require('../lib/wav.js');
 const { spawnSync } = require('child_process');
@@ -655,9 +657,18 @@ const commands = {
 
   init(...args) {
     // --ui: a feature made only of UI edits (feature.json and ui.json, no Lua)
-    const uiOnly = flag(args, '--ui');
+    let uiOnly = flag(args, '--ui');
+    // --from <example>: the template's files with one of the SDK's examples in them
+    const from = option(args, '--from');
     const [id, folder] = args;
-    if (!id || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('Usage: ec-feature init <id> [folder] [--ui]   (id: 2-40 of a-z, 0-9 and -)');
+    if (!id || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('Usage: ec-feature init <id> [folder] [--ui | --from <example>]   (id: 2-40 of a-z, 0-9 and -)');
+    const exRoot = path.join(SDK, 'examples');
+    const examples = fs.readdirSync(exRoot).filter((e) => fs.existsSync(path.join(exRoot, e, 'feature.json')));
+    if (from !== null && from !== undefined) {
+      if (uiOnly) die('--ui or --from, not both.');
+      if (!examples.includes(from)) die(`No example "${from}". There are: ${examples.join(', ')} (ec-feature docs examples says what each shows).`);
+      uiOnly = !fs.existsSync(path.join(exRoot, from, 'hooks.json'));
+    }
     const dest = path.resolve(folder || id);
     const template = path.join(SDK, 'template');
     if ((dest + path.sep).toLowerCase().startsWith(template.toLowerCase() + path.sep)) die('Choose a folder outside the SDK\'s template.');
@@ -677,6 +688,18 @@ const commands = {
     };
     walk(template, dest);
     say(`Created ${dest}`);
+    if (from) {
+      const src = path.join(exRoot, from);
+      for (const d of ['src', 'test']) fs.rmSync(path.join(dest, d), { recursive: true, force: true });
+      const copy = (a, b) => { if (fs.statSync(a).isDirectory()) { fs.mkdirSync(b, { recursive: true }); for (const e of fs.readdirSync(a)) copy(path.join(a, e), path.join(b, e)); } else fs.copyFileSync(a, b); };
+      for (const e of ['hooks.json', 'ui.json', 'src', 'test', 'data']) if (fs.existsSync(path.join(src, e))) copy(path.join(src, e), path.join(dest, e));
+      // its settings and capabilities, under this feature's own name
+      const ex = JSON.parse(fs.readFileSync(path.join(src, 'feature.json'), 'utf8')), mine = JSON.parse(fs.readFileSync(path.join(dest, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(dest, 'feature.json'), `${JSON.stringify({ ...ex, id, name, version: mine.version, author: mine.author, description: mine.description }, null, 2)}\n`);
+      say(`From the example ${from}: it works as it is. What it does and why: ${path.join(src, 'README.md')}`);
+      say('Next: feature.json (your name, what yours does), then change it step by step: ec-feature check and ec-feature test after each.');
+      return;
+    }
     if (uiOnly) {
       // feature.json without the settings a Lua feature has
       const fj = path.join(dest, 'feature.json');
@@ -690,6 +713,29 @@ const commands = {
     }
     say('Next: edit hooks.json (your game file and functions), src/feature.lua and test/, then run ec-feature check and ec-feature test.');
     say('Working with a coding agent (Claude, Codex, Cursor...)? Start it in this folder: AGENTS.md tells it how to design and build the feature.');
+  },
+
+  // listing [folder]: the GameBanana page's text, printed and in dist/
+  listing(folder) {
+    const dir = path.resolve(folder || '.');
+    const r = commands.check(dir);
+    const l = Listing.listing(r);
+    const dist = path.join(dir, 'dist');
+    try {
+      const st = fs.lstatSync(dist);
+      if (st.isSymbolicLink() || !st.isDirectory()) die('dist must be a plain folder (not a link); remove it and try again.');
+    } catch (err) { if (err.code === 'ENOENT') fs.mkdirSync(dist); else throw err; }
+    const out = path.join(dist, 'listing.txt');
+    try { fs.unlinkSync(out); } catch { /* not there */ }
+    fs.writeFileSync(out, `${l.title}\n\n${l.text}`, { flag: 'wx' });
+    say('');
+    say(`Title: ${l.title}`);
+    say('');
+    say(l.text);
+    say('Before you publish:');
+    for (const n of l.notes) say(`  - ${n}`);
+    say(`Saved as ${out}`);
+    return l;
   },
 
   // docs [page] [--path]: the SDK's docs, for a person or a coding agent
@@ -1376,7 +1422,7 @@ function doctor(folder) {
 
 function help() {
   say(`ec-feature ${VERSION}: build an Extra Cover feature on your own machine.`);
-  say('  init <id> [folder]   start a feature from the template (--ui: made only of UI edits)');
+  say('  init <id> [folder]   start a feature from the template (--ui: made only of UI edits; --from <example>: from a working example)');
   say('  add <module> [folder] copy a module of the SDK\'s library into src/ (--list: what there is)');
   say('  doctor [folder]      is this computer ready? LuaJIT, Extra Cover, the game, git and gh');
   say('  check [folder]       check feature.json, hooks.json, src/ and data/ (--json: one JSON object)');
@@ -1401,6 +1447,7 @@ function help() {
   say('                       (--shot <png>: a picture by headless Edge/Chrome; scenes in test/preview.lua; --trace <name> [--at N]; --json)');
   say('  ui-diff <file> <stock.xaml> <edited.xaml> [folder]');
   say('                       write ui.json edits from your edited copy of a game XAML file');
+  say('  listing [folder]     the text for the feature\'s GameBanana page, from what it really does');
   say('  docs [page]          the SDK\'s docs: every page and where it is, or one page printed (--path)');
   say('  agents [folder]      add or refresh AGENTS.md and CLAUDE.md, the instructions for coding agents');
   say('Docs: ec-feature docs (start with docs design, then docs reference)');

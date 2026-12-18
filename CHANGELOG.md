@@ -9,6 +9,10 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **`ec-feature init <id> --from <example>`**: start from a working example under
+  your own id, its tests included.
+- **`ec-feature listing`**: the text for your GameBanana page, from what the
+  feature really does.
 - **A page in the game's pause menu** (`"menu": "Title"`): your number, switch
   and choice `controls` in Pause → Settings, built by Extra Cover and taken at
   once. Tests: `f.menu{ key = value }`, and the lifecycle check changes each

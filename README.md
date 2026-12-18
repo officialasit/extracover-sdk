@@ -192,19 +192,21 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
    `version`, commit, push and run `submit` again: it adds the new commit to
    your open request.
 4. The signed `.c26pack` arrives as a release in your repository, and the issue
-   is closed. Upload it to GameBanana.
+   is closed. Upload it to GameBanana; `ec-feature listing` writes the page's
+   text for you.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `ec-feature init <id> [folder]` | Start a feature from the template. |
+| `ec-feature init <id> [folder]` | Start a feature from the template, or with `--from <example>` from a working [example](examples/) under your own id. |
 | `ec-feature add <module> [folder]` | Copy a module of the SDK's [library](library/) (timers, saved data with versions, messages between parts) into `src/`. `--list` says what there is. |
 | `ec-feature doctor [folder]` | Is this computer ready: Node.js, LuaJIT (and whether it is the game's version), Extra Cover, the game, developer mode, git, gh, and `game/` in a feature folder. Each missing piece comes with its fix. |
 | `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. `--json` prints one JSON object (problems with file and line) for editors and scripts. |
 | `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks, and replay every trace in `traces/`. `--replay-only` replays the traces alone, as the signing review does. |
 | `ec-feature build [folder]` | `check`, then write `dist/<id>-<version>.c26pack` (unsigned). |
 | `ec-feature submit [folder]` | `test`, then open a signing request on GitHub (see above). |
+| `ec-feature listing [folder]` | The text for your GameBanana page: your description, the settings, what the feature can do (the same lines Extra Cover shows before installing), where it runs and how to install it. Also in `dist/listing.txt`. |
 | `ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]` | Write `ui.json` edits that turn the game's XAML file into your edited copy. |
 | `ec-feature game pull [folder]` | Your game's Lua (decompiled) and XAML into `game/`, read by the Extra Cover you have installed. `check` then tests hooks and UI edits against them. |
 | `ec-feature docs [page]` | The SDK's docs from any folder: each page and where it is, or one page printed (`design`, `reference`, `hooks`, ...). `--path` prints where. |

@@ -183,6 +183,26 @@ try {
   }
   ok(cli('init', 'radar-ping', proj).status !== 0, 'init refuses a folder that is not empty');
   ok(cli('init', 'Bad Id').status !== 0, 'init refuses a bad id');
+  // init --from an example: one with Lua and data, one made only of UI edits
+  {
+    const from = (id, ex) => { const d = path.join(tmp, id); return { d, r: cli('init', id, d, '--from', ex) }; };
+    const bells = from('my-bells', 'boundary-bells'), accent = from('my-accent', 'pitch-report-accent');
+    const f = JSON.parse(fs.readFileSync(path.join(bells.d, 'feature.json'), 'utf8')), ex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'examples', 'boundary-bells', 'feature.json'), 'utf8'));
+    ok(bells.r.status === 0 && f.id === 'my-bells' && f.name === 'My Bells' && f.author === 'Your name' && f.version === '0.1.0' && JSON.stringify(f.sounds) === JSON.stringify(ex.sounds), 'init --from keeps what the example uses, under your id, for you to put your name to');
+    ok(fs.existsSync(path.join(bells.d, 'data')) && fs.existsSync(path.join(bells.d, 'types')) && fs.existsSync(path.join(bells.d, '.gitignore')) && !fs.readFileSync(path.join(bells.d, 'README.md'), 'utf8').includes('boundary-bells'), 'with its data, the template\'s editor files and your own README');
+    ok(cli(findLua() ? 'test' : 'check', bells.d).status === 0, 'and it passes as it is');
+    ok(accent.r.status === 0 && !fs.existsSync(path.join(accent.d, 'src')) && !fs.existsSync(path.join(accent.d, 'hooks.json')) && cli('check', accent.d).status === 0, 'an example made only of UI edits starts one');
+    ok(/No example "nothing"\. There are: .*steady-hands/.test(from('my-none', 'nothing').r.stderr) && !fs.existsSync(path.join(tmp, 'my-none')) && from('my-up', '../template').r.status !== 0, 'only the SDK\'s own examples, by name');
+    ok(cli('init', 'my-both', path.join(tmp, 'my-both'), '--ui', '--from', 'steady-hands').status !== 0, '--ui or --from, not both');
+    // listing: the page's text from what the feature does
+    const l = cli('listing', bells.d), file = fs.readFileSync(path.join(bells.d, 'dist', 'listing.txt'), 'utf8');
+    ok(l.status === 0 && file.startsWith('My Bells\n\n') && file.includes('play its own sounds in matches') && file.includes('How to install:') && file.includes('releases/latest'), 'listing writes what it can do and how to install it');
+    ok(/Extra Cover Mods/.test(l.stdout) && /signed \.c26pack/.test(l.stdout) && /template's author or description/.test(l.stdout), 'and tells the author the category, the file and what is unfinished');
+    const Li = require('../lib/listing.js'), mk = (f2, h) => { const c = compose({ ...F, ...f2 }, h || H); return Li.listing({ manifest: c.manifest, recipe: c.recipe }); };
+    ok(/does nothing in online, ranked or co-op/.test(mk({}).text) && /runs in every match/.test(mk({ runsIn: 'anywhere' }).text), 'where it runs, as it is');
+    ok(/Pause > Settings > My Page:\n- Amount: how much/.test(mk({ menu: 'My Page', controls: { n: { label: 'Amount', help: 'how much', min: 0, max: 3 } } }).text), 'its settings, and the pause menu page');
+    ok(mk({ name: 'x'.repeat(60) }).notes.some((x) => /title holds 50/.test(x)), 'a title GameBanana would cut is said');
+  }
   ok(cli('check', proj).status === 0, 'the template passes check');
   ok(cli('build', proj).status === 0, 'and builds');
   const pack = fs.readFileSync(path.join(proj, 'dist', 'radar-ping-0.1.0.c26pack'));

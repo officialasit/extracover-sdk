@@ -27,5 +27,4 @@ example's README says what it hooks and why. To find your own targets:
 The SDK's own tests run without the game, so try an example in developer
 mode before you rely on its approach.
 
-Copy one to start: `cp -r examples/steady-hands my-feature`, then change its
-`id`.
+Start from one: `ec-feature init my-feature --from steady-hands`.
