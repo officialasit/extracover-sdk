@@ -11,7 +11,7 @@ It shows the three pieces working together:
   report's XAML.
 - **`src/feature.lua`** sets it with `ctx.ui.set(vm, "EcWindNote", text)` when
   the game fills the report in, and plays a sound with `ctx.sound.play("Select")`
-  (`"sound": true` in `feature.json`).
+  (`"gameSounds": true` in `feature.json`).
 
 The game file, class, function and XAML anchor are the game's own.
 

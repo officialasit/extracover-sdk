@@ -76,7 +76,7 @@ function load_feature(opts) end
 ---@field stopped fun(): string|nil  Why it was switched off for taking too long, or nil.
 ---@field stored fun(): table  A copy of ctx.store (needs "store": true).
 ---@field draw fun(dt?: number): ExtraCoverDrawn  One frame of draw, as drawn (needs "overlay": true).
----@field sounds fun(): string[]  The sounds asked for, in order (needs "sound": true).
+---@field sounds fun(): string[]  The sounds asked for, in order (needs "gameSounds": true).
 ---@field playing fun(): string[]  Your own sounds still playing.
 ---@field stops fun(): string[]  The names stop was called with ("*" for all).
 ---@field finishSound fun(name: string)  End one of your sounds, as the game would.

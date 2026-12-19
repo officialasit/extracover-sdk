@@ -81,11 +81,31 @@ and say so in your submission.
    a function a feature hooks, Extra Cover says the feature "needs an update"
    and leaves the game file as it was. The fix is a new version of the feature.
 
+## Names
+
+A name never stops working. When one is changed for a better one, the old one is
+kept for good: `ec-feature check` says which old names a feature uses, and
+nothing else happens.
+
+| Now | Was |
+|---|---|
+| `onHook(name, ...)` | `onEvent` |
+| `onInputRelease(name)` | `onRelease` |
+| `"gameSounds": true` | `"sound": true` |
+| `"overlayImages": true` | `"images": true` |
+| `alsoFiles` in hooks.json | `more` |
+| `ctx.util.colour` | `ctx.colour` |
+
+How names are chosen: what a feature **does** is a verb (`setup`, `update`,
+`draw`, `reset`); what **happens to it** starts with `on` (`onHook`, `onInput`,
+`onMoment`). Spelling is British (`colour`, `centre`); `canvas.text` takes
+`"center"` too.
+
 ## What counts as a breaking change to the SDK
 
 A **major** version (`2.0.0`) is needed when:
 - a project that passed `ec-feature check` fails it with no change of its own;
-- a command, option or test helper is removed or renamed;
+- a name, command, option or test helper stops working;
 - `build` makes packs that need a newer Extra Cover than before.
 
 New rules that catch real problems Extra Cover would refuse anyway are a

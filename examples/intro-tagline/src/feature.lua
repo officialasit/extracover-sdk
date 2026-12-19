@@ -39,7 +39,7 @@ function M.line(words, follow, ground)
 end
 
 -- after NVMPitchCondition.setPitchCondition(self, engine, groundInfo, weatherForecast)
-function M.onEvent(name, vm, _, groundInfo)
+function M.onHook(name, vm, _, groundInfo)
 	if name ~= "pitchReportFilled" then return end
 	local ok, why = ui.set(vm, "EcTagline", M.line(settings.tagline, settings.follow, groundName(groundInfo)))
 	if not ok then log("could not set the tagline: " .. tostring(why)) end

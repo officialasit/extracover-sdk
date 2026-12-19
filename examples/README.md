@@ -7,7 +7,7 @@ Small, complete features. Each passes `ec-feature check` and
 |---|---|
 | [boundary-tally](boundary-tally/) | Game events (`events`, `onGameEvent`), saved data (`store`), a switch (`controls`) |
 | [steady-hands](steady-hands/) | Changing what the game does (`prefix` with `"skip"`, `postfix` with `"replace"`): a bigger catching circle; a slider and a switch (`controls`) |
-| [over-pace](over-pace/) | One feature over two game files (`more`): the over rules and the score bar |
+| [over-pace](over-pace/) | One feature over two game files (`alsoFiles`): the over rules and the score bar |
 | [corner-tally](corner-tally/) | Drawing on screen (`overlay`, `draw`) from game events |
 | [pitch-report-accent](pitch-report-accent/) | A feature made only of UI edits (`ui.json`, no Lua) |
 | [intro-tagline](intro-tagline/) | Your own line on a game screen, step by step in [Changing a game screen](../docs/CHANGING_SCREENS.md): `props` on the view model `ec-feature screens` names, a hook on its own function, a bound `TextBlock` that follows the game's `IsVisible`, a text box (`controls`) |
@@ -15,7 +15,7 @@ Small, complete features. Each passes `ec-feature check` and
 | [pitch-tips](pitch-tips/) | Modules (`src/<name>.lua`, `use`), data files (`data/`, `ctx.data`) and a folder of its own (`files`) |
 | [extra-reviews](extra-reviews/) | Changing one value in the middle of a game function (`lines`, `line(name, ...)`): DRS reviews per innings, on a function of the file itself |
 | [chant-control](chant-control/) | Changing game fields (`writes`, `ctx.game.set`), an `optional` hook, the debug panel (`debug`), a list (`controls`) |
-| [quick-wheel](quick-wheel/) | A hold-to-open menu from the pad (`input`): a button's release (`onRelease`), the right stick (`ctx.input.axis`), text boxes (`controls`) |
+| [quick-wheel](quick-wheel/) | A hold-to-open menu from the pad (`input`): a button's release (`onInputRelease`), the right stick (`ctx.input.axis`), text boxes (`controls`) |
 | [boundary-bells](boundary-bells/) | Your own sounds (`sounds`), replacing a game sound (`prefix` with `"skip"`), an `optional` hook in a second file |
 
 Every game file, function, field, event and XAML text in the examples is the

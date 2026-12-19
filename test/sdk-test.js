@@ -30,8 +30,8 @@ try {
   // sound and props (the game's own sounds; properties on its view models)
   const PR = [{ file: 'a/vm.lua', class: 'NVMThing', add: { EcLine: 'string', EcOn: 'bool' } }];
   const sp = compose({ ...F, sound: true }, { ...H, props: PR });
-  ok(!sp.problems.length && sp.recipe.sound === true && sp.recipe.props[0].add.EcOn === 'bool', 'sound and props compose into the recipe');
-  ok(compose({ ...F, sound: 'yes' }, H).problems.some((p) => /sound: true or false/.test(p)), 'sound is true or false');
+  ok(!sp.problems.length && sp.recipe.gameSounds === true && sp.recipe.props[0].add.EcOn === 'bool', 'sound and props compose into the recipe');
+  ok(compose({ ...F, sound: 'yes' }, H).problems.some((p) => /gameSounds: true or false/.test(p)), 'sound is true or false');
   ok(compose(F, { ...H, props: [{ ...PR[0], add: { Line: 'string' } }] }).problems.some((p) => /must start with Ec/.test(p)), 'a property name starts with Ec and a capital');
   ok(compose(F, { ...H, props: [{ ...PR[0], add: { EcLine: 'table' } }] }).problems.some((p) => /"string", "bool", "number", "int" or "image"/.test(p)), 'a property type is string, bool, number, int or image');
   ok(!compose(F, { ...H, props: [{ ...PR[0], add: { EcMCXI_Portrait: 'image', EcMCXI_Runs: 'int' } }] }).problems.length, 'names may hold _ and a picture is a type');
@@ -44,7 +44,7 @@ try {
   ok(!compose(F, { file: 'a/vm.lua', anchors: [], hooks: [], props: PR }).problems.length, 'the props file may have no hooks');
   ok(!compose({ ...F, sound: true }, { file: 'app/sound/sound_mixin.lua', anchors: [], hooks: [] }).problems.length, 'the sound file may have no hooks');
   ok(compose(F, { file: 'a/vm.lua', anchors: [], hooks: [] }).problems.length > 0, 'any other file needs a hook');
-  ok(compose({ id: 'x', name: 'X', version: '1.0.0', author: 'Me', sound: true }, null, { edits: [] }).problems.some((p) => /no Lua, so no sound/.test(p)), 'a feature made only of UI edits has no sound');
+  ok(compose({ id: 'x', name: 'X', version: '1.0.0', author: 'Me', sound: true }, null, { edits: [] }).problems.some((p) => /no Lua, so no gameSounds/.test(p)), 'a feature made only of UI edits has no sound');
   ok(compose({ ...F, runsIn: 'anywhere' }, H).recipe.runsIn === 'anywhere' && !compose({ ...F, runsIn: 'anywhere' }, H).problems.length, 'runsIn "anywhere" is accepted');
   ok(compose({ ...F, runsIn: 'online' }, H).problems.some((p) => /runsIn/.test(p)), 'any other runsIn is refused');
   const PF = { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'prefix', event: 'b' }, { target: 'A.b', when: 'after', call: 'postfix', event: 'b' }] };
@@ -71,7 +71,7 @@ try {
   ok(lint('return x["a\\tb"]').length === 0 && lintNotes('return x["a\\tb"]').length === 1, 'an escaped key that is harmless is allowed, but noted');
   const MORE = { ...H, more: [{ file: 'c/d.lua', anchors: [{ line: 'C = {}', count: 1 }], hooks: [{ target: 'C.d', when: 'before', call: 'event', event: 'go', reset: true }] }] };
   const cm = compose(F, MORE);
-  ok(!cm.problems.length && cm.recipe.more[0].file === 'c/d.lua' && cm.recipe.more[0].hooks[0].reset === true, 'a feature can hook more game files');
+  ok(!cm.problems.length && cm.recipe.alsoFiles[0].file === 'c/d.lua' && cm.recipe.alsoFiles[0].hooks[0].reset === true, 'a feature can hook more game files');
   ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], file: H.file }] }).problems.some((p) => /appears once/.test(p)), 'each file once');
   const hooksN = (n, cls) => Array(n).fill(0).map((_, i) => ({ target: `${cls}.f${i}`, when: 'after', call: 'update' }));
   ok(!compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(47, 'C') }] }).problems.length, 'forty-eight hooks across all the files');
@@ -584,7 +584,7 @@ try {
       // a change that answers differently, and one that errors where the game did not
       fs.writeFileSync(src, good.replace('who.runs > 10', 'who.runs > 2').replace('if v == 99 then error("boom") end', 'if v == 7 then error("new") end'));
       const t2 = cli('test', pT);
-      ok(t2.status !== 0 && /3 of 6 calls differ from the game/.test(t2.stdout) && /#3 event matchStart: an error now, none in the game: onEvent: src\/feature\.lua:4: new/.test(t2.stdout)
+      ok(t2.status !== 0 && /3 of 6 calls differ from the game/.test(t2.stdout) && /#3 event matchStart: an error now, none in the game: onHook: src\/feature\.lua:4: new/.test(t2.stdout)
         && /#4 prefix ping: answered \{ "skip", 4, 1, 1, n = 4 \}, in the game false/.test(t2.stdout) && /#6 event matchStart: no error now; in the game: src\/feature\.lua:4: boom/.test(t2.stdout),
         `a replay that differs fails, call by call (${t2.stdout.trim().split('\n').slice(-8).join(' | ')})`);
       fs.writeFileSync(src, good);
@@ -934,7 +934,24 @@ try {
       const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'format.js'), 'utf8');
       const P = require('../lib/parts/index.js'), G = require('../lib/generate.js');
       ok(!G.stale().length, `the schemas, the types and the digest are what the parts say: npm run parts (${G.stale()})`);
-      const onlyList = (label) => (label === 'feature.json' ? [...P.FEATURE, ...P.fieldsIn('feature')] : [...P.HOOKS, ...P.fieldsIn('hooks')]).sort();
+      // old names (parts/base.js WERE): read as the new ones, said by check, refused only beside them
+      {
+        const FO = require('../lib/format.js');
+        const one = (f, h) => FO.compose({ id: 'old-names', name: 'O', version: '1.0.0', author: 'A', overlay: true, ...f }, { file: 'sim/hud/a.lua', hooks: [{ target: 'A.b', when: 'after', call: 'update' }], ...h });
+        const also = [{ file: 'sim/hud/b.lua', anchors: [], hooks: [{ target: 'B.c', when: 'after', call: 'update' }] }];
+        const was = one({ sound: true, images: true }, { more: also }), now = one({ gameSounds: true, overlayImages: true }, { alsoFiles: also });
+        ok(!was.problems.length && JSON.stringify(was.recipe) === JSON.stringify(now.recipe) && was.renamed.length === 3 && !now.renamed.length, `a feature with old names makes the same pack (${was.problems} ${was.renamed})`);
+        ok(/"sound" is the old name of "gameSounds": use one of them/.test(one({ sound: true, gameSounds: true }).problems.join()), 'both names at once is refused');
+        const pO = path.join(tmp, 'pOld');
+        cli('init', 'p-old', pO);
+        const src = path.join(pO, 'src', 'feature.lua'), text = fs.readFileSync(src, 'utf8');
+        ok(/M\.onHook\(/.test(text) && !/Older names/.test(cli('check', pO).stdout), 'the template uses the new names, and check says nothing of them');
+        fs.writeFileSync(src, text.replace('M.onHook(', 'M.onEvent('));
+        const cO = cli('check', pO);
+        ok(cO.status === 0 && /Older names, which still work:[^]*onEvent is now onHook/.test(cO.stdout), `an old callback passes, and check names the new one (${cO.stdout.trim()} ${cO.stderr})`);
+        if (findLua()) ok(cli('test', pO).status === 0, 'and the feature\'s own tests still pass');
+      }
+      const onlyList = (label) => (label === 'feature.json' ? [...P.FEATURE, ...P.fieldsIn('feature'), ...Object.values(P.WERE.feature)] : [...P.HOOKS, ...P.fieldsIn('hooks'), ...Object.values(P.WERE.hooks)]).sort();
       ok(JSON.stringify(Object.keys(fSchema.properties).sort()) === JSON.stringify(onlyList('feature.json')), `feature.schema.json has exactly the fields feature.json may have (${onlyList('feature.json')})`);
       ok(JSON.stringify(Object.keys(hSchema.properties).sort()) === JSON.stringify(onlyList('hooks.json')), `hooks.schema.json has exactly the fields hooks.json may have (${onlyList('hooks.json')})`);
       const inner = (v) => { const m = src.match(new RegExp(`only\\(${v}, \\[([^\\]]+)\\], where\\)`)); return m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort(); };
@@ -1546,7 +1563,7 @@ try {
         const at = path.join(tmp, `real-${name}`);
         fs.cpSync(path.join(EX, name), at, { recursive: true });
         const h = JSON.parse(fs.readFileSync(path.join(at, 'hooks.json'), 'utf8'));
-        for (const part of [h, ...(h.more || [])]) {
+        for (const part of [h, ...(h.alsoFiles || h.more || [])]) {
           const src = path.join(realLua, ...part.file.split('/'));
           if (!fs.existsSync(src)) continue;   // check then names the missing file
           fs.mkdirSync(path.dirname(path.join(at, 'game', 'lua', ...part.file.split('/'))), { recursive: true });

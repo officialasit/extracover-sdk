@@ -116,7 +116,7 @@ and your log stays empty. The quickest proof is a feature that only logs from
 | You want to | Hook | Notes |
 |---|---|---|
 | Run every frame or on every call | `update` (`before` or `after`) | `update(dt, ...)` gets the seconds since the last call, then the function's arguments. |
-| Know that something happened | `event` | `onEvent(name, ...)`; mark the hook that starts a match `"reset": true`. |
+| Know that something happened | `event` | `onHook(name, ...)`; mark the hook that starts a match `"reset": true`. |
 | Change a function's arguments, or replace it | `prefix` (`before`) | Return `"args", ...` or `"skip", ...`. |
 | Change what a function returns | `postfix` (`after`) | Return `"replace", ...`. |
 | React to a match moment without hooking anything | `events` in `hooks.json` | See below. |

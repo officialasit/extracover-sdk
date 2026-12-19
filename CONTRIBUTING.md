@@ -53,3 +53,14 @@ request. Breaking changes follow [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 licensed under the repository's licence ([PolyForm Shield 1.0.0](LICENSE.md)).
 
 Security problems: see [SECURITY.md](SECURITY.md); please do not open a public issue.
+
+## Parts
+
+Everything a feature can opt into is one file in `lib/parts/`: its field, rules,
+limits, tier, texts, JSON Schema and type. Every list is read from there, and the
+schemas and types are written from it: change the part, then `npm run parts`.
+A stand-in for tests goes in `mock/parts/<id>.lua`. How a part works inside the
+game is Extra Cover's own code.
+
+A name never stops working: a better one goes in `lib/parts/base.js` (`WERE`),
+and the old one is kept for good.

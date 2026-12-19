@@ -115,14 +115,14 @@ prints where it is defined and the `target` to hook. An event hook after it:
 ]
 ```
 
-`onEvent("pitchReportFilled", self, ...)` then gets the view model and the
+`onHook("pitchReportFilled", self, ...)` then gets the view model and the
 function's other arguments. Read the function in `game/lua` to see what they
 are (here: the engine, the ground details and the weather forecast).
 
 ## 5. Set it
 
 ```lua
-function M.onEvent(name, vm, _, groundInfo)
+function M.onHook(name, vm, _, groundInfo)
 	if name ~= "pitchReportFilled" then return end
 	local ok, why = ui.set(vm, "EcTagline", "Live from " .. groundInfo.groundDisplayName)
 	if not ok then log("could not set the tagline: " .. tostring(why)) end
@@ -198,6 +198,6 @@ game. A change to `ui.json` or `hooks.json` needs a new build: run
   call its `show()` in your kind of match (step 2). Your log looks right and
   nothing appears.
 - Your hook never runs: `ec-feature log` shows the feature's log. Add
-  `ctx.log` in `onEvent` to see the call.
+  `ctx.log` in `onHook` to see the call.
 - The value is set before the screen exists: set it again when the view model
   is filled in (the hook above), not once at `setup`.

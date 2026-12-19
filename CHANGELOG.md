@@ -9,6 +9,13 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Changed
 
+- **Better names, and the old ones keep working:** `onEvent` is `onHook`,
+  `onRelease` is `onInputRelease`, `"sound"` is `"gameSounds"`, `"images"` is
+  `"overlayImages"`, `more` in hooks.json is `alsoFiles`, and `ctx.colour` is
+  `ctx.util.colour` (there for every feature). `check` says which old names you
+  use. See docs/COMPATIBILITY.md, "Names".
+- **`check` notes every part a feature uses**, with what the signing review looks
+  at for it.
 - **Seen in a real match, now stable:** `moments`, `hold` hooks, `menu`, the
   D-pad, the sticks, `onRelease`, `ctx.camera` and `ctx.time`.
 - `l2` and `r2` read 0 or 1 in the game, never in between: use them as buttons.

@@ -27,7 +27,7 @@ function M.note(windText)
 end
 
 -- after setPitchCondition(self, ...): self is the pitch report's view model
-function M.onEvent(name, vm)
+function M.onHook(name, vm)
 	if name ~= "pitchShown" then return end
 	ui.set(vm, "EcWindNote", M.note(vm.Wind))
 	sound.play("Select")

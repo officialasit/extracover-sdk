@@ -158,13 +158,13 @@ local function load_feature(opts)
 	local now, sounds, own, gameSounds, stops = 0, {}, {}, {}, {}
 	local function soundName(name) return type(name) == "string" and #name <= 48 and name:match("^%a[%w_]*$") ~= nil end
 	local ownSounds = cfg.ownSounds or {}
-	if cfg.sound or next(ownSounds) then
+	if cfg.gameSounds or next(ownSounds) then
 		local window, count = -1, 0
 		ctx.sound = {
 			-- the game's own names ("sound": true) or the feature's own ("sounds"); own sounds play in matches
 			play = function(name)
 				if not soundName(name) then return false, "a sound is one of the game's sound names, or one of the feature's own" end
-				if not cfg.sound and not ownSounds[name] then return false, name .. " is not one of this feature's sounds" end
+				if not cfg.gameSounds and not ownSounds[name] then return false, name .. " is not one of this feature's sounds" end
 				if now - window >= 1 then window, count = now, 0 end
 				if count >= 8 then return false, "at most 8 sounds a second" end
 				count = count + 1
@@ -196,7 +196,7 @@ local function load_feature(opts)
 	-- ctx.input: the keys and buttons feature.json "input" names. In the game
 	-- Extra Cover reads them each frame of a match; here f.press(name) is a
 	-- press (onInput, with the key held during it), f.release(name) a release
-	-- (onRelease), f.hold(name, on) holds one and f.axis(name, v) sets a stick or
+	-- (onInputRelease), f.hold(name, on) holds one and f.axis(name, v) sets a stick or
 	-- trigger's value (-1 to 1) for ctx.input.axis. Sticks give no presses.
 	local held, inputNames, axisValues = {}, {}, {}
 	local STICKS = { ["ljoy-x"] = true, ["ljoy-y"] = true, ["rjoy-x"] = true, ["rjoy-y"] = true }
@@ -242,15 +242,15 @@ local function load_feature(opts)
 		return o
 	end
 	if cfg.match then ctx.match = { get = function() return matchNow and copyMatch(matchNow) or nil end } end
-	-- ctx.colour("#RRGGBB", alpha): a colour setting as canvas takes it (only
-	-- with a colour control, as in Extra Cover).
-	local hasColour = false
-	for _, c in pairs(cfg.controls or {}) do if c.kind == "colour" then hasColour = true end end
-	if hasColour then function ctx.colour(hex, a)
+	-- ctx.util.colour("#RRGGBB", alpha): a colour as canvas takes it. ctx.colour is
+	-- its old place, there only with a colour control, as in Extra Cover.
+	ctx.util = {}
+	function ctx.util.colour(hex, a)
 		a = tonumber(a) or 1
 		if type(hex) ~= "string" or not hex:match("^#%x%x%x%x%x%x$") then return { 1, 1, 1, a } end
 		return { tonumber(hex:sub(2, 3), 16) / 255, tonumber(hex:sub(4, 5), 16) / 255, tonumber(hex:sub(6, 7), 16) / 255, a }
-	end end
+	end
+	for _, c in pairs(cfg.controls or {}) do if c.kind == "colour" then ctx.colour = ctx.util.colour end end
 	local dbg = { rows = {}, order = {}, notes = {}, shown = true, last = {}, labels = 0, inspected = {} }
 	if cfg.debug then
 		local function txt(v, n) return (tostring(v == nil and "" or v):gsub("%c", " "):sub(1, n)) end
@@ -691,6 +691,8 @@ local function load_feature(opts)
 		if name == "reset" then resetDue = false elseif name == "onSettings" then settingsDue = false elseif name ~= "setup" then dueReset() if off then return end end
 		stepPictures()
 		local fn = mod[name]
+		-- a callback by its old name, as Extra Cover takes it
+		if fn == nil and cfg.were[name] then fn = mod[cfg.were[name]] end
 		if type(fn) ~= "function" then return end
 		run(name, fn, hk, ...)
 	end
@@ -762,7 +764,7 @@ local function load_feature(opts)
 		if not inputNames[name] then error("f.release: feature.json \"input\" does not name " .. tostring(name), 2) end
 		if STICKS[name] then error("f.release: " .. name .. " is a stick: it has a value (f.axis), not presses", 2) end
 		held[name] = nil
-		return call("onRelease", name)
+		return call("onInputRelease", name)
 	end
 	function f.axis(name, v)
 		if not inputNames[name] then error("f.axis: feature.json \"input\" does not name " .. tostring(name), 2) end
@@ -792,7 +794,7 @@ local function load_feature(opts)
 	function f.event(name, ...)
 		local gated, reset, hk = hookInfo("event", name)
 		if reset and autoReset then doReset() end
-		callH(hk, gated, "onEvent", name, ...)
+		callH(hk, gated, "onHook", name, ...)
 	end
 	function f.reset() doReset() end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
@@ -890,7 +892,7 @@ local function load_feature(opts)
 	local imagesOn = opts.images ~= false
 	function canvas.image(src, x, y, w, h, opts)
 		if not frame then return false end
-		if not cfg.imagesWanted then return false, 'feature.json has no "images": true' end
+		if not cfg.imagesWanted then return false, 'feature.json has no "overlayImages": true' end
 		if not imagesOn then return false, "images on the overlay are not switched on in this Extra Cover" end
 		if #frame.images >= 16 then return false end
 		local entry

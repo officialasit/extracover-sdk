@@ -10,7 +10,7 @@
 --   local picked = ui.close()                   -- "up", "right", "down", "left" or nil
 --   ui.isOpen()  ui.choice()
 --
--- It reads no buttons itself: your onInput, onRelease and ctx.input.axis do,
+-- It reads no buttons itself: your onInput, onInputRelease and ctx.input.axis do,
 -- so you decide when the wheel may open. new{ accent = { r, g, b }, dark =
 -- { r, g, b }, toastY = 120 } changes the look. Movement of your own:
 --

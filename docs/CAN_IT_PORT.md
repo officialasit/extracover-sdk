@@ -77,10 +77,10 @@ port's `DESIGN.md`.
 | Edits a game screen's XAML | `ui.json` |
 | Reads where players stand, who is batting or bowling, where the ball is | `"players": true`, `ctx.players` (read only) |
 | Reads the score, the players, the teams | `"match": true`, `ctx.match.get()` |
-| Reacts to keys, face and shoulder buttons, the D-pad, presses and releases, **during a match** | `input` + `onInput`, `onRelease` |
+| Reacts to keys, face and shoulder buttons, the D-pad, presses and releases, **during a match** | `input` + `onInput`, `onInputRelease` |
 | Reads a stick's position **during a match** (how far a trigger is pressed cannot be read) | `input` (`ljoy-x` ... `rjoy-y`) + `ctx.input.axis` |
 | Shows the players' faces | the game's own portraits, rendered at run time (`imports` + `ctx.pictures`) |
-| Plays the game's own sounds | `"sound": true`, `ctx.sound.play` |
+| Plays the game's own sounds | `"gameSounds": true`, `ctx.sound.play` |
 | Up to 3 short sounds of its own (WAV, 10 s each) | `sounds` |
 | Settings the player can change | `controls` (a panel in Extra Cover, live during a match) |
 | Remembers things between matches | `store`, or `files` for larger records (keys of your own, such as a competition's id, keep records apart) |
@@ -148,7 +148,7 @@ work; the last row has none:
 | `import("...")` of a game module | `imports` in `hooks.json` |
 | `getfenv`, `setfenv`, `_G`, `_ENV`, `rawset`, `debug.` | not allowed; reach the game through the hook's arguments |
 | `Some.method = function(...)` replacing a game function | a hook |
-| A table stored on a game object to share state between files | one feature over several files (`more`): its modules share one instance |
+| A table stored on a game object to share state between files | one feature over several files (`alsoFiles`): its modules share one instance |
 | Game objects kept from one call to the next (a career, a team, a view model) | keep numbers and text; take the object again from the next call |
 | A settings file the player edits by hand | `controls` |
 | Its own check for online play | delete it: Extra Cover's guard does this |

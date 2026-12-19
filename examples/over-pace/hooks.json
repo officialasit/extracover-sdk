@@ -4,7 +4,7 @@
   "hooks": [
     { "target": "OverCompletedRuleState.onEnterSolid", "when": "before", "call": "event", "event": "overEnd" }
   ],
-  "more": [
+  "alsoFiles": [
     {
       "file": "sim/hud/mainscore_hud.lua",
       "anchors": [{ "line": "function MainScoreHud.update(", "count": 1 }],

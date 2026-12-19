@@ -159,7 +159,7 @@
         "$ref": "#/definitions/lineHook"
       }
     },
-    "more": {
+    "alsoFiles": {
       "type": "array",
       "maxItems": 11,
       "description": "Further game files: 12 in all, 48 hooks and 16 line hooks together.",
@@ -308,6 +308,39 @@
           }
         }
       }
+    },
+    "more": {
+      "type": "array",
+      "maxItems": 11,
+      "description": "The old name of \"alsoFiles\". It still works.",
+      "items": {
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "$ref": "#/definitions/file"
+          },
+          "anchors": {
+            "$ref": "#/definitions/anchors"
+          },
+          "hooks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/hook"
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/lineHook"
+            }
+          }
+        }
+      },
+      "deprecated": true
     }
   }
 }

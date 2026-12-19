@@ -1,4 +1,4 @@
--- Over Pace: one feature over two game files ("more" in hooks.json).
+-- Over Pace: one feature over two game files ("alsoFiles" in hooks.json).
 --
 -- rules/overs/overcompleted_rulestate.lua: the game enters this rule state
 -- when an over is complete ("overEnd"). sim/hud/mainscore_hud.lua: the score
@@ -21,7 +21,7 @@ function M.update(dt)
 	if type(dt) == "number" and dt > 0 then match.clock = match.clock + dt end
 end
 
-function M.onEvent(name)
+function M.onHook(name)
 	if name ~= "overEnd" then return end
 	local took = match.clock - match.started
 	match.overs = match.overs + 1

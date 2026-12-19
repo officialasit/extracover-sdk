@@ -20,12 +20,12 @@ code, [examples/](../examples/).
 | `author` | yes | Up to 120 characters. |
 | `description` | no | Up to 4000 characters. |
 | `settings` | no | Up to 32 values, each a number (within ±1e9), `true`/`false`, or text of up to 64 letters, digits, spaces and `. _ -`. Names: letters, digits, `_`, starting with a letter; not a Lua keyword. |
-| `runsIn` | no | Where the feature may act. `"offline"` (the default): only in ordinary offline matches, never online, ranked, co-op, nets or tutorials; outside such a match `update`, `onEvent` and `reset` are not called (`setup` always is). `"anywhere"`: in every match, for features that cannot change play (a display, a log). The signing review looks hard at every `"anywhere"`. |
+| `runsIn` | no | Where the feature may act. `"offline"` (the default): only in ordinary offline matches, never online, ranked, co-op, nets or tutorials; outside such a match `update`, `onHook` and `reset` are not called (`setup` always is). `"anywhere"`: in every match, for features that cannot change play (a display, a log). The signing review looks hard at every `"anywhere"`. |
 | `controls` | no | Up to 16 settings players may change in Extra Cover (see *Settings players can change*). |
 | `store` | no | `true` gives your code `ctx.store`, a few values kept between sessions (see *Remembering things*). |
 | `overlay` | no | `true` lets your code draw on screen (see *Drawing on screen*). |
-| `images` | no | `true` lets `draw` show pictures with `canvas.image` (needs `overlay`). |
-| `sound` | no | `true` gives your code `ctx.sound`, to play the game's own sounds (see *Playing the game's sounds*). |
+| `overlayImages` | no | `true` lets `draw` show pictures with `canvas.image` (needs `overlay`). |
+| `gameSounds` | no | `true` gives your code `ctx.sound`, to play the game's own sounds (see *Playing the game's sounds*). |
 
 ### Drawing on screen
 
@@ -49,7 +49,7 @@ keep `canvas`. A feature that only draws needs no hooks: set `file` to
 `sim/hud/emotesdisplay_hud.lua` and `hooks` to `[]`. In tests, `f.draw(dt)`
 runs one frame and returns what was drawn.
 
-With `"images": true` in feature.json (beside `"overlay": true`), pictures
+With `"overlayImages": true` in feature.json (beside `"overlay": true`), pictures
 too, 16 a frame: one of the game's own UI textures by its name in the
 game's `uitextures` table (`intermediatelua/convant/uitextures.lua` in
 `game/lua`, the names before `= { texture = ... }`), or a picture your
@@ -75,7 +75,7 @@ drawn in the same place. `canvas.image` was seen working in game on
 2026-12-13 and is on in Extra Cover from that release. An older Extra Cover
 returns `false` and "not switched on" (draw so that the feature still reads
 well without it); `load_feature{ images = false }` tests that case.
-Without `"images": true` it returns `false` and says so.
+Without `"overlayImages": true` it returns `false` and says so.
 
 ### Remembering things
 
@@ -98,7 +98,7 @@ range. Keep nothing personal in it. In tests, start it with
 
 ### Playing the game's sounds
 
-With `"sound": true`, `ctx.sound.play(name)` asks the game's own sound player
+With `"gameSounds": true`, `ctx.sound.play(name)` asks the game's own sound player
 to play one of the game's sound names, such as `"Select"`. The names are the
 game's own (find them where the game's Lua calls `playSound`); a name the game
 does not know plays nothing. A name is letters, digits and `_` (up to 48), at
@@ -249,7 +249,7 @@ does is plain to the player. In tests, `f.press("k")` presses one and
 `f.hold("triangle", true)` holds one.
 
 The D-pad is `dpad-up`, `dpad-down`, `dpad-left` and `dpad-right`. Letting
-go of a key or button calls `onRelease(name)`, if the feature has one. The
+go of a key or button calls `onInputRelease(name)`, if the feature has one. The
 sticks, `ljoy-x`, `ljoy-y`, `rjoy-x` and `rjoy-y`, have a position instead
 of presses. `l2` and `r2` are buttons: the game reports them as fully down or not
 at all, so `ctx.input.axis("l2")` is 0 or 1, never in between:
@@ -260,7 +260,7 @@ at all, so `ctx.input.axis("l2")` is 0 or 1, never in between:
 
 ```lua
 function M.onInput(name) if name == "l1" then open = true end end
-function M.onRelease(name) if name == "l1" then open = false end end   -- a hold-to-open menu
+function M.onInputRelease(name) if name == "l1" then open = false end end   -- a hold-to-open menu
 function M.draw(canvas)
   local x, y = ctx.input.axis("rjoy-x"), ctx.input.axis("rjoy-y")  -- each -1 to 1
   ...
@@ -350,7 +350,7 @@ an answer or an error differs from the game's:
 ```
   FAIL replay traces/first-test.trace (212 calls): 2 of 212 calls differ from the game:
   #41 prefix getScale: answered { "skip", 0.8, n = 2 }, in the game false
-  #97 event ballBowled: an error now, none in the game: onEvent: src/feature.lua:30: ...
+  #97 event ballBowled: an error now, none in the game: onHook: src/feature.lua:30: ...
 ```
 
 So a match you played becomes a test. A change that makes the feature act
@@ -434,11 +434,11 @@ line characters, a `#RRGGBB` colour), so make sure every value in range is
 safe: the signing review checks it. Treat a text box's value as text: show
 it, compare it, never build code, a path or a pattern from it.
 
-`ctx.colour(hex, alpha)` (there only when the feature has a colour control)
+`ctx.util.colour(hex, alpha)` (there only when the feature has a colour control)
 turns a colour setting into what canvas takes:
 
 ```lua
-canvas.box(40, 40, 200, 8, ctx.colour(ctx.settings.tint, 0.8))
+canvas.box(40, 40, 200, 8, ctx.util.colour(ctx.settings.tint, 0.8))
 ```
 
 **Changed while the game runs.** A player can change settings without
@@ -504,7 +504,7 @@ file system and frees every picture at the feature's reset.
 | `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line or part of one, up to 160 characters; it is found anywhere in the file, so a long signature needs only its distinctive start); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
 | `hooks` | yes | 1–48 hooks, below (may be empty, or left out, when the file has line hooks). |
 | `lines` | no | 1–16 line hooks: calls to your code at one line **inside** a game function (see *Line hooks*). |
-| `more` | no | Up to 11 further game files (12 in all), each `{ "file", "anchors", "hooks", "lines" }` with the same rules. Each file appears once, and all files together hold at most 48 hooks and 16 line hooks. |
+| `alsoFiles` | no | Up to 11 further game files (12 in all), each `{ "file", "anchors", "hooks", "lines" }` with the same rules. Each file appears once, and all files together hold at most 48 hooks and 16 line hooks. |
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
 | `props` | no | Up to 8 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
 
@@ -577,7 +577,7 @@ match. The signing review checks this.
 ### Several game files
 
 When a feature needs hooks in more than one game file, list the others in
-`more`. It is still **one** feature: one copy of your module, set up once,
+`alsoFiles`. It is still **one** feature: one copy of your module, set up once,
 with one `settings`, one error count and one log, whichever of its files the
 game loads first. Every name your code reads (a game class such as
 `Radar`, a helper the game defines) is looked up in each of its files in
@@ -590,7 +590,7 @@ A hook:
 |---|---|
 | `target` | The game function, as `Name.function` (up to four parts, e.g. `Name.part.function`). It must be defined exactly once in the file, as `function Name.fn(`, `function Name:fn(` or `Name.fn = function(`. |
 | `when` | `"before"` or `"after"` the game's own function runs. The game function runs and its return values are kept, unless a `prefix` or `postfix` hook changes that. |
-| `call` | `"update"`: calls `update(dt, ...)`. `"event"`: calls `onEvent(event, ...)`. `"prefix"` (with `when: "before"`): calls `prefix(event, ...)`, which may change the call. `"postfix"` (with `when: "after"`): calls `postfix(event, results, ...)`, which may change the results. See *Changing what the game does* below. |
+| `call` | `"update"`: calls `update(dt, ...)`. `"event"`: calls `onHook(event, ...)`. `"prefix"` (with `when: "before"`): calls `prefix(event, ...)`, which may change the call. `"postfix"` (with `when: "after"`): calls `postfix(event, results, ...)`, which may change the results. See *Changing what the game does* below. |
 | `event` | For `event`, `prefix` and `postfix` hooks: a name of letters and digits, passed to your function so one function can serve several hooks. |
 | `reset` | Optional `true`: call `reset()` first (put it on the hook that starts a match). |
 | `optional` | Optional `true`: the feature works without this hook. If a game update removes its function, the hook is left out and the rest of the feature keeps working, instead of the whole feature needing an update. Its errors are its own: 25 switch off only this hook until the next match, where any other hook's errors count for the whole feature. |
@@ -830,7 +830,7 @@ name when there is one (`{Binding PitchTyp}`: did you mean `PitchType`?).
 |---|---|
 | `setup(ctx)` | Once, when the game loads the file. |
 | `update(dt, ...)` | From each `update` hook. `dt`: seconds since the previous update call (0 the first time); `...`: the game function's own arguments, e.g. `self`. |
-| `onEvent(name, ...)` | From each `event` hook. |
+| `onHook(name, ...)` | From each `event` hook. |
 | `reset()` | Before a hook marked `reset`. |
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
 | `postfix(name, results, ...)` | From a `postfix` hook, after it. `results` is a copy of what it returned (`results.n` values). |

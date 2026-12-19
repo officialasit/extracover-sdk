@@ -64,18 +64,18 @@ says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
 | Keep the game in a step for a few seconds | a `hold` hook with `max` (never a `prefix` that keeps answering `"skip"`); `f.holding` in tests | docs/FORMAT.md |
 | Change what a function returns | a `postfix` hook | steady-hands |
 | Act in the middle of a function, in a `local function`, or flip a flag the game sets | a line hook (`lines` in hooks.json, `line(name, ...)`); `canReturn` only if it must end the function; `check` prints where it landed | extra-reviews |
-| Hooks in more than one game file | `more` in hooks.json | over-pace |
+| Hooks in more than one game file | `alsoFiles` in hooks.json | over-pace |
 | Settings the player can change (live, also text and colour) | `controls` in feature.json; `onSettings` | steady-hands, boundary-tally |
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
-| Play one of the game's own sounds | `"sound": true`, `ctx.sound.play(name)` | pitch-wind-note |
+| Play one of the game's own sounds | `"gameSounds": true`, `ctx.sound.play(name)` | pitch-wind-note |
 | Play sounds of its own, or replace one of the game's | `sounds` in feature.json (WAVs in `data/`), `ctx.sound.play(name)`; a `prefix` answering `"skip"` on the function that plays the game's | boundary-bells |
 | Your settings in the game's pause menu | `"menu": "Title"` beside `controls`: Extra Cover builds the page; `onSettings` can then come mid-match; tests use `f.menu` | docs/FORMAT.md |
 | Slow motion between balls | `"time": true`, `ctx.time.slow(factor, seconds)` (offline only; Extra Cover puts the speed back); tests use `f.speed` / `f.ballDead` | docs/FORMAT.md |
 | Show a camera shot between balls | `"camera": true`, `ctx.camera.shot{...}` (only while the ball is dead); tests use `f.camera` / `f.ballDead` | docs/FORMAT.md |
 | See who is on the field, where they stand, and the ball | `"players": true`, `ctx.players.get()`, `.find(role)`, `.ball()` (any may be nil); tests use `f.setPlayers` / `f.setBall` | docs/FORMAT.md |
 | Read the score and players | `"match": true`, `ctx.match.get()` (any field may be nil); tests use `f.setMatch` | docs/FORMAT.md |
-| React to keys, controller buttons, the D-pad and sticks | `"input"` in feature.json (up to 12 names), `onInput(name)`, `onRelease(name)`, `ctx.input.down(name)`, `ctx.input.axis(name)`; tests use `f.press` / `f.release` / `f.hold` / `f.axis` | docs/FORMAT.md |
+| React to keys, controller buttons, the D-pad and sticks | `"input"` in feature.json (up to 12 names), `onInput(name)`, `onInputRelease(name)`, `ctx.input.down(name)`, `ctx.input.axis(name)`; tests use `f.press` / `f.release` / `f.hold` / `f.axis` | docs/FORMAT.md |
 | See what it is doing while you play | `"debug": true`, `ctx.debug` rows and notes (developer mode only) | chant-control |
 | Test on what the game really passes | `ctx.debug.inspect(value, label)` while playing, then `ec-feature fixture`; tests read `fixtures` | docs/FORMAT.md |
 | Keep a match the person played as a test | `ec-feature trace` after they play in developer mode; `test` replays `traces/` | docs/FORMAT.md |

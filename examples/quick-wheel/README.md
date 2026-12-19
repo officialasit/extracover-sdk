@@ -9,7 +9,7 @@ with `ec-feature add ui`); `src/feature.lua` is only this feature's own part.
 
 Shows:
 
-- **Releases**: `onRelease("l1")` closes the wheel and picks.
+- **Releases**: `onInputRelease("l1")` closes the wheel and picks.
 - **Holding**: a tap of L1 does nothing; the wheel opens after a quarter of a
   second of holding (`ctx.input.down` in `draw`), so the game's own use of a
   quick press is left alone.

@@ -1,6 +1,6 @@
 # Over Pace (example)
 
-Shows: **one feature over several game files** (`more` in `hooks.json`).
+Shows: **one feature over several game files** (`alsoFiles` in `hooks.json`).
 
 - `rules/overs/overcompleted_rulestate.lua`: the game enters
   `OverCompletedRuleState` when an over is complete; an event hook there says

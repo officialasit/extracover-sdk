@@ -57,7 +57,7 @@ end
 -- game update that removes this function leaves "off" working). With "more",
 -- the count is already one short of 9, so a chant can start whenever the
 -- game's other conditions allow.
-function M.onEvent(name, crowd)
+function M.onHook(name, crowd)
 	if name ~= "ballDead" or mode() ~= "more" or crowd == nil or crowd.chantsEnabled ~= true then return end
 	local balls = crowd.ballsSinceLastAmbientChant
 	if type(balls) ~= "number" or balls >= 8 then return end

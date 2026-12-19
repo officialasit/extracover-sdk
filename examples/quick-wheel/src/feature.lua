@@ -1,6 +1,6 @@
 -- Quick Wheel: a hold-to-open menu from the pad ("input").
 --
--- "input" names l1 (a button: onInput when pressed, onRelease when let go)
+-- "input" names l1 (a button: onInput when pressed, onInputRelease when let go)
 -- and the right stick's two axes (values only: ctx.input.axis gives -1 to 1).
 -- Holding L1 for a moment opens the wheel; the stick points at an option;
 -- letting go picks it. A tap of L1 does nothing, so the button's own use in
@@ -30,7 +30,7 @@ function M.reset() held, toast = nil, nil ui.clear() end
 
 function M.onInput(name) if name == "l1" then held = 0 end end
 
-function M.onRelease(name)
+function M.onInputRelease(name)
 	if name ~= "l1" then return end
 	held = nil
 	local picked = ui.close()

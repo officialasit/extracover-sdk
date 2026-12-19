@@ -7,7 +7,8 @@
 ---@field id string        The feature id from feature.json.
 ---@field version string   The feature version from feature.json.
 ---@field settings table<string, number|boolean|string>  feature.json's settings, with the player's values. A change the player saves while the game runs lands here, in place, at the next match (onSettings).
----@field colour? fun(hex: string, alpha?: number): number[]  Only with a colour control. "#RRGGBB" (a colour setting) as canvas takes it: { r, g, b, a } from 0 to 1; white for anything else.
+---@field util { colour: (fun(hex: string, alpha?: number): number[]) }  util.colour("#RRGGBB", alpha): a colour as canvas takes it, { r, g, b, a } from 0 to 1; white for anything else.
+---@field colour? fun(hex: string, alpha?: number): number[]  The old place of util.colour, only with a colour control. It still works.
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 -- PARTS
 ---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
@@ -125,6 +126,8 @@ use = use
 ---@field update? fun(dt: number, ...: any)
 ---From each "event" hook: the event's name from hooks.json, then the game
 ---function's own arguments.
+---@field onHook? fun(name: string, ...: any)
+---The old name of onHook. It still works.
 ---@field onEvent? fun(name: string, ...: any)
 ---From each game event in hooks.json "events": its name (e.g. "BowlingStartEvent"),
 ---then what the game sends (the event, then its own extras). Read what you need
@@ -156,6 +159,8 @@ use = use
 ---Each press of a key or button feature.json "input" names, during a match.
 ---@field onInput? fun(name: string)
 ---Each time a key or button feature.json "input" names is let go, during a match.
+---@field onInputRelease? fun(name: string)
+---The old name of onInputRelease. It still works.
 ---@field onRelease? fun(name: string)
 ---The player changed settings in Extra Cover while the game ran: called at
 ---the next match, before reset, with ctx.settings already holding them.
