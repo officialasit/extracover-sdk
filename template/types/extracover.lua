@@ -9,21 +9,21 @@
 ---@field settings table<string, number|boolean|string>  feature.json's settings, with the player's values. A change the player saves while the game runs lands here, in place, at the next match (onSettings).
 ---@field colour? fun(hex: string, alpha?: number): number[]  Only with a colour control. "#RRGGBB" (a colour setting) as canvas takes it: { r, g, b, a } from 0 to 1; white for anything else.
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
----@field store? ExtraCoverStore  Only with "store": true in feature.json.
----@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
----@field players? { get: (fun(): ExtraCoverPlayer[]|nil), find: (fun(role: "striker"|"nonStriker"|"bowler"|"keeper"): ExtraCoverPlayer|nil), ball: (fun(): { at: number[] }|nil) }  Only with "players": true: plain copies of who is on the field and where (nil outside a match).
----@field match? { get: fun(): ExtraCoverMatch|nil }  Only with "match": true: a plain copy of the score and players (nil outside a match).
----@field time? { slow: fun(factor: number, seconds: number): (boolean, string?), stop: fun(), active: fun(): boolean }  Only with "time": true: slow motion while the ball is dead. Extra Cover always puts the speed back.
----@field camera? { shot: fun(shot: { at: number[], look: number[], fov?: number, seconds: number, to?: { at?: number[], look?: number[], fov?: number } }): (boolean, string?), stop: fun(), active: (fun(): boolean), free: (fun(): boolean) }  Only with "camera": true: a short shot while the ball is dead. Metres, the middle of the pitch at 0, y up.
----@field input? { down: fun(name: string): boolean, axis: fun(name: string): number }  Only with "input" in feature.json: whether one of its keys or buttons is held, and a stick's position or a trigger's pressure (-1 to 1, as of the last frame of a match).
----@field sound? ExtraCoverSound  With "sound": true (the game's sounds) or "sounds" (your own) in feature.json.
----@field ui? ExtraCoverUi  Only with "props" in hooks.json.
----@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
----@field offline fun(matchInData: any): boolean  True for an ordinary offline match (not online, ranked, co-op, nets or training): ask it in a hook marked runsIn "anywhere" before changing play.
 ---@field game? ExtraCoverGame  Only with "writes" in hooks.json.
+---@field match? { get: fun(): ExtraCoverMatch|nil }  Only with "match": true: a plain copy of the score and players (nil outside a match).
+---@field players? { get: (fun(): ExtraCoverPlayer[]|nil), find: (fun(role: "striker"|"nonStriker"|"bowler"|"keeper"): ExtraCoverPlayer|nil), ball: (fun(): { at: number[] }|nil) }  Only with "players": true: plain copies of who is on the field and where (nil outside a match).
+---@field camera? { shot: fun(shot: { at: number[], look: number[], fov?: number, seconds: number, to?: { at?: number[], look?: number[], fov?: number } }): (boolean, string?), stop: fun(), active: (fun(): boolean), free: (fun(): boolean) }  Only with "camera": true: a short shot while the ball is dead. Metres, the middle of the pitch at 0, y up.
+---@field time? { slow: fun(factor: number, seconds: number): (boolean, string?), stop: fun(), active: fun(): boolean }  Only with "time": true: slow motion while the ball is dead. Extra Cover always puts the speed back.
+---@field input? { down: fun(name: string): boolean, axis: fun(name: string): number }  Only with "input" in feature.json: whether one of its keys or buttons is held, and a stick's position or a trigger's pressure (-1 to 1, as of the last frame of a match).
+---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
+---@field pictures? ExtraCoverPictures  Only with "pictures": true in feature.json.
+---@field sound? ExtraCoverSound  With "sound": true (the game's sounds) or "sounds" (your own) in feature.json.
+---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field files? ExtraCoverFiles  Only with "files": true in feature.json.
 ---@field data? ExtraCoverData  Only with a data/ folder.
----@field pictures? ExtraCoverPictures  Only with "pictures": true in feature.json.
+---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
+---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
+---@field offline fun(matchInData: any): boolean  True for an ordinary offline match (not online, ranked, co-op, nets or training): ask it in a hook marked runsIn "anywhere" before changing play.
 
 ---Sets one of the game fields hooks.json "writes" lists. Values: nil,
 ---true/false, finite numbers, text up to 4096, or a small plain table of those

@@ -242,17 +242,6 @@ local function load_feature(opts)
 		return o
 	end
 	if cfg.match then ctx.match = { get = function() return matchNow and copyMatch(matchNow) or nil end } end
-	-- ctx.players: copies of what f.setPlayers and f.setBall gave (nil until
-	-- then, as out of a match), each place { x, 0, z } as Extra Cover gives it.
-	local playersNow, ballNow
-	local function copyAll(t) if type(t) ~= "table" then return t end local o = {} for k, v in pairs(t) do o[k] = copyAll(v) end return o end
-	if cfg.players then
-		ctx.players = {
-			get = function() return copyAll(playersNow) end,
-			find = function(role) for _, p in ipairs(playersNow or {}) do if p.role ~= nil and p.role == role then return copyAll(p) end end return nil end,
-			ball = function() return copyAll(ballNow) end,
-		}
-	end
 	-- ctx.colour("#RRGGBB", alpha): a colour setting as canvas takes it (only
 	-- with a colour control, as in Extra Cover).
 	local hasColour = false
@@ -591,87 +580,21 @@ local function load_feature(opts)
 	-- 25 switch the feature off until the next reset, a call past the time limit
 	-- switches it off for the session (f.stopped() says why).
 	local stopped, off = nil, false
-	-- ctx.camera, with Extra Cover's checks: only in a match it may act in, the
-	-- ball dead (f.ballDead(false) sends it live) and no replay. f.camera() is
-	-- what the picture shows now: { at, look, fov } of the feature's shot, or nil
-	-- for the game's own camera. Time is the dt you pass f.update.
-	local shot, ballDead, slow = nil, true, nil
-	local mayAct = function() return true end
-	if cfg.camera then
-		local L = cfg.camera
-		local function num(v, lo, hi) if type(v) ~= "number" or v ~= v or v < lo or v > hi then return nil end return v end
-		local function point(p)
-			if type(p) ~= "table" then return nil end
-			local x, y, z = num(p[1], -L.side, L.side), num(p[2], 0, L.high), num(p[3], -L.side, L.side)
-			return x and y and z and { x, y, z } or nil
-		end
-		local function view(t, from)
-			local at = t.at == nil and from and from.at or point(t.at)
-			local look = t.look == nil and from and from.look or point(t.look)
-			local fov = t.fov == nil and (from and from.fov or 35) or num(t.fov, L.fovMin, L.fovMax)
-			if not at or at[2] < L.low then return nil, "at is { x, y, z } in metres, y " .. L.low .. "-" .. L.high end
-			if not look then return nil, "look is { x, y, z } in metres" end
-			if not fov then return nil, "fov is " .. L.fovMin .. "-" .. L.fovMax .. " degrees" end
-			local dx, dy, dz = look[1] - at[1], look[2] - at[2], look[3] - at[3]
-			if dx * dx + dy * dy + dz * dz < 0.25 then return nil, "look is too close to at" end
-			return { at = at, look = look, fov = fov }
-		end
-		local camera = {}
-		local function live() if shot and (not ballDead or off or not mayAct() or now - shot.start >= shot.seconds) then shot = nil end return shot end
-		function camera.free() return ballDead end
-		function camera.active() return live() ~= nil end
-		function camera.stop() shot = nil end
-		function camera.shot(t)
-			if type(t) ~= "table" then return false, "shot{ at = { x, y, z }, look = { x, y, z }, seconds = n }" end
-			local from, why = view(t)
-			if not from then return false, why end
-			local to
-			if t.to ~= nil then
-				if type(t.to) ~= "table" then return false, "to is { at, look, fov }" end
-				to, why = view(t.to, from)
-				if not to then return false, "to: " .. why end
-			end
-			local seconds = num(t.seconds, L.secondsMin, L.secondsMax)
-			if not seconds then return false, "seconds is " .. L.secondsMin .. "-" .. L.secondsMax end
-			if not mayAct() then return false, "not in a match this feature may act in" end
-			if not ballDead then return false, "the ball is in play, or a replay is on" end
-			shot = { from = from, to = to, seconds = seconds, start = now }
-			return true
-		end
-		ctx.camera = camera
-		function f.camera()
-			local s = live()
-			if not s then return nil end
-			local a, b, u = s.from, s.to or s.from, (now - s.start) / s.seconds
-			u = u * u * (3 - 2 * u)
-			local function mix(p, q) return p + (q - p) * u end
-			local function at(p, q) return { mix(p[1], q[1]), mix(p[2], q[2]), mix(p[3], q[3]) } end
-			return { at = at(a.at, b.at), look = at(a.look, b.look), fov = mix(a.fov, b.fov) }
-		end
-	end
-	-- ctx.time, with Extra Cover's checks; f.speed() is the game's speed now (1
-	-- is normal), put back by Extra Cover whatever the feature does.
-	if cfg.time then
-		local L = cfg.time
-		local function num(v, lo, hi) return type(v) == "number" and v == v and v >= lo and v <= hi end
-		local function live() if slow and (not ballDead or off or not mayAct() or now - slow.start >= slow.seconds) then slow = nil end return slow end
-		ctx.time = {
-			active = function() return live() ~= nil end,
-			stop = function() slow = nil end,
-			slow = function(factor, seconds)
-				if not num(factor, L.factorMin, L.factorMax) then return false, "factor is " .. L.factorMin .. "-" .. L.factorMax .. " (0.5 is half speed)" end
-				if not num(seconds, L.secondsMin, L.secondsMax) then return false, "seconds is " .. L.secondsMin .. "-" .. L.secondsMax end
-				if not mayAct() then return false, "not in a match this feature may act in" end
-				if not ballDead then return false, "the ball is in play, a replay is on, or the game changes the speed itself" end
-				if live() then return false, "already slow" end
-				slow = { factor = factor, seconds = seconds, start = now }
-				return true
-			end,
-		}
-		function f.speed() local s = live() return s and s.factor or 1 end
-	end
-	if cfg.camera or cfg.time then function f.ballDead(v) ballDead = v ~= false end end
-	local function undo() restore() freePictures() own = {} shot, slow = nil, nil end
+	-- The parts with a stand-in of their own (mock/parts/<part>.lua), given what
+	-- they share: ctx and f to add to, the time that passed, whether the feature
+	-- may act and is on, whether the ball is dead (f.ballDead(false) sends it
+	-- live), and what to put back at a reset or a switch-off.
+	local ballDead, mayAct, undos = true, function() return true end, {}
+	local shared = {
+		ctx = ctx, f = f,
+		now = function() return now end,
+		mayAct = function() return mayAct() end,
+		on = function() return not off end,
+		ballDead = function() function f.ballDead(v) ballDead = v ~= false end return function() return ballDead end end,
+		undo = function(fn) undos[#undos + 1] = fn end,
+	}
+	for _, p in ipairs(cfg.parts or {}) do dofile(p.file)(shared, p.limits) end
+	local function undo() restore() freePictures() own = {} for _, fn in ipairs(undos) do fn() end end
 	local function stop(why) if not stopped then stopped = why off = true log[#log + 1] = "switched off for this session: " .. why undo() end end
 	-- an optional hook's error (hk) counts for that hook alone: 25 switch off
 	-- just that hook until the next reset, as in the game
@@ -777,34 +700,6 @@ local function load_feature(opts)
 		if not cfg.match then error("f.setMatch: feature.json has no \"match\": true", 2) end
 		matchNow = t
 	end
-	-- f.setPlayers{ { id = 4, side = "batting", role = "striker", name = "...", at = { 0, 0, -9 } }, ... }
-	-- (nil: nobody, as out of a match) and f.setBall{ x, y, z }
-	if cfg.players then
-		local SIDES, ROLES = { batting = true, fielding = true }, { striker = true, nonStriker = true, bowler = true, keeper = true }
-		local function place(p) return type(p) == "table" and type(p[1]) == "number" and type(p[2]) == "number" and type(p[3]) == "number" end
-		function f.setPlayers(list)
-			if list == nil then playersNow = nil return end
-			if type(list) ~= "table" then error("f.setPlayers{ { id, side, role, name, at = { x, 0, z } }, ... }, or nil", 2) end
-			local out = {}
-			for i, p in ipairs(list) do
-				if type(p) ~= "table" or type(p.id) ~= "number" or not SIDES[p.side] or not place(p.at) then error("f.setPlayers: player " .. i .. " needs id (a number), side (\"batting\" or \"fielding\") and at = { x, 0, z }", 2) end
-				if p.role ~= nil and not ROLES[p.role] then error("f.setPlayers: player " .. i .. ": role is \"striker\", \"nonStriker\", \"bowler\", \"keeper\" or nil", 2) end
-				out[i] = copyAll(p) out[i].at[2] = 0
-			end
-			table.sort(out, function(a, b) return a.id < b.id end)
-			playersNow = #out > 0 and out or nil
-		end
-		function f.setBall(at)
-			if at ~= nil and not place(at) then error("f.setBall{ x, y, z }, or nil", 2) end
-			ballNow = at and { at = { at[1], at[2], at[3] } } or nil
-		end
-	end
-	-- f.setSettings{ key = value, ... }: the player changes settings in Extra
-	-- Cover while the game runs. As there, each value is checked against its
-	-- control (one that does not fit is an error here, left out in the game),
-	-- ctx.settings changes in place, and at the next reset (f.reset, or a hook
-	-- with reset) the feature's onSettings(settings) runs before reset.
-	local pendingSettings
 	function f.setSettings(t)
 		if type(t) ~= "table" then error("f.setSettings{ key = value, ... }", 2) end
 		local next = {}

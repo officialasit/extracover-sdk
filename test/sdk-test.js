@@ -332,7 +332,7 @@ try {
     ok(stt.status === 0 && /1 passed, 0 failed/.test(stt.stdout), `ctx.store in tests, with Extra Cover's limits (${stt.stdout.trim().split('\n').slice(-2).join(' | ')} ${stt.stderr})`);
     const sub = cli('submit', p8);
     ok(sub.status !== 0 && /game pull/.test(sub.stderr), `submit asks for a check against the game's files first (${sub.stderr.trim().split('\n').pop()})`);
-    const ck8 = cli('check', p8).stdout.trim().split('\n');
+    const ck8 = cli('check', p8).stdout.split('For the signing review')[0].trim().split('\n');
     ok(/^OK: /.test(ck8[ck8.length - 1]) || ck8.some((l) => /^OK: /.test(l)) && !ck8.slice(ck8.findIndex((l) => /^OK: /.test(l)) + 1).some((l) => /^\s+- /.test(l)), 'check prints OK after what it found, never before a problem');
 
     // the time limit in tests: a runaway call is stopped (no hung test run), and
@@ -395,7 +395,7 @@ try {
     const fjT = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
     fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: true }));
     const ckT = cli('check', pT);
-    ok(ckT.status === 0 && /fast: its code keeps the JIT/.test(ckT.stdout), `"fast": true is accepted, with a note for the review (${ckT.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    ok(ckT.status === 0 && /fast\. The review checks: every loop is bounded/.test(ckT.stdout), `"fast": true is accepted, with a note for the review (${ckT.stdout.trim().split('\n').slice(-3).join(' | ')})`);
     fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: 'yes' }));
     const badT = cli('check', pT);
     ok(/fast: true or false/.test(badT.stdout + badT.stderr), 'fast is true or false');
@@ -443,7 +443,7 @@ try {
     const to = cli('test', pO);
     ok(to.status === 0 && /1 passed, 0 failed/.test(to.stdout), `own sounds play by name in tests; the game's names need "sound": true (${to.stdout.trim().split('\n').slice(-2).join(' | ')} ${to.stderr})`);
     const co = cli('check', pO);
-    ok(co.status === 0 && /sounds: whoosh: own sounds/.test(co.stdout), `check accepts the WAV and notes it for the review (${co.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    ok(co.status === 0 && /sounds: whoosh: own sounds.*The review checks: listen to every sound/.test(co.stdout), `check accepts the WAV and notes it for the review (${co.stdout.trim().split('\n').slice(-3).join(' | ')})`);
     fs.writeFileSync(path.join(pO, 'data', 'whoosh.wav'), 'not a wav');
     const cb = cli('check', pO);
     ok(cb.status !== 0 && /data\/whoosh\.wav: cannot be used as a sound: it is not a WAV file/.test(cb.stdout + cb.stderr), 'check refuses a WAV Extra Cover could not use');
@@ -472,7 +472,7 @@ try {
     const td = cli('test', pD);
     ok(td.status === 0 && /1 passed, 0 failed/.test(td.stdout), `ctx.debug in tests: rows, the last 5 notes, 16 rows at most (${td.stdout.trim().split('\n').slice(-2).join(' | ')} ${td.stderr})`);
     const cd = cli('check', pD);
-    ok(cd.status === 0 && /debug: a debug panel Extra Cover draws while developer mode is on/.test(cd.stdout), 'check accepts "debug": true, with a note for the review');
+    ok(cd.status === 0 && /ctx\.debug\. The review checks: nothing in its debug rows/.test(cd.stdout), 'check accepts "debug": true, with a note for the review');
 
     // ctx.debug.inspect in tests, and ec-feature fixture from a log
     fs.writeFileSync(path.join(pD, 'test', 'inspect_test.lua'), [
@@ -772,7 +772,7 @@ try {
     ok(/src\/Bad-Name\.lua: src\/ holds feature\.lua and modules named/.test(cli('check', pCaps).stdout), 'module names are a-z, 0-9 and _');
     fs.rmSync(path.join(pCaps, 'src', 'Bad-Name.lua'));
     fs.writeFileSync(path.join(pCaps, 'data', 'con.txt'), 'x');
-    ok(/data\/con\.txt: a data file name/.test(cli('check', pCaps).stdout), 'a Windows device name is not a data file name');
+    ok(/data\/: "con\.txt": a data file name/.test(cli('check', pCaps).stdout), 'a Windows device name is not a data file name');
     fs.rmSync(path.join(pCaps, 'data', 'con.txt'));
 
     // canvas.image in tests: a game texture name or a ready picture, 16 a frame
@@ -848,7 +848,7 @@ try {
         'end)',
       ].join('\n'));
       const tK = cli('test', pK);
-      ok(tK.status === 0 && /1 passed, 0 failed/.test(tK.stdout) && /input: k, triangle: react to keys or controller buttons/.test(tK.stdout), `input in tests: f.press, f.hold, ctx.input.down, and check notes it (${tK.stdout.trim().split('\n').slice(-3).join(' | ')} ${tK.stderr})`);
+      ok(tK.status === 0 && /1 passed, 0 failed/.test(tK.stdout) && /input: k, triangle\. The review checks/.test(tK.stdout), `input in tests: f.press, f.hold, ctx.input.down, and check notes it (${tK.stdout.trim().split('\n').slice(-3).join(' | ')} ${tK.stderr})`);
       fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: ['start', 'k', 'k'] }));
       const cK = cli('check', pK);
       ok(cK.status !== 0 && /"start" is not a key or button/.test(cK.stdout) && /each key once/.test(cK.stdout), 'check refuses start and repeated keys');
@@ -932,7 +932,9 @@ try {
       const S = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'template', 'schema', n), 'utf8'));
       const fSchema = S('feature.schema.json'), hSchema = S('hooks.schema.json');
       const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'format.js'), 'utf8');
-      const onlyList = (label) => { const m = src.match(new RegExp(`only\\((?:feature|hooks), \\[([^\\]]+)\\], '${label}'\\)`)); return m ? m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort() : null; };
+      const P = require('../lib/parts/index.js'), G = require('../lib/generate.js');
+      ok(!G.stale().length, `the schemas, the types and the digest are what the parts say: npm run parts (${G.stale()})`);
+      const onlyList = (label) => (label === 'feature.json' ? [...P.FEATURE, ...P.fieldsIn('feature')] : [...P.HOOKS, ...P.fieldsIn('hooks')]).sort();
       ok(JSON.stringify(Object.keys(fSchema.properties).sort()) === JSON.stringify(onlyList('feature.json')), `feature.schema.json has exactly the fields feature.json may have (${onlyList('feature.json')})`);
       ok(JSON.stringify(Object.keys(hSchema.properties).sort()) === JSON.stringify(onlyList('hooks.json')), `hooks.schema.json has exactly the fields hooks.json may have (${onlyList('hooks.json')})`);
       const inner = (v) => { const m = src.match(new RegExp(`only\\(${v}, \\[([^\\]]+)\\], where\\)`)); return m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort(); };
@@ -1014,7 +1016,7 @@ try {
         'end)',
       ].join('\n'));
       const cMo = cli('check', pMo);
-      ok(cMo.status === 0 && /moments: boundary, wicket: what it does at each moment/.test(cMo.stdout), `check accepts moments on the event file with no hooks, and notes the capability (${cMo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+      ok(cMo.status === 0 && /moments: boundary, wicket\. The review checks: what it does at each moment/.test(cMo.stdout), `check accepts moments on the event file with no hooks, and notes the capability (${cMo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
       const tMo = cli('test', pMo);
       ok(tMo.status === 0 && /1 passed, 0 failed/.test(tMo.stdout), `f.moment reaches onMoment with nothing from the game (${tMo.stdout.trim().split('\n').slice(-2).join(' | ')} ${tMo.stderr})`);
       fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['sixer', 'wicket', 'wicket'] }));
@@ -1054,7 +1056,7 @@ try {
         'end)',
       ].join('\n'));
       const cH = cli('check', pH);
-      ok(cH.status === 0 && /hold on ExampleHud\.update \(walkOff, at most 3 s\): the review checks it lets go by itself/.test(cH.stdout), `check takes a hold hook and notes it for the review (${cH.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(cH.status === 0 && /hold on ExampleHud\.update \(walkOff, at most 3 s\)\. The review checks: each hold/.test(cH.stdout), `check takes a hold hook and notes it for the review (${cH.stdout.trim().split('\n').slice(-3).join(' | ')})`);
       const tH = cli('test', pH);
       ok(tH.status === 0 && /3 passed, 0 failed/.test(tH.stdout), `f.holding follows Extra Cover's limit (${tH.stdout.trim().split('\n').slice(-4).join(' | ')} ${tH.stderr})`);
       for (const [h, why] of [[{ ...hook, max: undefined }, /has max, its limit in seconds \(0\.5-60\)/], [{ ...hook, max: 61 }, /has max, its limit/], [{ ...hook, when: 'after' }, /a hold hook runs "before"/], [{ ...hook, call: 'prefix' }, /only a hold hook has max/]]) {
@@ -1102,7 +1104,7 @@ try {
         'end)',
       ].join('\n'));
       const cC = cli('check', pC), tC = cli('test', pC);
-      ok(cC.status === 0 && /ctx\.camera: moves the camera while the ball is dead/.test(cC.stdout) && !/Experimental[^\n]*camera/.test(cC.stdout), `check takes camera, notes it and its tier (${cC.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(cC.status === 0 && /ctx\.camera\. The review checks: each shot/.test(cC.stdout) && !/Experimental[^\n]*camera/.test(cC.stdout), `check takes camera, notes it and its tier (${cC.stdout.trim().split('\n').slice(-3).join(' | ')})`);
       ok(tC.status === 0 && /2 passed, 0 failed/.test(tC.stdout), `ctx.camera in tests follows Extra Cover's rules (${tC.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tC.stderr})`);
       set('yes');
       ok(/camera: true or false/.test(cli('check', pC).stdout), 'camera is true or false');
@@ -1130,7 +1132,7 @@ try {
         'end)',
       ].join('\n'));
       const cW = cli('check', pW), tW = cli('test', pW), mW = cli('preview', pW, '--match');
-      ok(cW.status === 0 && /ctx\.players: reads who is on the field/.test(cW.stdout) && /Experimental[^\n]*players/.test(cW.stdout), `check takes players, notes it and its tier (${cW.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(cW.status === 0 && /ctx\.players\. The review checks: copes with nobody/.test(cW.stdout) && /Experimental[^\n]*players/.test(cW.stdout), `check takes players, notes it and its tier (${cW.stdout.trim().split('\n').slice(-3).join(' | ')})`);
       ok(tW.status === 0 && /1 passed, 0 failed/.test(tW.stdout), `ctx.players in tests gives copies and refuses a player who could not be (${tW.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tW.stderr})`);
       ok(/a dot ball[^\n]*draws 13 things, a camera shot of its own/.test(mW.stdout) && /the toss[^\n]*draws nothing/.test(mW.stdout) && /back in the menus: draws nothing/.test(mW.stdout), `the scripted match has two batters and eleven in the field, and nobody outside it (${mW.stdout.split('\n').filter((l) => /^ +\d/.test(l)).join(' | ')})`);
       code('');
@@ -1225,7 +1227,7 @@ try {
         'end)',
       ].join('\n'));
       const cT = cli('check', pT), tT = cli('test', pT);
-      ok(cT.status === 0 && /ctx\.time: slows the game/.test(cT.stdout), `check takes time and notes it (${cT.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+      ok(cT.status === 0 && /ctx\.time\. The review checks: when it slows/.test(cT.stdout), `check takes time and notes it (${cT.stdout.trim().split('\n').slice(-2).join(' | ')})`);
       ok(tT.status === 0 && /2 passed, 0 failed/.test(tT.stdout), `ctx.time in tests follows Extra Cover's rules (${tT.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tT.stderr})`);
       set({ runsIn: 'anywhere' });
       ok(/slow motion is for offline features only/.test(cli('check', pT).stdout), 'never in a feature that runs online');
@@ -1254,7 +1256,7 @@ try {
         'end)',
       ].join('\n'));
       const tM = cli('test', pM);
-      ok(tM.status === 0 && /1 passed, 0 failed/.test(tM.stdout) && /ctx\.match: reads the score/.test(tM.stdout), `ctx.match in tests: nil until f.setMatch, a plain copy each time (${tM.stdout.trim().split('\n').slice(-3).join(' | ')} ${tM.stderr})`);
+      ok(tM.status === 0 && /1 passed, 0 failed/.test(tM.stdout) && /ctx\.match\. The review checks: copes with any value/.test(tM.stdout), `ctx.match in tests: nil until f.setMatch, a plain copy each time (${tM.stdout.trim().split('\n').slice(-3).join(' | ')} ${tM.stderr})`);
     }
 
     // text and colour controls, and a live change (f.setSettings, onSettings)
