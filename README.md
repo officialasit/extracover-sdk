@@ -69,7 +69,7 @@ safely beside every other mod.
 | Set a field on a game object, put back automatically | `writes` in `hooks.json`, `ctx.game.set` | [reference](docs/REFERENCE.md#ctx) |
 | Act in the middle of a game function or a local function | `lines` in `hooks.json`, `line(name, ...)` | [format](docs/FORMAT.md#line-hooks) |
 
-Not possible: more than 3 sounds of your own in the game at once, changing the game's native engine
+Not possible: more than 60 seconds of your own sounds, changing the game's native engine
 code, editing the game's own lines (a line hook calls the feature at a line instead), or reaching files outside the feature's own
 folder. To find
 the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md); to change a game

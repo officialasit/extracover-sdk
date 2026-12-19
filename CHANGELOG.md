@@ -27,6 +27,9 @@ All notable changes to the Extra Cover SDK. The format follows
   player has. docs/REFERENCE.md lists what counts.
 - **Speed:** `ec-feature log` starts with how much of the game's time your
   feature took (light, noticeable or heavy), as players see it.
+- **More sounds of your own:** 32 in a feature (it was 3 for every feature
+  together), up to 30 s each and 60 s together. They no longer take the place of
+  any game sound, and a WAV named in `sounds` is no longer in `ctx.data`.
 - **`ctx.players`** (`"players": true`): who is on the field, their side, role,
   name, place and the way they face, and where the ball is. Read only, places
   as `ctx.camera` takes them. Tests: `f.setPlayers`, `f.setBall`. Not yet seen

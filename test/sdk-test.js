@@ -444,6 +444,21 @@ try {
     ok(to.status === 0 && /1 passed, 0 failed/.test(to.stdout), `own sounds play by name in tests; the game's names need "sound": true (${to.stdout.trim().split('\n').slice(-2).join(' | ')} ${to.stderr})`);
     const co = cli('check', pO);
     ok(co.status === 0 && /sounds: whoosh: own sounds.*The review checks: listen to every sound/.test(co.stdout), `check accepts the WAV and notes it for the review (${co.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    // as many as 32, past 1 MB; their WAVs are not in ctx.data; 60 s together at most
+    const many = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`s${i}`, `s${i}.wav`]));
+    for (const f of Object.values(many)) fs.writeFileSync(path.join(pO, 'data', f), tone);
+    const second = Buffer.alloc(44 + 24 * 88200); tone.copy(second, 0, 0, 44); second.writeUInt32LE(second.length - 8, 4); second.writeUInt32LE(44100, 24); second.writeUInt32LE(88200, 28); second.writeUInt32LE(second.length - 44, 40);
+    fs.writeFileSync(path.join(pO, 'data', 's0.wav'), second);
+    const setSounds = (sounds) => fs.writeFileSync(path.join(pO, 'feature.json'), JSON.stringify({ ...fjO, sounds }));
+    fs.rmSync(path.join(pO, 'data', 'whoosh.wav'));
+    setSounds(many);
+    const cm = cli('check', pO);
+    ok(cm.status === 0, `check accepts 32 sounds, one of them 2 MB (${(cm.stdout + cm.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+    fs.writeFileSync(path.join(pO, 'data', 's1.wav'), second); fs.writeFileSync(path.join(pO, 'data', 's2.wav'), second);
+    const cl = cli('check', pO);
+    ok(cl.status !== 0 && /sounds: \d+ s together: at most 60 s for one feature/.test(cl.stdout + cl.stderr), 'and refuses over a minute of them together');
+    for (const f of Object.values(many)) fs.rmSync(path.join(pO, 'data', f));
+    setSounds({ whoosh: 'whoosh.wav' });
     fs.writeFileSync(path.join(pO, 'data', 'whoosh.wav'), 'not a wav');
     const cb = cli('check', pO);
     ok(cb.status !== 0 && /data\/whoosh\.wav: cannot be used as a sound: it is not a WAV file/.test(cb.stdout + cb.stderr), 'check refuses a WAV Extra Cover could not use');

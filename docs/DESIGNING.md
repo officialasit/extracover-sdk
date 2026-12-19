@@ -21,7 +21,7 @@ If you cannot say when it happens, you cannot yet choose where it hooks in.
 ## 2. Check a feature can do it
 
 Read [What a feature cannot do](PORTING.md#what-a-feature-cannot-do). If the
-idea needs one of those (more than 3 sounds of its own, the game's data
+idea needs one of those (more than 60 s of its own sounds, the game's data
 archives, a whole game file, the native engine), say so now: do part of it
 as a feature, or describe what is missing in a capability request. Never plan
 a workaround round a rule.

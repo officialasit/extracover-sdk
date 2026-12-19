@@ -172,8 +172,7 @@ Say so in your submission rather than working round it:
 - Replace a whole game file: it hooks functions in it.
 - Change a game module or config table (`tune` reaches only presentation
   data), or anything in the game's data archives.
-- Bring more than 3 sounds of its own (shared by every installed feature),
-  or change the game's sound banks and their curves.
+- Bring more than 60 seconds of its own sounds (32 at most), or change the game's sound banks and their curves.
 - Change the native engine or the game's executable.
 - Load or install other mods.
 - Ship several features in one pack, or share code or state with another

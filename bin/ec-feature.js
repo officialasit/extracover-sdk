@@ -168,7 +168,7 @@ function readSource(dir) {
 // data/: files the pack brings (ctx.data), as bytes.
 function readData(dir) {
   const out = {};
-  for (const name of folderFiles(dir, 'data')) out[name] = readInside(dir, `data/${name}`, LIMITS.data);
+  for (const name of folderFiles(dir, 'data')) out[name] = readInside(dir, `data/${name}`, /\.wav$/i.test(name) ? Wav.SOUND.inBytes : LIMITS.data);
   return out;
 }
 
@@ -207,10 +207,12 @@ function inspect(dir) {
   // what each part it uses asks of the review (parts/)
   reviewNotes.unshift(...Caps.notes(recipe));
   // own sounds: each WAV turned into the game's format as Extra Cover will at install
+  let playing = 0;
   for (const [name, file] of Object.entries(recipe.sounds || {})) {
-    try { const w = Wav.toWwisePcm(data[file], { rate: 44100, channels: 2 }); if (w.peak > 0.99) reviewNotes.push(`sounds: ${name} touches full scale: it may be loud beside the game's own sounds`); }
+    try { const w = Wav.toWwisePcm(data[file], { rate: 44100, channels: 2 }); playing += w.seconds; if (w.peak > 0.99) reviewNotes.push(`sounds: ${name} touches full scale: it may be loud beside the game's own sounds`); }
     catch (err) { problems.push(`data/${file}: cannot be used as a sound: ${err.message}`); }
   }
+  if (playing > Wav.SOUND.together) problems.push(`sounds: ${Math.round(playing)} s together: at most ${Wav.SOUND.together} s for one feature`);
   let cover = null;
   try {
     cover = readInside(dir, 'cover.png', LIMITS.cover, { optional: true });
@@ -525,7 +527,8 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     'return {',
     `  feature = ${luaString(featureFile)},`,
     `  map = { ${(r.map || []).map((m) => `{ file = ${luaString(m.file)}, from = ${m.from}, to = ${m.to} }`).join(', ')} },`,
-    `  data = { ${Object.keys(r.data || {}).sort().map((n) => `[${luaString(n)}] = ${luaString(path.join(r.dir, 'data', n))}`).join(', ')} },`,
+    // its own sounds are in the game's sound bank, not in ctx.data
+    `  data = { ${Object.keys(r.data || {}).filter((n) => !Object.values(r.recipe.sounds || {}).includes(n)).sort().map((n) => `[${luaString(n)}] = ${luaString(path.join(r.dir, 'data', n))}`).join(', ')} },`,
     // decoded pictures, as raw RGBA files in the work folder
     `  images = { ${Object.keys(r.images || {}).sort().map((n, i) => { const raw = path.join(work, `image-${i}.rgba`); fs.writeFileSync(raw, r.images[n].rgba); return `[${luaString(n)}] = { ${r.images[n].width}, ${r.images[n].height}, ${luaString(raw)} }`; }).join(', ')} },`,
     // the parts it uses: a flag each, and the stand-ins that have a file of their own (mock/parts/)

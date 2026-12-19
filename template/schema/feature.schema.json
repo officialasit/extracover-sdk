@@ -180,7 +180,7 @@
     "sounds": {
       "type": "object",
       "minProperties": 1,
-      "maxProperties": 3,
+      "maxProperties": 32,
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9_]{0,23}$"
       },
@@ -188,7 +188,7 @@
         "type": "string",
         "pattern": "\\.wav$"
       },
-      "description": "Your own sounds: name → a .wav in data/ (up to 10 s each)."
+      "description": "Your own sounds: name → a .wav in data/ (up to 30 s each, 60 s together)."
     },
     "debug": {
       "type": "boolean",

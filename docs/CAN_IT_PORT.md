@@ -81,7 +81,7 @@ port's `DESIGN.md`.
 | Reads a stick's position **during a match** (how far a trigger is pressed cannot be read) | `input` (`ljoy-x` ... `rjoy-y`) + `ctx.input.axis` |
 | Shows the players' faces | the game's own portraits, rendered at run time (`imports` + `ctx.pictures`) |
 | Plays the game's own sounds | `"gameSounds": true`, `ctx.sound.play` |
-| Up to 3 short sounds of its own (WAV, 10 s each) | `sounds` |
+| Up to 32 sounds of its own (WAV, up to 30 s each, 60 s together) | `sounds` |
 | Settings the player can change | `controls` (a panel in Extra Cover, live during a match) |
 | Remembers things between matches | `store`, or `files` for larger records (keys of your own, such as a competition's id, keep records apart) |
 | A table, text or small file it ships | `data/` + `ctx.data.read`, PNG pictures with `ctx.data.image` |
@@ -118,8 +118,8 @@ yours.
 | Shows screens, menus or flows of its own **outside a match** (an auction room, a draft board, a career hub), or draws or reads buttons in the menus | not yet | the overlay and `input` work only during a match; outside one a feature can only put values into the game's existing screens |
 | Adds a new screen or view of its own (a new XAML file), list properties or commands on a screen | not yet | screen edits change the game's own screens only |
 | Adds new models, new animation clips, new particle effects or videos to the game's data | not yet | features ship code and small data; new assets are planned as resources Extra Cover builds at install |
-| Edits animation banks, the game's motion name list, or sound banks (new sound events, volume curves) | not yet | these live in the game's data archives |
-| Brings more than 3 sounds of its own, or one longer than 10 s, or speech | not yet | the limit of own sounds, shared by every installed feature |
+| Edits animation banks, the game's motion name list, or sound banks (volume curves; new sounds go in `sounds`) | not yet | these live in the game's data archives |
+| Brings more than 60 s of sounds of its own, or one longer than 30 s (music, full commentary) | not yet | the limit of own sounds |
 | Changes an engine budget (a buffer or pool size) | not yet | it is gameplay config |
 | Changes gameplay config or a game module's table (pitch, physics, AI values) | never, for files that also apply online | `tune` reaches presentation data only |
 | Adds rows to a list the game reads (a new scene, a new effect row, a new menu entry), with no game function that hands the list out | not yet | features cannot write into game modules; if a function you can hook returns the entry, a `postfix` may do it (check first) |
