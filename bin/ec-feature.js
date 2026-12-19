@@ -454,6 +454,7 @@ function liveLog(id, { lines = 20, grep = null, app = true } = {}) {
   const apps = app ? LogView.appLogs() : [];
   say(`Watching ${file}${apps.length ? ' and Extra Cover\'s log' : ''}${grep ? ` (lines with "${grep}")` : ''}. Ctrl+C to stop.`);
   if (!fs.existsSync(file)) say('(No log yet: it appears once the feature runs in a match.)');
+  else { const Speed = require('../lib/speed.js'), s = Speed.read(fs.readFileSync(file, 'utf8')); if (s) say(`Speed over ${s.minutes} min: ${Speed.say(s)}${s.slowest ? ` Slowest call ${s.slowest.ms} ms (${s.slowest.what}).` : ''}`); }
   const f = LogView.follow({ id, say, lines, grep, app, color: LogView.useColor() });
   process.once('SIGINT', () => { say(''); say(`Stopped: ${f.stop()}.`); process.exit(0); });
 }

@@ -22,6 +22,11 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **Clashes:** Extra Cover asks before installing a feature that shares a
+  button, a game function, a line, a tuned value or a camera moment with one the
+  player has. docs/REFERENCE.md lists what counts.
+- **Speed:** `ec-feature log` starts with how much of the game's time your
+  feature took (light, noticeable or heavy), as players see it.
 - **`ctx.players`** (`"players": true`): who is on the field, their side, role,
   name, place and the way they face, and where the ball is. Read only, places
   as `ctx.camera` takes them. Tests: `f.setPlayers`, `f.setBall`. Not yet seen

@@ -315,9 +315,15 @@ shown. Outside `draw` the canvas does nothing.
   (a reset does not bring it back). Using more than half of the game's time
   over 5 seconds does the same. Over 5%, the log says `slow:`; every minute
   it writes a `cost:` line (calls, milliseconds a second, the slowest call).
+  `ec-feature log` sums them up, and players see the same in your feature's
+  details: light, noticeable from 1% of the game's time, heavy from 5%.
   Your code runs without the JIT so a runaway loop can be stopped, unless
   `feature.json` says `"fast": true`. `ec-feature test` applies the same
   limits (`f.stopped()`).
+- **Clashes.** Extra Cover tells a player, before installing, when your feature
+  shares something with one they have: the same button, a `prefix` (or
+  `postfix`, or `hold`) on the same function, the same line, a tuned value set
+  differently, or a camera shot for the same moment. Both can still run.
 - Two features may change the same game field: each one's value is put back
   in order, ending at the game's own.
 - Keep match state in the module's own tables and clear it in `reset()`.
