@@ -146,6 +146,38 @@ Fields: `innings`, `overs` (completed), `balls` (legal balls this over),
 can be `nil` (a game update can move one), so check before you use them. In
 tests, `f.setMatch{ ... }` sets what it returns.
 
+### Who is on the field
+
+With `"players": true`, `ctx.players` says who is on the field and where:
+
+```lua
+for _, p in ipairs(ctx.players.get() or {}) do
+  ctx.log(p.side .. " " .. (p.role or "-") .. " " .. (p.name or "?") .. " at " .. p.at[1] .. ", " .. p.at[3])
+end
+```
+
+Each player has `id` (the same all match), `side` (`"batting"` or
+`"fielding"`), `role` (`"striker"`, `"nonStriker"`, `"bowler"`, `"keeper"`, or
+nothing for the other fielders), `name`, `at` and `facing`.
+`ctx.players.find("bowler")` gives one of them, and `ctx.players.ball()` gives
+`{ at = { x, y, z } }`. Everything can be `nil`: outside a match, between
+batters, or when a game update moves it.
+
+Places are the camera's: metres, the middle of the pitch at 0, the second
+number the height (0 for a player: the ground at their feet). So a shot can
+look at someone:
+
+```lua
+local b = ctx.players.find("bowler")
+if b then
+  ctx.camera.shot{ at = { b.at[1] + 6, 1.8, b.at[3] + 4 }, look = { b.at[1], 1.5, b.at[3] }, fov = 30, seconds = 3 }
+end
+```
+
+You get copies: changing one changes nothing in the game. In tests,
+`f.setPlayers{ ... }` and `f.setBall{ x, y, z }` say who is there. Not yet seen
+in a match ([COMPATIBILITY.md](COMPATIBILITY.md)).
+
 ### A camera shot
 
 With `"camera": true` a feature can show a short shot of its own between

@@ -85,6 +85,8 @@ function load_feature(opts) end
 ---@field wait fun(seconds: number)  Time passes (camera shots, slow motion, sounds, holds) and no hook of yours is called.
 ---@field setSettings fun(values: table<string, number|boolean|string>)  The player saves settings while the game runs: each value must fit its control; ctx.settings changes and onSettings runs at the next reset.
 ---@field menu? fun(values: table<string, number|boolean|string>)  Only with "menu": the player changes settings on your page in the pause menu: numbers, switches and choices, taken at once, in the middle of a match.
+---@field setPlayers? fun(list: ExtraCoverPlayer[]|nil)  Who ctx.players sees from now on (needs "players": true); nil: nobody, as out of a match.
+---@field setBall? fun(at: number[]|nil)  Where ctx.players.ball() says the ball is: { x, y, z }.
 ---@field setMatch fun(m: ExtraCoverMatch)  What ctx.match.get() returns from now on (needs "match": true).
 ---@field press fun(name: string): any  A press of a key or button feature.json "input" names: calls onInput(name), with it held meanwhile.
 ---@field hold fun(name: string, on?: boolean)  Hold (or let go of) one of the feature's keys, for ctx.input.down.

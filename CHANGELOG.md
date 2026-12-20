@@ -15,6 +15,10 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **`ctx.players`** (`"players": true`): who is on the field, their side, role,
+  name, place and the way they face, and where the ball is. Read only, places
+  as `ctx.camera` takes them. Tests: `f.setPlayers`, `f.setBall`. Not yet seen
+  in a match.
 - **`ec-feature preview --match`**: a scripted match through your feature,
   from the toss to the menus after, with a picture and a log for each step.
 - `f.wait(seconds)` in tests: time passes and no hook is called.

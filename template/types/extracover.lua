@@ -11,6 +11,7 @@
 ---@field log fun(text: any)  Write a line to %TEMP%\extracover-feature-<id>.log (bounded).
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
+---@field players? { get: (fun(): ExtraCoverPlayer[]|nil), find: (fun(role: "striker"|"nonStriker"|"bowler"|"keeper"): ExtraCoverPlayer|nil), ball: (fun(): { at: number[] }|nil) }  Only with "players": true: plain copies of who is on the field and where (nil outside a match).
 ---@field match? { get: fun(): ExtraCoverMatch|nil }  Only with "match": true: a plain copy of the score and players (nil outside a match).
 ---@field time? { slow: fun(factor: number, seconds: number): (boolean, string?), stop: fun(), active: fun(): boolean }  Only with "time": true: slow motion while the ball is dead. Extra Cover always puts the speed back.
 ---@field camera? { shot: fun(shot: { at: number[], look: number[], fov?: number, seconds: number, to?: { at?: number[], look?: number[], fov?: number } }): (boolean, string?), stop: fun(), active: (fun(): boolean), free: (fun(): boolean) }  Only with "camera": true: a short shot while the ball is dead. Metres, the middle of the pitch at 0, y up.
@@ -75,6 +76,14 @@ use = use
 ---nothing. At most 8 a second.
 ---The match as the score bar reads it. Any value can be nil (a game update
 ---can move one); a copy, so changing it changes nothing.
+---@class ExtraCoverPlayer
+---@field id number  The same for this player all match.
+---@field side "batting"|"fielding"
+---@field role? "striker"|"nonStriker"|"bowler"|"keeper"
+---@field name? string
+---@field at number[]  { x, 0, z } in metres, the middle of the pitch at 0: as ctx.camera takes a place.
+---@field facing? number[]  { x, z }: the way they face.
+
 ---@class ExtraCoverMatch
 ---@field innings? integer  The innings (1, 2, ...).
 ---@field overs? integer  Overs completed this innings.

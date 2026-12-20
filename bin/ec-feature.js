@@ -216,6 +216,7 @@ function inspect(dir) {
   if (recipe.menu) reviewNotes.unshift(`menu: a "${recipe.menu}" page in the pause menu with its controls: the review checks onSettings copes with a change at any moment of a match`);
   if (recipe.time) reviewNotes.unshift('ctx.time: slows the game while the ball is dead, at most 5 s: the review checks when and for how long');
   if (recipe.camera) reviewNotes.unshift('ctx.camera: moves the camera while the ball is dead, at most 10 s: the review checks each shot is short, clear of players and stands, and never replaces a scene the game is showing');
+  if (recipe.players) reviewNotes.unshift('ctx.players: reads who is on the field, where, and the ball: the review checks it copes with nobody there and any value being nil, and that what it shows is fair to a player');
   if (recipe.match) reviewNotes.unshift('ctx.match: reads the score and the players: the review checks it copes with any value being nil');
   if (recipe.moments) reviewNotes.unshift(`moments: ${recipe.moments.join(', ')}: what it does at each moment is plain to the player (it gets no game object, so it can keep none)`);
   if (recipe.input) reviewNotes.unshift(`input: ${recipe.input.join(', ')}: react to keys or controller buttons during matches: the review checks what each does is plain to the player and does not get in the way of the game's own use of it`);
@@ -556,6 +557,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
     `  moments = { ${(r.recipe.moments || []).map((k) => luaString(k)).join(', ')} },`,
     `  match = ${r.recipe.match ? 'true' : 'false'},`,
+    `  players = ${r.recipe.players ? 'true' : 'false'},`,
     `  menu = ${r.recipe.menu ? 'true' : 'false'},`,
     `  time = ${r.recipe.time ? `{ ${Object.entries(Format.TIME).map(([k, v]) => `${k} = ${v}`).join(', ')} }` : 'nil'},`,
     `  camera = ${r.recipe.camera ? `{ ${Object.entries(Format.CAMERA).map(([k, v]) => `${k} = ${v}`).join(', ')} }` : 'nil'},`,
