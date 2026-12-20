@@ -1102,7 +1102,7 @@ try {
         'end)',
       ].join('\n'));
       const cC = cli('check', pC), tC = cli('test', pC);
-      ok(cC.status === 0 && /ctx\.camera: moves the camera while the ball is dead/.test(cC.stdout) && /Experimental[^\n]*camera/.test(cC.stdout), `check takes camera, notes it and its tier (${cC.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(cC.status === 0 && /ctx\.camera: moves the camera while the ball is dead/.test(cC.stdout) && !/Experimental[^\n]*camera/.test(cC.stdout), `check takes camera, notes it and its tier (${cC.stdout.trim().split('\n').slice(-3).join(' | ')})`);
       ok(tC.status === 0 && /2 passed, 0 failed/.test(tC.stdout), `ctx.camera in tests follows Extra Cover's rules (${tC.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tC.stderr})`);
       set('yes');
       ok(/camera: true or false/.test(cli('check', pC).stdout), 'camera is true or false');
@@ -1159,7 +1159,7 @@ try {
         'end)',
       ].join('\n'));
       const cM = cli('check', pM), tM = cli('test', pM);
-      ok(cM.status === 0 && /menu: a "Steady Hands" page in the pause menu/.test(cM.stdout) && /Experimental[^\n]*menu/.test(cM.stdout), `check takes menu, notes it and its tier (${cM.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(cM.status === 0 && /menu: a "Steady Hands" page in the pause menu/.test(cM.stdout) && !/Experimental[^\n]*menu/.test(cM.stdout), `check takes menu, notes it and its tier (${cM.stdout.trim().split('\n').slice(-3).join(' | ')})`);
       ok(tM.status === 0 && /1 passed, 0 failed/.test(tM.stdout) && /ok {3}lifecycle: settings changed in the pause menu/.test(tM.stdout), `a pause menu change in tests follows Extra Cover's rules (${tM.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tM.stderr})`);
       code('if s.strength == 0 then error("divide by it") end');
       ok(/FAIL lifecycle: settings changed in the pause menu[^\n]*divide by it/.test(cli('test', pM).stdout), 'the lifecycle check finds a value onSettings cannot take mid-match');

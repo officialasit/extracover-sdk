@@ -77,7 +77,7 @@ port's `DESIGN.md`.
 | Edits a game screen's XAML | `ui.json` |
 | Reads the score, the players, the teams | `"match": true`, `ctx.match.get()` |
 | Reacts to keys, face and shoulder buttons, the D-pad, presses and releases, **during a match** | `input` + `onInput`, `onRelease` |
-| Reads a stick's position or a trigger's pressure **during a match** | `input` (`ljoy-x` ... `rjoy-y`, `l2`, `r2`) + `ctx.input.axis` |
+| Reads a stick's position **during a match** (how far a trigger is pressed cannot be read) | `input` (`ljoy-x` ... `rjoy-y`) + `ctx.input.axis` |
 | Shows the players' faces | the game's own portraits, rendered at run time (`imports` + `ctx.pictures`) |
 | Plays the game's own sounds | `"sound": true`, `ctx.sound.play` |
 | Up to 3 short sounds of its own (WAV, 10 s each) | `sounds` |

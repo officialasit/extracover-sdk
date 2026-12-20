@@ -43,11 +43,11 @@ instead of loading it.
 | `ctx.pictures`, `imports` | Stable | player portraits rendered at run time |
 | Own sounds (`sounds`) | Stable | heard |
 | UI edits (`ui.json`), `props`, `ctx.ui` | Stable | a line of text on a pre-match screen |
-| Match moments (`moments`, `onMoment`) | Experimental | |
-| `hold` hooks | Experimental | |
-| `ctx.camera` | Experimental | |
-| `ctx.time` | Experimental | |
-| `menu` (a page in the pause menu) | Experimental | The route is proven in game by one of Extra Cover's own mods; this page is not yet |
+| Match moments (`moments`, `onMoment`) | Stable | 13 of the 16; `toss`, `innings` and `matchEnd` not yet seen |
+| `hold` hooks | Stable | a walk-off kept waiting two seconds |
+| `ctx.camera` | Stable | a four-second shot, and one that gave way to the next ball |
+| `ctx.time` | Stable | two seconds at 40%, then back to normal by itself |
+| `menu` (a page in the pause menu) | Stable | a number and a switch, taken at once and saved |
 | `input`: keyboard keys | Experimental | |
 | `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
 | `writes` / `ctx.game.set` | Experimental | |
@@ -56,7 +56,7 @@ instead of loading it.
 | `fast` | Experimental | |
 | Stopping a feature at the end of a match (menus, a second match, rain, super over) | Experimental | the first steps only |
 | `canvas.image` `crop` and `colour` | Experimental | |
-| `input`: D-pad, sticks (`ctx.input.axis`), trigger pressure, `onRelease` | Experimental | |
+| `input`: D-pad, sticks (`ctx.input.axis`), `onRelease` | Stable | `l2` and `r2` are on or off, with nothing in between |
 | `debug`, `ctx.debug`, live reload, traces, `inspect` / `fixture` | Developer mode | yes |
 
 `ec-feature check` names the experimental parts a feature uses, and
