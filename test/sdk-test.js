@@ -121,6 +121,7 @@ try {
   const BS = '\\';
   ok(lint(`local s = "abc${BS}\r\n" io.popen("x")\nreturn {}`).length === 1, 'a CRLF string continuation does not hide code after it (review #3)');
   ok(lint(`local s = "a${BS}\r\nio b"\nreturn {}`).length === 0, 'and a name inside a continued string is not flagged');
+  ok(lint('-- a note\r  os.exit()\nreturn {}').some((p) => /lone CR/.test(p.text)) && lint('local a = 1\r\nreturn {}\r\n').length === 0, 'a lone CR is refused: Lua ends the comment there and runs what follows (beta review); CRLF is fine');
   ok(lint('local x = "a"..os.getenv("H")\nreturn {}').length === 1, 'concatenation does not hide a blocked name (review #4)');
   // a table-constructor key is a field of the feature's own table, judged like one
   ok(lint('local t = { debug = true }\nreturn t').length === 0 && lintNotes('local t = { debug = true }').length === 1, '{ debug = true } is allowed (a table key), but noted like .debug');
