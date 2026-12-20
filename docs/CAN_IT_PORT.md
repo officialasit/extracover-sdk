@@ -176,7 +176,7 @@ grep -nE 'io\.|os\.|require|dofile|loadstring|loadfile|load\(|getfenv|setfenv|_G
 | Data files (`data/`) | 32 files, 1 MB |
 | Pictures in `data/` (PNG) | 512 x 512 each, 524,288 pixels in all (about two 512 x 512 pictures) |
 | Screen edits (`ui.json`) | 128 edits, 16 files, 512 KB |
-| Own sounds | 3, 10 s each |
+| Own sounds | 32, 30 s each, 60 s together |
 | Overlay a frame | 64 boxes, 32 lines of text, 16 pictures |
 | Keys, buttons and sticks | 12 |
 | Time | 1 s a call; heavy per-frame work needs `"fast": true` and bounded loops |

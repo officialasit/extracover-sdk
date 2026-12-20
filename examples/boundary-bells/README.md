@@ -6,8 +6,8 @@ events, and an **`optional` hook** in a second file.
 
 - `data/boundary.wav`, `wicket.wav` and `tock.wav` are made by
   `make-sounds.js` from plain tones, so nothing in the pack comes from the
-  game. Make yours the same way or record them; WAV, up to 10 s each, at most
-  3 own sounds a feature (and in the game at once, across features).
+  game. Make yours the same way or record them; WAV, up to 32 in a
+  feature, 30 s each and 60 s together.
 - Game events through `listeners/vibration/vibration_listener.lua`: a bell on
   `BoundaryCrossEvent`, a falling chime on `FallOfWicketEvent`;
   `BowlingStartEvent` marks a new delivery.

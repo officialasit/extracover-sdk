@@ -1639,6 +1639,27 @@ try {
     ok(cli('find', 'not a name', fp).status !== 0, 'find refuses what is not a name');
   }
 
+  // ---------------------------------------------------------------- functions nothing calls
+  {
+    const { neverCalled } = require('../lib/lint.js');
+    const names = (src, r) => neverCalled(src, { hooks: [], ...r }).map((n) => n.name).join();
+    const M = (body) => `local M = {}\n${body}\nreturn M\n`;
+    ok(names(M('function M.update(dt) end')) === 'update' && names(M('function M.update(dt) end'), { hooks: [{ call: 'update' }] }) === '', 'update with no update hook never runs');
+    ok(names(M('M.draw = function() end\nfunction M.onMoment() end')) === 'onMoment,draw' && names(M('M.draw = function() end'), { overlay: true }) === '', 'so do draw and onMoment, however they are set');
+    ok(names(M('function M.prefix() end'), { alsoFiles: [{ hooks: [{ call: 'prefix' }] }] }) === '', 'a hook in another file counts');
+    ok(names(M('-- function M.update(dt) end\nlocal s = "M.draw = 1"\nfunction M.updateAll() end\nlocal other = {}\nfunction other.update() end\nif M.draw == nil then end')) === '', 'comments, text, other names and other tables do not count');
+    ok(names(M('function M.line(a) end\nfunction M.onMoment() M.line(1) end'), { moments: ['ball'] }) === '', 'nor does a helper its own code calls');
+    const np = path.join(tmp, 'never-runs');
+    cli('init', 'never-runs', np);
+    const f = path.join(np, 'src', 'feature.lua'), src = fs.readFileSync(f, 'utf8');
+    fs.writeFileSync(f, src.replace(/return M\s*$/, 'function M.onInput(name) end\n\nreturn M\n'));
+    const said = cli('check', np);
+    ok(said.status === 0 && /Note: src\/feature\.lua: onInput never runs in the game: nothing asks for it\. It needs "input" in feature\.json/.test(said.stdout), `check notes it, and passes (${said.stdout.slice(0, 300)})`);
+    const EX = path.join(__dirname, '..', 'examples');
+    const bad = fs.readdirSync(EX).filter((d) => fs.existsSync(path.join(EX, d, 'src', 'feature.lua')) && /never runs in the game/.test(cli('check', path.join(EX, d)).stdout));
+    ok(!bad.length, `every function of every example runs (${bad.join(', ')})`);
+  }
+
   // ---------------------------------------------------------------- the library (ec-feature add)
   {
     const LIBDIR = path.join(__dirname, '..', 'library');
@@ -1752,6 +1773,11 @@ try {
     const pages = new Set(Agents.PAGES.map(([, f]) => f));
     const unlisted = fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md') && !pages.has(`docs/${f}`));
     ok(!unlisted.length && Agents.PAGES.every(([, f]) => fs.existsSync(Agents.abs(f))), `ec-feature docs has a page for every doc (${unlisted.join(', ')})`);
+  }
+  // What the docs say of own sounds is the limit the format has.
+  {
+    const stale = [...docFiles, 'template/AGENTS.md'].filter((rel) => rel !== 'CHANGELOG.md' && /(?:more than|at most|up to)\s+3\s+(?:sounds|of your own|own sounds)|3, 10 s each/i.test(fs.readFileSync(path.join(ROOT, rel), 'utf8')));
+    ok(!stale.length, `no page still says 3 own sounds (${stale.join(', ')})`);
   }
   // The reference and the agent instructions name every blocked name, and
   // the reference states every limit the format enforces.

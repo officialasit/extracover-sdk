@@ -156,7 +156,7 @@ Common ideas and the shape that fits them. Each example passes `check` and
 | Make something easier or harder | `postfix` answering `"replace"` on the function that works out the number; a slider | [steady-hands](../examples/steady-hands/) |
 | Stop the game doing something | `prefix` answering `"skip"`, `optional` if the feature can live without it | [boundary-bells](../examples/boundary-bells/) |
 | Change a value in the middle of a function | a line hook (`lines`, `line(name, ...)`) | [extra-reviews](../examples/extra-reviews/) |
-| Play a sound at a moment | the game's sounds (`gameSounds`) or up to 3 of your own (`sounds`) | [pitch-wind-note](../examples/pitch-wind-note/), [boundary-bells](../examples/boundary-bells/) |
+| Play a sound at a moment | the game's sounds (`gameSounds`) or up to 32 of your own (`sounds`) | [pitch-wind-note](../examples/pitch-wind-note/), [boundary-bells](../examples/boundary-bells/) |
 | Restyle or move part of a screen | `ui.json` edits only, written by `ec-feature ui-diff`; no Lua | [pitch-report-accent](../examples/pitch-report-accent/) |
 | Tune a game object (crowd, field) | `writes` + `ctx.game.set`, put back at reset | [chant-control](../examples/chant-control/) |
 | One rule across several game systems | `alsoFiles` in hooks.json, one shared state | [over-pace](../examples/over-pace/) |
