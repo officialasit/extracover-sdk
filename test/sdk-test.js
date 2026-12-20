@@ -205,9 +205,15 @@ try {
     ok(mk({ name: 'x'.repeat(60) }).notes.some((x) => /title holds 50/.test(x)), 'a title GameBanana would cut is said');
   }
   ok(cli('check', proj).status === 0, 'the template passes check');
-  ok(cli('build', proj).status === 0, 'and builds');
-  const pack = fs.readFileSync(path.join(proj, 'dist', 'radar-ping-0.1.0.c26pack'));
-  ok(pack.includes('"unsigned": true') && pack.includes('"kind": "feature"') && pack.includes('"source"') && !pack.includes(Buffer.from([0x1b, 0x4c, 0x4a])), 'an unsigned pack carrying source, not bytecode');
+  // with no LuaJIT (the Windows CI job) build refuses, tested just below; the pack checks need one
+  const canBuild = !!findLua();
+  if (canBuild) ok(cli('build', proj).status === 0, 'and builds');
+  {
+    const nl = spawnSync(process.execPath, [CLI, 'build', proj], { encoding: 'utf8', env: { ...process.env, EC_LUAJIT: path.resolve(tmp, 'no-luajit.exe') } });
+    ok(nl.status !== 0 && /LuaJIT is needed to build/.test(nl.stderr + nl.stdout), 'with no LuaJIT, build refuses: Lua nothing compiled never goes in a pack (beta review)');
+  }
+  const pack = canBuild ? fs.readFileSync(path.join(proj, 'dist', 'radar-ping-0.1.0.c26pack')) : null;
+  if (pack) ok(pack.includes('"unsigned": true') && pack.includes('"kind": "feature"') && pack.includes('"source"') && !pack.includes(Buffer.from([0x1b, 0x4c, 0x4a])), 'an unsigned pack carrying source, not bytecode');
   fs.writeFileSync(path.join(proj, 'src', 'feature.lua'), 'local M = {}\nfunction M.update() os.exit() end\nreturn M\n');
   const bad = cli('check', proj);
   ok(bad.status !== 0 && /feature\.lua:2: "os"/.test(bad.stdout), 'check names a forbidden call and its line');
@@ -1917,9 +1923,11 @@ try {
   fs.writeFileSync(path.join(onlyUi, 'feature.json'), JSON.stringify({ id: 'only-ui', name: 'Only UI', version: '1.0.0', author: 'Me', store: true }));
   ok(cli('check', onlyUi).status !== 0, 'a feature made only of UI edits cannot ask for store');
   ok(!compose(F, null, { edits: d }).problems.some((p) => !/unknown field|no Lua/.test(p)) && compose({ id: 'x1', name: 'X', version: '1.0', author: 'Me' }, null, { edits: d }).recipe.file === undefined, 'compose with hooks null and ui: no Lua in the recipe');
-  r = cli('build', uiProj);
-  const datZip = fs.readFileSync(path.join(uiProj, 'dist', 'ui-thing-0.1.0.c26pack'));
-  ok(r.status === 0 && datZip.includes(Buffer.from('"ui":[')), 'build carries the UI edits in the recipe');
+  if (canBuild) {
+    r = cli('build', uiProj);
+    const datZip = fs.readFileSync(path.join(uiProj, 'dist', 'ui-thing-0.1.0.c26pack'));
+    ok(r.status === 0 && datZip.includes(Buffer.from('"ui":[')), 'build carries the UI edits in the recipe');
+  }
 
   // A feature folder can come from someone else, game/ and all (security review)
   {
