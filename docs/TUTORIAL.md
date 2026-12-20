@@ -109,9 +109,9 @@ return M
 ```
 
 Why the time is logged in `reset()`: a hook marked `"reset": true` makes
-Extra Cover call `reset()` **before** `onEvent`, so by the time
-`onEvent("matchEnd")` runs the counters are already zero. This feature needs
-no `onEvent` at all. The [format reference](FORMAT.md) lists exactly when each
+Extra Cover call `reset()` **before** `onHook`, so by the time
+`onHook("matchEnd")` runs the counters are already zero. This feature needs
+no `onHook` at all. The [format reference](FORMAT.md) lists exactly when each
 call happens.
 
 ## 5. Test it without the game

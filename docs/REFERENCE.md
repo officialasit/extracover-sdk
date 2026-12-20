@@ -13,7 +13,7 @@ hooks.json          where it runs: game files, hooks, game events
 ui.json             optional: edits to the game's XAML (at most 1 MB)
 src/feature.lua     the feature: one Lua module (plain text)
 src/<name>.lua      optional modules, loaded with use("name") (up to 32; 1 MB of Lua in all)
-data/<name>         optional data files the pack brings, read with ctx.data (up to 32, 1048576 bytes in all)
+data/<name>         optional data files the pack brings, read with ctx.data (up to 64, 1048576 bytes in all beside its sounds)
 test/*_test.lua     tests, run by `ec-feature test`
 test/preview.lua    optional scenes for `ec-feature preview`: scene(name, fn) returns the loaded feature (overlay); screen(name, [file,] fn) returns a screen's values (ui.json)
 cover.png           optional cover picture (at most 768 KB)
@@ -48,8 +48,8 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `menu` | string | Optional, 1-24 characters of plain text: the title of a page with your number, switch and choice `controls` in the game's Pause > Settings. |
 | `store` | boolean | `true` gives `ctx.store`. |
 | `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
-| `images` | boolean | `true`: `canvas.image` in `draw` (needs `overlay`). Without it `canvas.image` returns `false`. |
-| `sound` | boolean | `true` gives `ctx.sound`. |
+| `overlayImages` | boolean | `true`: `canvas.image` in `draw` (needs `overlay`). Without it `canvas.image` returns `false`. |
+| `gameSounds` | boolean | `true` gives `ctx.sound`. |
 | `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
 | `pictures` | boolean | `true` gives `ctx.pictures`. |
 | `debug` | boolean | `true` gives `ctx.debug`, a panel Extra Cover draws while developer mode is on. |
@@ -57,8 +57,8 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `camera` | boolean | `true` gives `ctx.camera`: a short camera shot while the ball is dead. |
 | `players` | boolean | `true` gives `ctx.players`: who is on the field, where they stand, and the ball. |
 | `match` | boolean | `true` gives `ctx.match.get()`, a plain copy of the score and players. |
-| `input` | list | 1-12 keys, buttons or sticks the feature reads during matches: keyboard `a`-`z`, `0`-`9`, `F1`-`F12`; pad `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad-up`, `dpad-down`, `dpad-left`, `dpad-right` (never `start`, the game's pause); sticks `ljoy-x`, `ljoy-y`, `rjoy-x`, `rjoy-y` (values only, no presses). `l2` and `r2` are presses and a pressure. Gives `onInput(name)`, `onRelease(name)`, `ctx.input.down(name)` and `ctx.input.axis(name)`. |
-| `sounds` | object | 1-3 of your own sounds, name → a `.wav` in `data/` (name `^[a-z][a-z0-9_]{0,23}$`, not `sfx…`). Played with `ctx.sound.play(name)` in matches. WAV: 8-32 bit or float, mono/stereo, 8-96 kHz, up to 10 s. |
+| `input` | list | 1-12 keys, buttons or sticks the feature reads during matches: keyboard `a`-`z`, `0`-`9`, `F1`-`F12`; pad `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad-up`, `dpad-down`, `dpad-left`, `dpad-right` (never `start`, the game's pause); sticks `ljoy-x`, `ljoy-y`, `rjoy-x`, `rjoy-y` (values only, no presses). `l2` and `r2` are presses and a pressure. Gives `onInput(name)`, `onInputRelease(name)`, `ctx.input.down(name)` and `ctx.input.axis(name)`. |
+| `sounds` | object | 1-32 of your own sounds, name → a `.wav` in `data/` (name `^[a-z][a-z0-9_]{0,23}$`, not `sfx…`). Played with `ctx.sound.play(name)` in matches. WAV: 8-32 bit or float, mono/stereo, 8-96 kHz, up to 30 s each, 60 s together. |
 | `fast` | boolean | `true` keeps your code compiled by LuaJIT's JIT. Only for heavy loops (pixels, big tables): Extra Cover cannot stop a runaway loop in compiled code, so the review checks every loop is bounded. See Time. |
 
 ### Controls
@@ -88,7 +88,7 @@ schemas give names, types and limits; `ec-feature check` still has the final wor
 | `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, or part of one (found anywhere in the file), 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
 | `hooks` | array | 1-48 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
 | `lines` | array | Optional, 1-16 line hooks (below). A file with line hooks may have `hooks: []` or none. |
-| `more` | array | Optional, at most 11 further `{ "file", "anchors", "hooks", "lines" }` (12 game files in all), same rules. Each file once. 48 hooks and 16 line hooks in all files together. |
+| `alsoFiles` | array | Optional, at most 11 further `{ "file", "anchors", "hooks", "lines" }` (12 game files in all), same rules. Each file once. 48 hooks and 16 line hooks in all files together. |
 | `moments` | array | Optional, 1-16 match moments, each once: `toss`, `innings`, `ball`, `release`, `shot`, `noBall`, `wide`, `appeal`, `boundary`, `wicket`, `ballDead`, `over`, `newBatter`, `bowlerChange`, `replay`, `matchEnd`. Gives `onMoment(name)`, with nothing from the game. FORMAT.md, "Match moments". |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
 | `writes` | array | Optional, 1-16 game field names `^[A-Za-z_][A-Za-z0-9_]{0,47}$` that `ctx.game.set` may change. Never a name starting `__`, a Lua keyword, a blocked name or `setmetatable`. Gives `ctx.game`. |
@@ -103,7 +103,7 @@ Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI e
 | | Rule |
 |---|---|
 | `src/<name>.lua` | Names `^[a-z][a-z0-9_]{0,31}$`, at most 32 besides `feature.lua`, 1 MB of Lua in all. Each must compile on its own. `use("name")` runs it once, the first time, and returns what it returned (`true` for nothing). Nothing else may be in `src/`. |
-| `data/<name>` | Names `^[a-z0-9][a-z0-9_-]{0,47}(\.[a-z0-9]{1,8})?$`, never a Windows device name (`con`, `nul`, `com1`...). At most 32 files, 1048576 bytes in all. Plain files only. |
+| `data/<name>` | Names `^[a-z0-9][a-z0-9_-]{0,47}(\.[a-z0-9]{1,8})?$`, never a Windows device name (`con`, `nul`, `com1`...). At most 64 files, 1048576 bytes in all; the files named in `sounds` have 12582912 bytes of their own and are not in `ctx.data`. Plain files only. |
 
 `build` writes what the feature uses into the pack (`needs`), so an Extra Cover too old for it says "needs a newer Extra Cover".
 
@@ -163,12 +163,12 @@ game file: a file a HUD pack or another feature changes is refused. Details:
 |---|---|
 | `setup(ctx)` | Once, when the feature starts. Runs in every match type. |
 | `update(dt, ...)` | From an `update` hook. `dt`: seconds since the last update (0 the first time), then the game function's arguments (`self` first for a method). |
-| `onEvent(name, ...)` | From an `event` hook. |
+| `onHook(name, ...)` | From an `event` hook. |
 | `onMoment(name)` | For each match moment in `moments`, with nothing from the game. |
 | `onGameEvent(name, event, ...)` | For each game event in `events`, with what the game passes. |
 | `onSettings(settings)` | The player changed settings in Extra Cover while the game ran: at the next match, before `reset`, with `ctx.settings` already holding them. With `menu`, also at once when they change one in the pause menu, so possibly in the middle of a match. |
 | `onInput(name)` | Each press of a key or button in `input`, during a match (read once a frame). |
-| `onRelease(name)` | Each time one of them is let go. Optional. |
+| `onInputRelease(name)` | Each time one of them is let go. Optional. |
 | `prefix(name, ...)` | From a `prefix` hook, before the game function. |
 | `hold(name, ...)` | From a `hold` hook, each time the game would run the function. |
 | `postfix(name, results, ...)` | From a `postfix` hook. `results` is a copy with `results.n`. |
@@ -206,10 +206,10 @@ always gives the game's own behaviour.
 | `ctx.settings` | feature.json's settings, with the player's choices for any `controls`. |
 | `ctx.log(text)` | One line to `%TEMP%\extracover-feature-<id>.log` (400 characters a line, 2000 lines, 256 KB). |
 | `ctx.store` | Only with `"store": true`, below. |
-| `ctx.sound.play(name)` | Only with `"sound": true`. Asks the game's sound player to play one of its sound names (`^%a[%w_]*$`, up to 48); an unknown name plays nothing. At most 8 a second. Returns `true`, or `false` and a reason. |
+| `ctx.sound.play(name)` | Only with `"gameSounds": true`. Asks the game's sound player to play one of its sound names (`^%a[%w_]*$`, up to 48); an unknown name plays nothing. At most 8 a second. Returns `true`, or `false` and a reason. |
 | `ctx.sound.stop(name, fade)` | Stops the copies of `name` your feature started (nil: all of yours), fading over `fade` seconds (0-5, default 0.3). Never the game's own copy. Extra Cover also stops them at a reset, a switch-off and when the feature leaves a match it may run in. |
 | `ctx.sound.isPlaying(name)` | Whether any copy of that sound is playing, the game's included. |
-| `ctx.colour(hex, a)` | Only with a colour control. `"#RRGGBB"` as `{ r, g, b, a }` (0-1) for canvas; white for anything else. |
+| `ctx.util.colour(hex, a)` | Only with a colour control. `"#RRGGBB"` as `{ r, g, b, a }` (0-1) for canvas; white for anything else. |
 | `ctx.time.slow(factor, seconds)` | Only with `"time": true`. The game at `factor` of its speed (0.1-0.9) for `seconds` (0.2-5, real time). Returns `true`, or `false` and why. Only while the ball is dead, no replay runs and the game is at normal speed. Extra Cover puts the speed back, always. |
 | `ctx.time.stop()`, `ctx.time.active()` | Normal speed now; whether your slow motion is on. |
 | `ctx.camera.shot{ at, look, fov, seconds, to }` | Only with `"camera": true`. `at` and `look` are `{ x, y, z }` in metres (the middle of the pitch at 0, `y` up; up to 250 m out, 0.3-120 m high), `fov` 5-90 degrees (default 35), `seconds` 0.5-10. `to` (any of `at`, `look`, `fov`) moves there, eased. Returns `true`, or `false` and why. Only while the ball is dead and no replay runs; the ball going live ends it that frame. |
@@ -221,7 +221,7 @@ always gives the game's own behaviour.
 | `ctx.input.axis(name)` | Only with `input`. A stick's position (`ljoy-x` ... `rjoy-y`, -1 to 1) or a trigger (`l2`, `r2`: 0 or 1, never in between), as of the last frame; 0 for a name `input` does not list. |
 | `ctx.debug.set(key, value)`, `.clear(key)`, `.note(text)`, `.show(on)`, `.on()` | Only with `"debug": true`. Rows (16, key 24 and value 80 characters) and the last 5 notes in Extra Cover's debug panel (left edge, from y 300 so your own top-left drawing stays clear), under its own rows (state, errors, time). Drawn only while developer mode is on; otherwise the calls do nothing. |
 | `ctx.debug.inspect(value, label)` | Only with `"debug": true`, in developer mode, and nil on an Extra Cover older than inspect (guard it: `if ctx.debug.inspect then ... end`). The value as Lua text in the feature's log (6 levels, 100 entries a table, 6000 characters; functions and game objects as `nil` with a comment), under `label` (1-40 of letters, digits, `_ . -`; default `value`, at most 64 labels). Written again only when it changes. `ec-feature fixture` turns it into `test/fixtures.lua`. Returns false and a reason when not written. |
-| Own sounds | With `sounds` in feature.json, `play`, `stop` and `isPlaying` take your own names too. They play in matches, in place of the local multiplayer side-swap sounds; at most 3 in the game across all features. Without `"sound": true`, the game's own names are refused. |
+| Own sounds | With `sounds` in feature.json, `play`, `stop` and `isPlaying` take your own names too. They play in matches, in place of the local multiplayer side-swap sounds; at most 3 in the game across all features. Without `"gameSounds": true`, the game's own names are refused. |
 | `ctx.now()` | Seconds (a real-time clock), for timing where a hook gives no `dt`. |
 | `ctx.offline(matchInData)` | true for an ordinary offline match (not online, co-op, ranked, nets, a tutorial or training), by the same test Extra Cover uses for every offline feature. For a hook with `runsIn: "anywhere"` handed the match data. In tests too: it needs a `gameMode` that is one of the plain offline modes (its name, such as `"Career"` or `"Casual"`). |
 | `ctx.game.set(obj, field, value)` | Only with `writes`. Sets one of the listed fields on a game object. Values: nil, true/false, finite numbers, text up to 4096, or a plain table of those up to 2 levels and 64 entries (copied). Put back at the feature's reset, when it switches off, and when an offline-only feature leaves an ordinary offline match, unless the game changed it since. Returns `true`, or `false` and a reason. |
@@ -315,9 +315,15 @@ shown. Outside `draw` the canvas does nothing.
   (a reset does not bring it back). Using more than half of the game's time
   over 5 seconds does the same. Over 5%, the log says `slow:`; every minute
   it writes a `cost:` line (calls, milliseconds a second, the slowest call).
+  `ec-feature log` sums them up, and players see the same in your feature's
+  details: light, noticeable from 1% of the game's time, heavy from 5%.
   Your code runs without the JIT so a runaway loop can be stopped, unless
   `feature.json` says `"fast": true`. `ec-feature test` applies the same
   limits (`f.stopped()`).
+- **Clashes.** Extra Cover tells a player, before installing, when your feature
+  shares something with one they have: the same button, a `prefix` (or
+  `postfix`, or `hold`) on the same function, the same line, a tuned value set
+  differently, or a camera shot for the same moment. Both can still run.
 - Two features may change the same game field: each one's value is put back
   in order, ending at the game's own.
 - Keep match state in the module's own tables and clear it in `reset()`.
@@ -346,7 +352,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.prefix(name, ...)`, `f.postfix(name, results, ...)`, `f.line(name, ...)` | The answer Extra Cover would act on, or nothing. For `f.line`, pass the locals in `hooks.json` order; `"return"` counts only for a line hook with `canReturn`. |
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...}, images = {...} }` as drawn (an image has `texture` (a name) or `picture`, and `x`, `y`, `w`, `h`, `alpha`) (needs `"overlay": true`). |
-| `f.sounds()` | The sounds asked for, in order (needs `"sound": true`). Time moves with the `dt` passed to `f.update`. |
+| `f.sounds()` | The sounds asked for, in order (needs `"gameSounds": true`). Time moves with the `dt` passed to `f.update`. |
 | `f.inspected(label)` | What `ctx.debug.inspect` wrote: the latest text for `label`, or with no label every `{ label, text }` in order. (In tests `inspect` always writes; in the game only in developer mode.) |
 | `f.setSettings(values)` | The player saves settings while the game runs: each value must fit its control (an error here; left out in the game). `ctx.settings` changes and `onSettings` runs at the next reset. |
 | `f.menu(values)` | The player changes settings on your pause menu page (with `menu`): each value must fit its control; `ctx.settings` changes and `onSettings` runs at once, for each value. Text and colours are errors: players change those in Extra Cover. |
@@ -356,7 +362,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.setPlayers(list)`, `f.setBall(at)` | Who and what `ctx.players` sees from now on (with `players`); `nil` for nobody, as out of a match. Each player needs `id`, `side` and `at`. |
 | `f.setMatch(m)` | What `ctx.match.get()` returns from now on (copied as Extra Cover copies it). |
 | `f.press(name)`, `f.hold(name, on)` | A press of one of the feature's `input` keys (calls `onInput`, with it held meanwhile); hold or let go of one for `ctx.input.down`. |
-| `f.release(name)`, `f.axis(name, v)` | Let one go (calls `onRelease`); set a stick's or trigger's value for `ctx.input.axis` (clamped to -1..1). |
+| `f.release(name)`, `f.axis(name, v)` | Let one go (calls `onInputRelease`); set a stick's or trigger's value for `ctx.input.axis` (clamped to -1..1). |
 | `f.debug()` | What the debug panel would show: `{ shown, rows = { {key, value}, ... }, notes }` (needs `"debug": true`). |
 | `f.playing()`, `f.stops()` | Your sounds still playing (until stopped, `f.finishSound(name)` or a reset); the names `stop` was called with (`*` for all). |
 | `f.finishSound(name)`, `f.gameSound(name, on)` | End one of your sounds as the game would; pretend the game is (or is not) playing one of its own, for `isPlaying`. |

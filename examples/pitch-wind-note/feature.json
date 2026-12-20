@@ -5,5 +5,5 @@
   "author": "Extra Cover SDK example",
   "description": "Adds a short note on the wind (Still, Breezy, Windy) to the pre-match pitch report, and plays the game's own Select sound when the report appears.",
   "runsIn": "anywhere",
-  "sound": true
+  "gameSounds": true
 }

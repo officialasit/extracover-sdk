@@ -9,12 +9,27 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Changed
 
+- **Better names, and the old ones keep working:** `onEvent` is `onHook`,
+  `onRelease` is `onInputRelease`, `"sound"` is `"gameSounds"`, `"images"` is
+  `"overlayImages"`, `more` in hooks.json is `alsoFiles`, and `ctx.colour` is
+  `ctx.util.colour` (there for every feature). `check` says which old names you
+  use. See docs/COMPATIBILITY.md, "Names".
+- **`check` notes every part a feature uses**, with what the signing review looks
+  at for it.
 - **Seen in a real match, now stable:** `moments`, `hold` hooks, `menu`, the
   D-pad, the sticks, `onRelease`, `ctx.camera` and `ctx.time`.
 - `l2` and `r2` read 0 or 1 in the game, never in between: use them as buttons.
 
 ### Added
 
+- **Clashes:** Extra Cover asks before installing a feature that shares a
+  button, a game function, a line, a tuned value or a camera moment with one the
+  player has. docs/REFERENCE.md lists what counts.
+- **Speed:** `ec-feature log` starts with how much of the game's time your
+  feature took (light, noticeable or heavy), as players see it.
+- **More sounds of your own:** 32 in a feature (it was 3 for every feature
+  together), up to 30 s each and 60 s together. They no longer take the place of
+  any game sound, and a WAV named in `sounds` is no longer in `ctx.data`.
 - **`ctx.players`** (`"players": true`): who is on the field, their side, role,
   name, place and the way they face, and where the ball is. Read only, places
   as `ctx.camera` takes them. Tests: `f.setPlayers`, `f.setBall`. Not yet seen

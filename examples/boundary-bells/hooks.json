@@ -3,7 +3,7 @@
   "anchors": [],
   "hooks": [],
   "events": ["BowlingStartEvent", "BoundaryCrossEvent", "FallOfWicketEvent"],
-  "more": [
+  "alsoFiles": [
     {
       "file": "simlisteners/sound/listeners/soundlistener_sfx.lua",
       "anchors": [{ "line": "function SoundListenerSfx.onBatStrikeEvent(", "count": 1 }],

@@ -30,8 +30,8 @@ try {
   // sound and props (the game's own sounds; properties on its view models)
   const PR = [{ file: 'a/vm.lua', class: 'NVMThing', add: { EcLine: 'string', EcOn: 'bool' } }];
   const sp = compose({ ...F, sound: true }, { ...H, props: PR });
-  ok(!sp.problems.length && sp.recipe.sound === true && sp.recipe.props[0].add.EcOn === 'bool', 'sound and props compose into the recipe');
-  ok(compose({ ...F, sound: 'yes' }, H).problems.some((p) => /sound: true or false/.test(p)), 'sound is true or false');
+  ok(!sp.problems.length && sp.recipe.gameSounds === true && sp.recipe.props[0].add.EcOn === 'bool', 'sound and props compose into the recipe');
+  ok(compose({ ...F, sound: 'yes' }, H).problems.some((p) => /gameSounds: true or false/.test(p)), 'sound is true or false');
   ok(compose(F, { ...H, props: [{ ...PR[0], add: { Line: 'string' } }] }).problems.some((p) => /must start with Ec/.test(p)), 'a property name starts with Ec and a capital');
   ok(compose(F, { ...H, props: [{ ...PR[0], add: { EcLine: 'table' } }] }).problems.some((p) => /"string", "bool", "number", "int" or "image"/.test(p)), 'a property type is string, bool, number, int or image');
   ok(!compose(F, { ...H, props: [{ ...PR[0], add: { EcMCXI_Portrait: 'image', EcMCXI_Runs: 'int' } }] }).problems.length, 'names may hold _ and a picture is a type');
@@ -44,7 +44,7 @@ try {
   ok(!compose(F, { file: 'a/vm.lua', anchors: [], hooks: [], props: PR }).problems.length, 'the props file may have no hooks');
   ok(!compose({ ...F, sound: true }, { file: 'app/sound/sound_mixin.lua', anchors: [], hooks: [] }).problems.length, 'the sound file may have no hooks');
   ok(compose(F, { file: 'a/vm.lua', anchors: [], hooks: [] }).problems.length > 0, 'any other file needs a hook');
-  ok(compose({ id: 'x', name: 'X', version: '1.0.0', author: 'Me', sound: true }, null, { edits: [] }).problems.some((p) => /no Lua, so no sound/.test(p)), 'a feature made only of UI edits has no sound');
+  ok(compose({ id: 'x', name: 'X', version: '1.0.0', author: 'Me', sound: true }, null, { edits: [] }).problems.some((p) => /no Lua, so no gameSounds/.test(p)), 'a feature made only of UI edits has no sound');
   ok(compose({ ...F, runsIn: 'anywhere' }, H).recipe.runsIn === 'anywhere' && !compose({ ...F, runsIn: 'anywhere' }, H).problems.length, 'runsIn "anywhere" is accepted');
   ok(compose({ ...F, runsIn: 'online' }, H).problems.some((p) => /runsIn/.test(p)), 'any other runsIn is refused');
   const PF = { ...H, hooks: [{ target: 'A.b', when: 'before', call: 'prefix', event: 'b' }, { target: 'A.b', when: 'after', call: 'postfix', event: 'b' }] };
@@ -71,7 +71,7 @@ try {
   ok(lint('return x["a\\tb"]').length === 0 && lintNotes('return x["a\\tb"]').length === 1, 'an escaped key that is harmless is allowed, but noted');
   const MORE = { ...H, more: [{ file: 'c/d.lua', anchors: [{ line: 'C = {}', count: 1 }], hooks: [{ target: 'C.d', when: 'before', call: 'event', event: 'go', reset: true }] }] };
   const cm = compose(F, MORE);
-  ok(!cm.problems.length && cm.recipe.more[0].file === 'c/d.lua' && cm.recipe.more[0].hooks[0].reset === true, 'a feature can hook more game files');
+  ok(!cm.problems.length && cm.recipe.alsoFiles[0].file === 'c/d.lua' && cm.recipe.alsoFiles[0].hooks[0].reset === true, 'a feature can hook more game files');
   ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], file: H.file }] }).problems.some((p) => /appears once/.test(p)), 'each file once');
   const hooksN = (n, cls) => Array(n).fill(0).map((_, i) => ({ target: `${cls}.f${i}`, when: 'after', call: 'update' }));
   ok(!compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(47, 'C') }] }).problems.length, 'forty-eight hooks across all the files');
@@ -332,7 +332,7 @@ try {
     ok(stt.status === 0 && /1 passed, 0 failed/.test(stt.stdout), `ctx.store in tests, with Extra Cover's limits (${stt.stdout.trim().split('\n').slice(-2).join(' | ')} ${stt.stderr})`);
     const sub = cli('submit', p8);
     ok(sub.status !== 0 && /game pull/.test(sub.stderr), `submit asks for a check against the game's files first (${sub.stderr.trim().split('\n').pop()})`);
-    const ck8 = cli('check', p8).stdout.trim().split('\n');
+    const ck8 = cli('check', p8).stdout.split('For the signing review')[0].trim().split('\n');
     ok(/^OK: /.test(ck8[ck8.length - 1]) || ck8.some((l) => /^OK: /.test(l)) && !ck8.slice(ck8.findIndex((l) => /^OK: /.test(l)) + 1).some((l) => /^\s+- /.test(l)), 'check prints OK after what it found, never before a problem');
 
     // the time limit in tests: a runaway call is stopped (no hung test run), and
@@ -395,7 +395,7 @@ try {
     const fjT = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
     fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: true }));
     const ckT = cli('check', pT);
-    ok(ckT.status === 0 && /fast: its code keeps the JIT/.test(ckT.stdout), `"fast": true is accepted, with a note for the review (${ckT.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    ok(ckT.status === 0 && /fast\. The review checks: every loop is bounded/.test(ckT.stdout), `"fast": true is accepted, with a note for the review (${ckT.stdout.trim().split('\n').slice(-3).join(' | ')})`);
     fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, fast: 'yes' }));
     const badT = cli('check', pT);
     ok(/fast: true or false/.test(badT.stdout + badT.stderr), 'fast is true or false');
@@ -443,7 +443,22 @@ try {
     const to = cli('test', pO);
     ok(to.status === 0 && /1 passed, 0 failed/.test(to.stdout), `own sounds play by name in tests; the game's names need "sound": true (${to.stdout.trim().split('\n').slice(-2).join(' | ')} ${to.stderr})`);
     const co = cli('check', pO);
-    ok(co.status === 0 && /sounds: whoosh: own sounds/.test(co.stdout), `check accepts the WAV and notes it for the review (${co.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    ok(co.status === 0 && /sounds: whoosh: own sounds.*The review checks: listen to every sound/.test(co.stdout), `check accepts the WAV and notes it for the review (${co.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+    // as many as 32, past 1 MB; their WAVs are not in ctx.data; 60 s together at most
+    const many = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [`s${i}`, `s${i}.wav`]));
+    for (const f of Object.values(many)) fs.writeFileSync(path.join(pO, 'data', f), tone);
+    const second = Buffer.alloc(44 + 24 * 88200); tone.copy(second, 0, 0, 44); second.writeUInt32LE(second.length - 8, 4); second.writeUInt32LE(44100, 24); second.writeUInt32LE(88200, 28); second.writeUInt32LE(second.length - 44, 40);
+    fs.writeFileSync(path.join(pO, 'data', 's0.wav'), second);
+    const setSounds = (sounds) => fs.writeFileSync(path.join(pO, 'feature.json'), JSON.stringify({ ...fjO, sounds }));
+    fs.rmSync(path.join(pO, 'data', 'whoosh.wav'));
+    setSounds(many);
+    const cm = cli('check', pO);
+    ok(cm.status === 0, `check accepts 32 sounds, one of them 2 MB (${(cm.stdout + cm.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+    fs.writeFileSync(path.join(pO, 'data', 's1.wav'), second); fs.writeFileSync(path.join(pO, 'data', 's2.wav'), second);
+    const cl = cli('check', pO);
+    ok(cl.status !== 0 && /sounds: \d+ s together: at most 60 s for one feature/.test(cl.stdout + cl.stderr), 'and refuses over a minute of them together');
+    for (const f of Object.values(many)) fs.rmSync(path.join(pO, 'data', f));
+    setSounds({ whoosh: 'whoosh.wav' });
     fs.writeFileSync(path.join(pO, 'data', 'whoosh.wav'), 'not a wav');
     const cb = cli('check', pO);
     ok(cb.status !== 0 && /data\/whoosh\.wav: cannot be used as a sound: it is not a WAV file/.test(cb.stdout + cb.stderr), 'check refuses a WAV Extra Cover could not use');
@@ -472,7 +487,7 @@ try {
     const td = cli('test', pD);
     ok(td.status === 0 && /1 passed, 0 failed/.test(td.stdout), `ctx.debug in tests: rows, the last 5 notes, 16 rows at most (${td.stdout.trim().split('\n').slice(-2).join(' | ')} ${td.stderr})`);
     const cd = cli('check', pD);
-    ok(cd.status === 0 && /debug: a debug panel Extra Cover draws while developer mode is on/.test(cd.stdout), 'check accepts "debug": true, with a note for the review');
+    ok(cd.status === 0 && /ctx\.debug\. The review checks: nothing in its debug rows/.test(cd.stdout), 'check accepts "debug": true, with a note for the review');
 
     // ctx.debug.inspect in tests, and ec-feature fixture from a log
     fs.writeFileSync(path.join(pD, 'test', 'inspect_test.lua'), [
@@ -584,7 +599,7 @@ try {
       // a change that answers differently, and one that errors where the game did not
       fs.writeFileSync(src, good.replace('who.runs > 10', 'who.runs > 2').replace('if v == 99 then error("boom") end', 'if v == 7 then error("new") end'));
       const t2 = cli('test', pT);
-      ok(t2.status !== 0 && /3 of 6 calls differ from the game/.test(t2.stdout) && /#3 event matchStart: an error now, none in the game: onEvent: src\/feature\.lua:4: new/.test(t2.stdout)
+      ok(t2.status !== 0 && /3 of 6 calls differ from the game/.test(t2.stdout) && /#3 event matchStart: an error now, none in the game: onHook: src\/feature\.lua:4: new/.test(t2.stdout)
         && /#4 prefix ping: answered \{ "skip", 4, 1, 1, n = 4 \}, in the game false/.test(t2.stdout) && /#6 event matchStart: no error now; in the game: src\/feature\.lua:4: boom/.test(t2.stdout),
         `a replay that differs fails, call by call (${t2.stdout.trim().split('\n').slice(-8).join(' | ')})`);
       fs.writeFileSync(src, good);
@@ -772,7 +787,7 @@ try {
     ok(/src\/Bad-Name\.lua: src\/ holds feature\.lua and modules named/.test(cli('check', pCaps).stdout), 'module names are a-z, 0-9 and _');
     fs.rmSync(path.join(pCaps, 'src', 'Bad-Name.lua'));
     fs.writeFileSync(path.join(pCaps, 'data', 'con.txt'), 'x');
-    ok(/data\/con\.txt: a data file name/.test(cli('check', pCaps).stdout), 'a Windows device name is not a data file name');
+    ok(/data\/: "con\.txt": a data file name/.test(cli('check', pCaps).stdout), 'a Windows device name is not a data file name');
     fs.rmSync(path.join(pCaps, 'data', 'con.txt'));
 
     // canvas.image in tests: a game texture name or a ready picture, 16 a frame
@@ -848,7 +863,7 @@ try {
         'end)',
       ].join('\n'));
       const tK = cli('test', pK);
-      ok(tK.status === 0 && /1 passed, 0 failed/.test(tK.stdout) && /input: k, triangle: react to keys or controller buttons/.test(tK.stdout), `input in tests: f.press, f.hold, ctx.input.down, and check notes it (${tK.stdout.trim().split('\n').slice(-3).join(' | ')} ${tK.stderr})`);
+      ok(tK.status === 0 && /1 passed, 0 failed/.test(tK.stdout) && /input: k, triangle\. The review checks/.test(tK.stdout), `input in tests: f.press, f.hold, ctx.input.down, and check notes it (${tK.stdout.trim().split('\n').slice(-3).join(' | ')} ${tK.stderr})`);
       fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: ['start', 'k', 'k'] }));
       const cK = cli('check', pK);
       ok(cK.status !== 0 && /"start" is not a key or button/.test(cK.stdout) && /each key once/.test(cK.stdout), 'check refuses start and repeated keys');
@@ -932,7 +947,26 @@ try {
       const S = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'template', 'schema', n), 'utf8'));
       const fSchema = S('feature.schema.json'), hSchema = S('hooks.schema.json');
       const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'format.js'), 'utf8');
-      const onlyList = (label) => { const m = src.match(new RegExp(`only\\((?:feature|hooks), \\[([^\\]]+)\\], '${label}'\\)`)); return m ? m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort() : null; };
+      const P = require('../lib/parts/index.js'), G = require('../lib/generate.js');
+      ok(!G.stale().length, `the schemas, the types and the digest are what the parts say: npm run parts (${G.stale()})`);
+      // old names (parts/base.js WERE): read as the new ones, said by check, refused only beside them
+      {
+        const FO = require('../lib/format.js');
+        const one = (f, h) => FO.compose({ id: 'old-names', name: 'O', version: '1.0.0', author: 'A', overlay: true, ...f }, { file: 'sim/hud/a.lua', hooks: [{ target: 'A.b', when: 'after', call: 'update' }], ...h });
+        const also = [{ file: 'sim/hud/b.lua', anchors: [], hooks: [{ target: 'B.c', when: 'after', call: 'update' }] }];
+        const was = one({ sound: true, images: true }, { more: also }), now = one({ gameSounds: true, overlayImages: true }, { alsoFiles: also });
+        ok(!was.problems.length && JSON.stringify(was.recipe) === JSON.stringify(now.recipe) && was.renamed.length === 3 && !now.renamed.length, `a feature with old names makes the same pack (${was.problems} ${was.renamed})`);
+        ok(/"sound" is the old name of "gameSounds": use one of them/.test(one({ sound: true, gameSounds: true }).problems.join()), 'both names at once is refused');
+        const pO = path.join(tmp, 'pOld');
+        cli('init', 'p-old', pO);
+        const src = path.join(pO, 'src', 'feature.lua'), text = fs.readFileSync(src, 'utf8');
+        ok(/M\.onHook\(/.test(text) && !/Older names/.test(cli('check', pO).stdout), 'the template uses the new names, and check says nothing of them');
+        fs.writeFileSync(src, text.replace('M.onHook(', 'M.onEvent('));
+        const cO = cli('check', pO);
+        ok(cO.status === 0 && /Older names, which still work:[^]*onEvent is now onHook/.test(cO.stdout), `an old callback passes, and check names the new one (${cO.stdout.trim()} ${cO.stderr})`);
+        if (findLua()) ok(cli('test', pO).status === 0, 'and the feature\'s own tests still pass');
+      }
+      const onlyList = (label) => (label === 'feature.json' ? [...P.FEATURE, ...P.fieldsIn('feature'), ...Object.values(P.WERE.feature)] : [...P.HOOKS, ...P.fieldsIn('hooks'), ...Object.values(P.WERE.hooks)]).sort();
       ok(JSON.stringify(Object.keys(fSchema.properties).sort()) === JSON.stringify(onlyList('feature.json')), `feature.schema.json has exactly the fields feature.json may have (${onlyList('feature.json')})`);
       ok(JSON.stringify(Object.keys(hSchema.properties).sort()) === JSON.stringify(onlyList('hooks.json')), `hooks.schema.json has exactly the fields hooks.json may have (${onlyList('hooks.json')})`);
       const inner = (v) => { const m = src.match(new RegExp(`only\\(${v}, \\[([^\\]]+)\\], where\\)`)); return m[1].match(/'([^']+)'/g).map((x) => x.slice(1, -1)).sort(); };
@@ -1014,7 +1048,7 @@ try {
         'end)',
       ].join('\n'));
       const cMo = cli('check', pMo);
-      ok(cMo.status === 0 && /moments: boundary, wicket: what it does at each moment/.test(cMo.stdout), `check accepts moments on the event file with no hooks, and notes the capability (${cMo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+      ok(cMo.status === 0 && /moments: boundary, wicket\. The review checks: what it does at each moment/.test(cMo.stdout), `check accepts moments on the event file with no hooks, and notes the capability (${cMo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
       const tMo = cli('test', pMo);
       ok(tMo.status === 0 && /1 passed, 0 failed/.test(tMo.stdout), `f.moment reaches onMoment with nothing from the game (${tMo.stdout.trim().split('\n').slice(-2).join(' | ')} ${tMo.stderr})`);
       fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['sixer', 'wicket', 'wicket'] }));
@@ -1054,7 +1088,7 @@ try {
         'end)',
       ].join('\n'));
       const cH = cli('check', pH);
-      ok(cH.status === 0 && /hold on ExampleHud\.update \(walkOff, at most 3 s\): the review checks it lets go by itself/.test(cH.stdout), `check takes a hold hook and notes it for the review (${cH.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(cH.status === 0 && /hold on ExampleHud\.update \(walkOff, at most 3 s\)\. The review checks: each hold/.test(cH.stdout), `check takes a hold hook and notes it for the review (${cH.stdout.trim().split('\n').slice(-3).join(' | ')})`);
       const tH = cli('test', pH);
       ok(tH.status === 0 && /3 passed, 0 failed/.test(tH.stdout), `f.holding follows Extra Cover's limit (${tH.stdout.trim().split('\n').slice(-4).join(' | ')} ${tH.stderr})`);
       for (const [h, why] of [[{ ...hook, max: undefined }, /has max, its limit in seconds \(0\.5-60\)/], [{ ...hook, max: 61 }, /has max, its limit/], [{ ...hook, when: 'after' }, /a hold hook runs "before"/], [{ ...hook, call: 'prefix' }, /only a hold hook has max/]]) {
@@ -1102,7 +1136,7 @@ try {
         'end)',
       ].join('\n'));
       const cC = cli('check', pC), tC = cli('test', pC);
-      ok(cC.status === 0 && /ctx\.camera: moves the camera while the ball is dead/.test(cC.stdout) && !/Experimental[^\n]*camera/.test(cC.stdout), `check takes camera, notes it and its tier (${cC.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(cC.status === 0 && /ctx\.camera\. The review checks: each shot/.test(cC.stdout) && !/Experimental[^\n]*camera/.test(cC.stdout), `check takes camera, notes it and its tier (${cC.stdout.trim().split('\n').slice(-3).join(' | ')})`);
       ok(tC.status === 0 && /2 passed, 0 failed/.test(tC.stdout), `ctx.camera in tests follows Extra Cover's rules (${tC.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tC.stderr})`);
       set('yes');
       ok(/camera: true or false/.test(cli('check', pC).stdout), 'camera is true or false');
@@ -1130,7 +1164,7 @@ try {
         'end)',
       ].join('\n'));
       const cW = cli('check', pW), tW = cli('test', pW), mW = cli('preview', pW, '--match');
-      ok(cW.status === 0 && /ctx\.players: reads who is on the field/.test(cW.stdout) && /Experimental[^\n]*players/.test(cW.stdout), `check takes players, notes it and its tier (${cW.stdout.trim().split('\n').slice(-3).join(' | ')})`);
+      ok(cW.status === 0 && /ctx\.players\. The review checks: copes with nobody/.test(cW.stdout) && /Experimental[^\n]*players/.test(cW.stdout), `check takes players, notes it and its tier (${cW.stdout.trim().split('\n').slice(-3).join(' | ')})`);
       ok(tW.status === 0 && /1 passed, 0 failed/.test(tW.stdout), `ctx.players in tests gives copies and refuses a player who could not be (${tW.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tW.stderr})`);
       ok(/a dot ball[^\n]*draws 13 things, a camera shot of its own/.test(mW.stdout) && /the toss[^\n]*draws nothing/.test(mW.stdout) && /back in the menus: draws nothing/.test(mW.stdout), `the scripted match has two batters and eleven in the field, and nobody outside it (${mW.stdout.split('\n').filter((l) => /^ +\d/.test(l)).join(' | ')})`);
       code('');
@@ -1225,7 +1259,7 @@ try {
         'end)',
       ].join('\n'));
       const cT = cli('check', pT), tT = cli('test', pT);
-      ok(cT.status === 0 && /ctx\.time: slows the game/.test(cT.stdout), `check takes time and notes it (${cT.stdout.trim().split('\n').slice(-2).join(' | ')})`);
+      ok(cT.status === 0 && /ctx\.time\. The review checks: when it slows/.test(cT.stdout), `check takes time and notes it (${cT.stdout.trim().split('\n').slice(-2).join(' | ')})`);
       ok(tT.status === 0 && /2 passed, 0 failed/.test(tT.stdout), `ctx.time in tests follows Extra Cover's rules (${tT.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tT.stderr})`);
       set({ runsIn: 'anywhere' });
       ok(/slow motion is for offline features only/.test(cli('check', pT).stdout), 'never in a feature that runs online');
@@ -1254,7 +1288,7 @@ try {
         'end)',
       ].join('\n'));
       const tM = cli('test', pM);
-      ok(tM.status === 0 && /1 passed, 0 failed/.test(tM.stdout) && /ctx\.match: reads the score/.test(tM.stdout), `ctx.match in tests: nil until f.setMatch, a plain copy each time (${tM.stdout.trim().split('\n').slice(-3).join(' | ')} ${tM.stderr})`);
+      ok(tM.status === 0 && /1 passed, 0 failed/.test(tM.stdout) && /ctx\.match\. The review checks: copes with any value/.test(tM.stdout), `ctx.match in tests: nil until f.setMatch, a plain copy each time (${tM.stdout.trim().split('\n').slice(-3).join(' | ')} ${tM.stderr})`);
     }
 
     // text and colour controls, and a live change (f.setSettings, onSettings)
@@ -1544,7 +1578,7 @@ try {
         const at = path.join(tmp, `real-${name}`);
         fs.cpSync(path.join(EX, name), at, { recursive: true });
         const h = JSON.parse(fs.readFileSync(path.join(at, 'hooks.json'), 'utf8'));
-        for (const part of [h, ...(h.more || [])]) {
+        for (const part of [h, ...(h.alsoFiles || h.more || [])]) {
           const src = path.join(realLua, ...part.file.split('/'));
           if (!fs.existsSync(src)) continue;   // check then names the missing file
           fs.mkdirSync(path.dirname(path.join(at, 'game', 'lua', ...part.file.split('/'))), { recursive: true });

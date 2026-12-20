@@ -34,7 +34,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { compose } = require('../lib/format.js');
-const { lint, notes: lintNotes, BLOCKED } = require('../lib/lint.js');
+const { lint, notes: lintNotes, codeOnly, BLOCKED } = require('../lib/lint.js');
 const { zip } = require('../lib/zip.js');
 const { findLua, findProgram, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
 const Submit = require('../lib/submit.js');
@@ -59,7 +59,7 @@ const { spawnSync } = require('child_process');
 const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
 const Caps = require('../lib/capabilities.js');
-const Format = require('../lib/format.js');
+const Parts = require('../lib/parts/index.js');
 const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024, fixtures: 4 * 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
@@ -168,7 +168,7 @@ function readSource(dir) {
 // data/: files the pack brings (ctx.data), as bytes.
 function readData(dir) {
   const out = {};
-  for (const name of folderFiles(dir, 'data')) out[name] = readInside(dir, `data/${name}`, LIMITS.data);
+  for (const name of folderFiles(dir, 'data')) out[name] = readInside(dir, `data/${name}`, /\.wav$/i.test(name) ? Wav.SOUND.inBytes : LIMITS.data);
   return out;
 }
 
@@ -187,7 +187,7 @@ function inspect(dir) {
   let images = {};
   try { images = Png.decodeAll(data); } catch (err) { problems.push(err.message); }
   const sizes = Object.fromEntries(Object.entries(data).map(([n, b]) => [n, b.length]));
-  const { recipe, manifest, problems: formatProblems } = compose(feature.value || {}, uiOnly ? null : hooks.value || {}, ui.value, sizes);
+  const { recipe, manifest, problems: formatProblems, renamed = [] } = compose(feature.value || {}, uiOnly ? null : hooks.value || {}, ui.value, sizes);
   if (feature.value && (uiOnly || hooks.value)) problems.push(...formatProblems);
   let source = null, map = null, modules = [], chunks = [];
   if (uiOnly) {
@@ -201,32 +201,18 @@ function inspect(dir) {
   if (source !== null) for (const p of lint(source)) problems.push(`${at(p.line)}: ${p.text}`);
   const reviewNotes = source !== null ? lintNotes(source).map((p) => `${at(p.line)}: ${p.text}`) : [];
   if (modules.length) reviewNotes.unshift(`source in ${modules.length + 1} files (src/feature.lua, ${modules.join(', ')}): every one is read in the review`);
-  if (recipe.data) reviewNotes.unshift(`data/: ${Object.keys(recipe.data).join(', ')}: every data file is read in the review (no game content, nothing personal)`);
-  if (recipe.imports) reviewNotes.unshift(`imports: ${recipe.imports.join(', ')}: the review checks what the feature calls in each`);
-  if (recipe.writes) reviewNotes.unshift(`writes: ${recipe.writes.join(', ')}: the review checks each one, and that the feature changes the game only through ctx.game.set`);
+  // old names: they work for good, and the new ones read better
+  const code = source === null ? '' : codeOnly(source);
+  const older = [...renamed, ...Object.entries(Parts.WERE.callbacks).filter(([, old]) => new RegExp(`[.:]${old}\\s*(=[^=]|\\()`).test(code)).map(([now, old]) => `${old} is now ${now}`), ...(/\bctx\s*\.\s*colour\b/.test(code) ? ['ctx.colour is now ctx.util.colour'] : [])];
+  // what each part it uses asks of the review (parts/)
+  reviewNotes.unshift(...Caps.notes(recipe));
   // own sounds: each WAV turned into the game's format as Extra Cover will at install
+  let playing = 0;
   for (const [name, file] of Object.entries(recipe.sounds || {})) {
-    try { const w = Wav.toWwisePcm(data[file], { rate: 44100, channels: 2 }); if (w.peak > 0.99) reviewNotes.push(`sounds: ${name} touches full scale: it may be loud beside the game's own sounds`); }
+    try { const w = Wav.toWwisePcm(data[file], { rate: 44100, channels: 2 }); playing += w.seconds; if (w.peak > 0.99) reviewNotes.push(`sounds: ${name} touches full scale: it may be loud beside the game's own sounds`); }
     catch (err) { problems.push(`data/${file}: cannot be used as a sound: ${err.message}`); }
   }
-  if (recipe.sounds) reviewNotes.unshift(`sounds: ${Object.keys(recipe.sounds).join(', ')}: own sounds, played in matches in place of the local multiplayer side-swap sounds: the review listens to every one`);
-  if (recipe.images) reviewNotes.unshift('images: canvas.image shows the game\'s own UI textures by name or pictures it made: the review checks every picture it shows');
-  if (recipe.controls && Object.values(recipe.controls).some((c) => c.type === 'text')) reviewNotes.unshift('controls: a text box: text the player types reaches the code: the review checks it is shown or compared, never used as code, a path or a pattern');
-  for (const h of [recipe, ...(recipe.more || [])].flatMap((p) => p.hooks || []).filter((x) => x.call === 'hold')) reviewNotes.unshift(`hold on ${h.target} (${h.event}, at most ${h.max} s): the review checks it lets go by itself long before that, what the player sees meanwhile, and that the function only waits`);
-  if (recipe.menu) reviewNotes.unshift(`menu: a "${recipe.menu}" page in the pause menu with its controls: the review checks onSettings copes with a change at any moment of a match`);
-  if (recipe.time) reviewNotes.unshift('ctx.time: slows the game while the ball is dead, at most 5 s: the review checks when and for how long');
-  if (recipe.camera) reviewNotes.unshift('ctx.camera: moves the camera while the ball is dead, at most 10 s: the review checks each shot is short, clear of players and stands, and never replaces a scene the game is showing');
-  if (recipe.players) reviewNotes.unshift('ctx.players: reads who is on the field, where, and the ball: the review checks it copes with nobody there and any value being nil, and that what it shows is fair to a player');
-  if (recipe.match) reviewNotes.unshift('ctx.match: reads the score and the players: the review checks it copes with any value being nil');
-  if (recipe.moments) reviewNotes.unshift(`moments: ${recipe.moments.join(', ')}: what it does at each moment is plain to the player (it gets no game object, so it can keep none)`);
-  if (recipe.input) reviewNotes.unshift(`input: ${recipe.input.join(', ')}: react to keys or controller buttons during matches: the review checks what each does is plain to the player and does not get in the way of the game's own use of it`);
-  if (recipe.debug) reviewNotes.unshift('debug: a debug panel Extra Cover draws while developer mode is on: the review checks its rows show nothing a player should not see');
-  if (recipe.fast) reviewNotes.unshift('fast: its code keeps the JIT, so Extra Cover cannot stop a runaway loop in it: the review checks every loop is bounded');
-  if (recipe.pictures) reviewNotes.unshift('ctx.pictures: makes pictures or reads a texture\'s pixels: the review checks what, and that it releases what it no longer shows');
-  if (recipe.files) reviewNotes.unshift('ctx.files: keeps files in a folder of its own on the player\'s PC: the review checks it keeps nothing personal and copes with any file read back');
-  if (recipe.sound) reviewNotes.unshift('ctx.sound: plays the game\'s own sounds (at most 8 a second): the review checks when, never over commentary or every frame');
-  if (recipe.props) reviewNotes.unshift(`props: adds ${recipe.props.map((p) => `${Object.keys(p.add).join(', ')} to ${p.class}`).join('; ')}: the review checks what the feature puts in them`);
-  if (recipe.ui) reviewNotes.unshift(`ui.json: ${recipe.ui.length} UI edit(s) in ${Ui.files(recipe.ui).join(', ')}: every edit's text is read in the review`);
+  if (playing > Wav.SOUND.together) problems.push(`sounds: ${Math.round(playing)} s together: at most ${Wav.SOUND.together} s for one feature`);
   let cover = null;
   try {
     cover = readInside(dir, 'cover.png', LIMITS.cover, { optional: true });
@@ -262,7 +248,7 @@ function inspect(dir) {
       }
     } finally { fs.rmSync(work, { recursive: true, force: true }); }
   }
-  return { dir, problems, notes: reviewNotes, recipe, manifest, source, map, modules, data, images, cover, lua, uiOnly };
+  return { dir, problems, older, notes: reviewNotes, recipe, manifest, source, map, modules, data, images, cover, lua, uiOnly };
 }
 
 function luaValue(v) {
@@ -310,7 +296,7 @@ function checkUi(edits, dir, props = []) {
 function checkHooks(r) {
   const root = path.join(r.dir, 'game', 'lua');
   if (!fs.existsSync(root)) { say('Note: hooks not checked against your game. Run ec-feature game pull to check them.'); return false; }
-  const parts = [r.recipe, ...(r.recipe.more || [])];
+  const parts = [r.recipe, ...(r.recipe.alsoFiles || [])];
   const problems = [];
   const checked = [];
   let lineNo = 1;
@@ -470,6 +456,7 @@ function liveLog(id, { lines = 20, grep = null, app = true } = {}) {
   const apps = app ? LogView.appLogs() : [];
   say(`Watching ${file}${apps.length ? ' and Extra Cover\'s log' : ''}${grep ? ` (lines with "${grep}")` : ''}. Ctrl+C to stop.`);
   if (!fs.existsSync(file)) say('(No log yet: it appears once the feature runs in a match.)');
+  else { const Speed = require('../lib/speed.js'), s = Speed.read(fs.readFileSync(file, 'utf8')); if (s) say(`Speed over ${s.minutes} min: ${Speed.say(s)}${s.slowest ? ` Slowest call ${s.slowest.ms} ms (${s.slowest.what}).` : ''}`); }
   const f = LogView.follow({ id, say, lines, grep, app, color: LogView.useColor() });
   process.once('SIGINT', () => { say(''); say(`Stopped: ${f.stop()}.`); process.exit(0); });
 }
@@ -540,36 +527,30 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     'return {',
     `  feature = ${luaString(featureFile)},`,
     `  map = { ${(r.map || []).map((m) => `{ file = ${luaString(m.file)}, from = ${m.from}, to = ${m.to} }`).join(', ')} },`,
-    `  data = { ${Object.keys(r.data || {}).sort().map((n) => `[${luaString(n)}] = ${luaString(path.join(r.dir, 'data', n))}`).join(', ')} },`,
+    // its own sounds are in the game's sound bank, not in ctx.data
+    `  data = { ${Object.keys(r.data || {}).filter((n) => !Object.values(r.recipe.sounds || {}).includes(n)).sort().map((n) => `[${luaString(n)}] = ${luaString(path.join(r.dir, 'data', n))}`).join(', ')} },`,
     // decoded pictures, as raw RGBA files in the work folder
     `  images = { ${Object.keys(r.images || {}).sort().map((n, i) => { const raw = path.join(work, `image-${i}.rgba`); fs.writeFileSync(raw, r.images[n].rgba); return `[${luaString(n)}] = { ${r.images[n].width}, ${r.images[n].height}, ${luaString(raw)} }`; }).join(', ')} },`,
-    `  files = ${r.recipe.files ? 'true' : 'false'},`,
-    `  pictures = ${r.recipe.pictures ? 'true' : 'false'},`,
-    `  fast = ${r.recipe.fast ? 'true' : 'false'},`,
+    // the parts it uses: a flag each, and the stand-ins that have a file of their own (mock/parts/)
+    ...Parts.FIELDS.filter((p) => p.flag).map((p) => `  ${p.field} = ${r.recipe[p.field] === true},`),
+    `  parts = { ${Parts.usedBy(r.recipe).map((p) => ({ p, file: path.join(SDK, 'mock', 'parts', `${p.id}.lua`) })).filter((x) => fs.existsSync(x.file)).map(({ p, file }) => `{ file = ${luaString(file)}, limits = { ${Object.entries(p.limits || {}).map(([k, v]) => `${k} = ${v}`).join(', ')} } }`).join(', ')} },`,
     `  writes = { ${(r.recipe.writes || []).map((w) => luaString(w)).join(', ')} },`,
     `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
     `  settings = { ${Object.entries(r.recipe.settings || {}).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
+    `  were = { ${Object.entries(Parts.WERE.callbacks).map(([now, old]) => `${now} = ${luaString(old)}`).join(', ')} },`,
     `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
-    `  store = ${r.recipe.store ? 'true' : 'false'},`,
-    `  overlay = ${r.recipe.overlay ? 'true' : 'false'},`,
-    `  sound = ${r.recipe.sound ? 'true' : 'false'},`,
-    `  debug = ${r.recipe.debug ? 'true' : 'false'},`,
     `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
     `  moments = { ${(r.recipe.moments || []).map((k) => luaString(k)).join(', ')} },`,
-    `  match = ${r.recipe.match ? 'true' : 'false'},`,
-    `  players = ${r.recipe.players ? 'true' : 'false'},`,
     `  menu = ${r.recipe.menu ? 'true' : 'false'},`,
-    `  time = ${r.recipe.time ? `{ ${Object.entries(Format.TIME).map(([k, v]) => `${k} = ${v}`).join(', ')} }` : 'nil'},`,
-    `  camera = ${r.recipe.camera ? `{ ${Object.entries(Format.CAMERA).map(([k, v]) => `${k} = ${v}`).join(', ')} }` : 'nil'},`,
-    `  imagesWanted = ${r.recipe.images ? 'true' : 'false'},`,
+    `  imagesWanted = ${r.recipe.overlayImages ? 'true' : 'false'},`,
     // the controls, as Extra Cover checks a live change (f.setSettings)
     `  controls = { ${Object.entries(r.recipe.controls || {}).map(([k, c]) => `${k} = { kind = ${luaString(typeof (r.recipe.settings || {})[k] === 'number' ? 'number' : typeof (r.recipe.settings || {})[k] === 'boolean' ? 'toggle' : c.type || 'choice')}${c.min !== undefined ? `, min = ${luaValue(c.min)}, max = ${luaValue(c.max)}` : ''}${c.choices ? `, choices = { ${c.choices.map((v) => luaString(v)).join(', ')} }` : ''}${c.maxLength ? `, maxLength = ${c.maxLength}` : ''} }`).join(', ')} },`,
     `  ownSounds = { ${Object.keys(r.recipe.sounds || {}).map((n) => `${n} = true`).join(', ')} },`,
     // line hooks by event: whether one of them may answer "return"
-    `  lines = { ${[...[r.recipe, ...(r.recipe.more || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,
+    `  lines = { ${[...[r.recipe, ...(r.recipe.alsoFiles || [])].flatMap((p) => p.lines || []).reduce((m, l) => m.set(l.event, m.get(l.event) || l.canReturn === true), new Map())].map(([e, c]) => `[${luaString(e)}] = ${c}`).join(', ')} },`,
     // how each hook calls the feature, for f.match: where it runs, whether it resets first
     `  runsIn = ${luaString(r.recipe.runsIn || 'offline')},`,
-    `  hooks = { ${[r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true}${h.call === 'hold' ? `, max = ${h.max}` : ''} }`).join(', ')} },`,
+    `  hooks = { ${[r.recipe, ...(r.recipe.alsoFiles || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || []).map((l) => ({ ...l, call: 'line' }))]).map((h) => `{ call = ${luaString(h.call)}, event = ${h.event ? luaString(h.event) : 'nil'}, anywhere = ${h.runsIn === 'anywhere'}, reset = ${h.reset === true}, optional = ${h.optional === true}${h.call === 'hold' ? `, max = ${h.max}` : ''} }`).join(', ')} },`,
     `  props = { ${(r.recipe.props || []).map((p) => `[${luaString(p.class)}] = { ${Object.entries(p.add).map(([n, t]) => `${n} = ${luaString(t)}`).join(', ')} }`).join(', ')} },`,
     `  tests = { ${names.map((n) => luaString(n)).join(', ')} },`,
     `  lifecycle = ${lifecycle ? 'true' : 'false'},`,
@@ -581,6 +562,9 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
   ].join('\n'));
   return cfg;
 }
+
+// Old names a feature uses (docs/COMPATIBILITY.md, "Names"): nothing to fix, the new ones read better.
+function sayOlder(r) { if (r.older.length) { say('Older names, which still work:'); r.older.forEach((n) => say(`  - ${n}`)); } }
 
 // How proven the capabilities a feature uses are (docs/COMPATIBILITY.md):
 // experimental ones are named, so they get tried in the game before publishing.
@@ -828,12 +812,13 @@ const commands = {
     // against the game's files first: "OK" only once nothing is left to report
     if (r.uiOnly) {
       r.gameChecked = checkUi(r.recipe.ui, r.dir, r.recipe.props);
+      sayOlder(r);
       if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
       sayTiers(r.recipe);
       say(`OK: ${r.recipe.id} ${r.recipe.version}, made only of UI edits: ${r.recipe.ui.length} in ${Ui.files(r.recipe.ui).join(', ')} (no Lua)`);
       return r;
     }
-    const parts = [r.recipe, ...(r.recipe.more || [])];
+    const parts = [r.recipe, ...(r.recipe.alsoFiles || [])];
     const uiChecked = r.recipe.ui ? checkUi(r.recipe.ui, r.dir, r.recipe.props) : true;
     r.gameChecked = checkHooks(r) && uiChecked;
     staleGame(r.dir);
@@ -841,6 +826,7 @@ const commands = {
     // ctx.debug.inspect is newer than ctx.debug: on an older Extra Cover it is nil
     if (r.recipe.debug && /\.inspect\s*\(/.test(r.source) && !/\bif\b[^\n]*\.inspect\s+then\b/.test(r.source)) say('Note: ctx.debug.inspect is nil on an Extra Cover older than inspect, and calling nil is an error there. Call it as: if ctx.debug.inspect then ctx.debug.inspect(value, "label") end');
     for (const n of libChanged(r.dir)) say(`Note: src/${n}.lua is not the SDK's library ${n} (you changed it, or the SDK has a newer one). ec-feature add ${n} replaces it with the library's.`);
+    sayOlder(r);
     if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }
     sayTiers(r.recipe);
     if (r.lua) {
@@ -1077,7 +1063,7 @@ const commands = {
         say(`  ${String(i + 1).padStart(2)}. ${sc.name}${sc.score ? ` (${sc.score})` : ''}: ${[n ? `draws ${n} thing${n === 1 ? '' : 's'}` : 'draws nothing', ...(Array.isArray(sc.did) ? sc.did : [])].join(', ')}${sc.error ? ' (error)' : ''}`);
         for (const l of Array.isArray(sc.log) ? sc.log : []) say(`        log: ${l}`);
       }
-      const hooks = [r.recipe, ...(r.recipe.more || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || [])].map((h) => h.target));
+      const hooks = [r.recipe, ...(r.recipe.alsoFiles || [])].flatMap((p) => [...(p.hooks || []), ...(p.lines || [])].map((h) => h.target));
       const unheard = [...new Set([...hooks, ...(r.recipe.events || [])])];
       if (unheard.length) say(`Not played: ${unheard.join(', ')}. There is no game here to call them: use a scene in test/preview.lua, or a trace of a match you played.`);
       if (r.recipe.input) say('No button is pressed in it: use a scene for that.');
@@ -1318,7 +1304,7 @@ const commands = {
     try {
       const where = Submit.locate(dir, tool('git'), relative);
       const f = { ...where, feature: r.recipe.id, version: r.recipe.version };
-      const parts = r.uiOnly ? [] : [r.recipe, ...(r.recipe.more || [])];
+      const parts = r.uiOnly ? [] : [r.recipe, ...(r.recipe.alsoFiles || [])];
       const checks = {
         summary: r.uiOnly ? `passed (made only of UI edits: ${r.recipe.ui.length}, no Lua), ec-feature ${VERSION}`
           : `passed (${parts.map((p) => `${p.hooks.length} hook(s)${p.lines ? ` and ${p.lines.length} line hook(s)` : ''} in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}), ec-feature ${VERSION}`,

@@ -6,5 +6,6 @@
   "license": "SEE LICENSE IN LICENSE.md",
   "bin": { "ec-feature": "bin/ec-feature.js" },
   "engines": { "node": ">=18" },
-  "scripts": { "test": "node test/sdk-test.js" }
+  "scripts": {
+    "parts": "node lib/generate.js", "test": "node test/sdk-test.js && node test/old-projects-test.js" }
 }

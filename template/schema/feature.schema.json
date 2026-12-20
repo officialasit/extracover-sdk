@@ -4,60 +4,209 @@
   "description": "What the feature is and what it may use. Every field: docs/REFERENCE.md in the SDK (ec-feature docs reference).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "name", "version", "author"],
+  "required": [
+    "id",
+    "name",
+    "version",
+    "author"
+  ],
   "properties": {
-    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,39}$", "description": "Never changes after publishing." },
-    "name": { "type": "string", "minLength": 1, "maxLength": 120 },
-    "version": { "type": "string", "pattern": "^\\d{1,4}(\\.\\d{1,4}){0,3}$", "description": "Raise it for every release." },
-    "author": { "type": "string", "minLength": 1, "maxLength": 120 },
-    "description": { "type": "string", "maxLength": 4000 },
-    "runsIn": { "enum": ["offline", "anywhere"], "description": "\"offline\" (default), or \"anywhere\" only for a feature that cannot change play." },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,39}$",
+      "description": "Never changes after publishing."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d{1,4}(\\.\\d{1,4}){0,3}$",
+      "description": "Raise it for every release."
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "runsIn": {
+      "enum": [
+        "offline",
+        "anywhere"
+      ],
+      "description": "\"offline\" (default), or \"anywhere\" only for a feature that cannot change play."
+    },
     "settings": {
-      "type": "object", "maxProperties": 32,
-      "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$" },
-      "additionalProperties": { "anyOf": [ { "type": "number", "minimum": -1e9, "maximum": 1e9 }, { "type": "boolean" }, { "type": "string", "maxLength": 64 } ] },
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "number",
+            "minimum": -1000000000,
+            "maximum": 1000000000
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "string",
+            "maxLength": 64
+          }
+        ]
+      },
       "description": "Defaults; a control lets players change one."
     },
+    "overlay": {
+      "type": "boolean",
+      "description": "draw(canvas, dt) every frame of a match."
+    },
+    "overlayImages": {
+      "type": "boolean",
+      "description": "canvas.image in draw (needs overlay)."
+    },
+    "match": {
+      "type": "boolean",
+      "description": "Gives ctx.match.get(): the score and players."
+    },
+    "players": {
+      "type": "boolean",
+      "description": "Gives ctx.players: who is on the field, where they stand, and the ball."
+    },
+    "camera": {
+      "type": "boolean",
+      "description": "Gives ctx.camera.shot{...}: a short shot while the ball is dead."
+    },
+    "time": {
+      "type": "boolean",
+      "description": "Gives ctx.time.slow(factor, seconds) while the ball is dead. Offline features only."
+    },
+    "input": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^([a-z0-9]|F([1-9]|1[0-2])|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|dpad-(up|down|left|right)|[lr]joy-[xy])$"
+      },
+      "description": "Keys, buttons and sticks for onInput, onInputRelease, ctx.input.down and ctx.input.axis. Never start."
+    },
+    "pictures": {
+      "type": "boolean",
+      "description": "Gives ctx.pictures: textures from pixels."
+    },
+    "gameSounds": {
+      "type": "boolean",
+      "description": "Gives ctx.sound: the game's own sounds."
+    },
     "controls": {
-      "type": "object", "minProperties": 1, "maxProperties": 16,
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 16,
       "description": "Key = a setting's name. Number: min, max, step. Choice: choices. Text or colour: type.",
       "additionalProperties": {
         "type": "object",
-        "required": ["label"],
+        "required": [
+          "label"
+        ],
+        "additionalProperties": false,
         "properties": {
-          "label": { "type": "string", "minLength": 1, "maxLength": 40 },
-          "help": { "type": "string", "minLength": 1, "maxLength": 160 },
-          "min": { "type": "number" }, "max": { "type": "number" }, "step": { "type": "number", "exclusiveMinimum": 0 },
-          "choices": { "type": "array", "minItems": 2, "maxItems": 12, "items": { "type": "string" } },
-          "type": { "enum": ["text", "colour"] },
-          "maxLength": { "type": "integer", "minimum": 1, "maximum": 64 }
-        },
-        "additionalProperties": false
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "help": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "step": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "choices": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 12,
+            "items": {
+              "type": "string"
+            }
+          },
+          "type": {
+            "enum": [
+              "text",
+              "colour"
+            ]
+          },
+          "maxLength": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 64
+          }
+        }
       }
     },
-    "menu": { "type": "string", "minLength": 1, "maxLength": 24, "description": "The title of a page with your controls in the game's Pause > Settings." },
-    "store": { "type": "boolean", "description": "Gives ctx.store: a few values kept between sessions." },
-    "overlay": { "type": "boolean", "description": "draw(canvas, dt) every frame of a match." },
-    "images": { "type": "boolean", "description": "canvas.image in draw (needs overlay)." },
-    "sound": { "type": "boolean", "description": "Gives ctx.sound: the game's own sounds." },
+    "menu": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24,
+      "description": "The title of a page with your controls in the game's Pause > Settings."
+    },
+    "store": {
+      "type": "boolean",
+      "description": "Gives ctx.store: a few values kept between sessions."
+    },
+    "files": {
+      "type": "boolean",
+      "description": "Gives ctx.files: a folder of the feature's own."
+    },
     "sounds": {
-      "type": "object", "minProperties": 1, "maxProperties": 3,
-      "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,23}$" },
-      "additionalProperties": { "type": "string", "pattern": "\\.wav$" },
-      "description": "Your own sounds: name → a .wav in data/ (up to 10 s each)."
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,23}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\.wav$"
+      },
+      "description": "Your own sounds: name → a .wav in data/ (up to 30 s each, 60 s together)."
     },
-    "files": { "type": "boolean", "description": "Gives ctx.files: a folder of the feature's own." },
-    "pictures": { "type": "boolean", "description": "Gives ctx.pictures: textures from pixels." },
-    "debug": { "type": "boolean", "description": "Gives ctx.debug: a panel in developer mode." },
-    "time": { "type": "boolean", "description": "Gives ctx.time.slow(factor, seconds) while the ball is dead. Offline features only." },
-    "camera": { "type": "boolean", "description": "Gives ctx.camera.shot{...}: a short shot while the ball is dead." },
-    "players": { "type": "boolean", "description": "Gives ctx.players: who is on the field, where they stand, and the ball." },
-    "match": { "type": "boolean", "description": "Gives ctx.match.get(): the score and players." },
-    "input": {
-      "type": "array", "minItems": 1, "maxItems": 12, "uniqueItems": true,
-      "items": { "type": "string", "pattern": "^([a-z0-9]|F([1-9]|1[0-2])|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|dpad-(up|down|left|right)|[lr]joy-[xy])$" },
-      "description": "Keys, buttons and sticks for onInput, onRelease, ctx.input.down and ctx.input.axis. Never start."
+    "debug": {
+      "type": "boolean",
+      "description": "Gives ctx.debug: a panel in developer mode."
     },
-    "fast": { "type": "boolean", "description": "Keep the JIT: only for bounded heavy loops." }
+    "fast": {
+      "type": "boolean",
+      "description": "Keep the JIT: only for bounded heavy loops."
+    },
+    "sound": {
+      "type": "boolean",
+      "description": "The old name of \"gameSounds\". It still works.",
+      "deprecated": true
+    },
+    "images": {
+      "type": "boolean",
+      "description": "The old name of \"overlayImages\". It still works.",
+      "deprecated": true
+    }
   }
 }

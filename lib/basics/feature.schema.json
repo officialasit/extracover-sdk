@@ -1,0 +1,70 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Extra Cover feature.json",
+  "description": "What the feature is and what it may use. Every field: docs/REFERENCE.md in the SDK (ec-feature docs reference).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "version",
+    "author"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,39}$",
+      "description": "Never changes after publishing."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d{1,4}(\\.\\d{1,4}){0,3}$",
+      "description": "Raise it for every release."
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "runsIn": {
+      "enum": [
+        "offline",
+        "anywhere"
+      ],
+      "description": "\"offline\" (default), or \"anywhere\" only for a feature that cannot change play."
+    },
+    "settings": {
+      "type": "object",
+      "maxProperties": 32,
+      "propertyNames": {
+        "pattern": "^[A-Za-z][A-Za-z0-9_]{0,31}$"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "number",
+            "minimum": -1000000000,
+            "maximum": 1000000000
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "string",
+            "maxLength": 64
+          }
+        ]
+      },
+      "description": "Defaults; a control lets players change one."
+    }
+  }
+}

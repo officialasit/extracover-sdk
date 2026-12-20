@@ -26,7 +26,7 @@ function M.table()
 end
 
 -- after setPitchCondition(self, ...): self is the pitch report's view model
-function M.onEvent(name, vm)
+function M.onHook(name, vm)
 	if name ~= "pitchShown" then return end
 	local band = tips.band(vm.Wind)
 	ctx.ui.set(vm, "EcPitchTip", band and M.table()[band] or "")

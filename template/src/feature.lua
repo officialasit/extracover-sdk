@@ -4,7 +4,7 @@
 --   setup(ctx)          once, when the game file loads
 --   update(dt, ...)     from an "update" hook. dt: seconds since the last
 --                       update; ...: the game function's own arguments
---   onEvent(name, ...)  from an "event" hook
+--   onHook(name, ...)  from an "event" hook
 --   reset()             before a hook marked "reset" (a new match):
 --                       forget everything about the last one
 -- ctx.settings holds feature.json's settings; ctx.log(text) writes to the
@@ -30,7 +30,7 @@ function M.reset()
 	match = {}
 end
 
-function M.onEvent(name)
+function M.onHook(name)
 	if name == "matchStart" then
 		match.updates = 0
 		log("match started")

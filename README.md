@@ -46,7 +46,7 @@ safely beside every other mod.
 | React to match moments (a boundary, a wicket, a delivery) | `moments` in `hooks.json`, `onMoment`; `events` and `onGameEvent` when you need what the game passes | [boundary-tally](examples/boundary-tally/) |
 | Change what the game does: new arguments, skip a function, replace its result | `prefix` and `postfix` hooks | [steady-hands](examples/steady-hands/) |
 | Keep the game in a step for a few seconds | a `hold` hook, with its own limit | [format](docs/FORMAT.md#holding-the-game-in-a-step) |
-| Work across several game files with one shared state | `more` in `hooks.json` | [over-pace](examples/over-pace/) |
+| Work across several game files with one shared state | `alsoFiles` in `hooks.json` | [over-pace](examples/over-pace/) |
 | Settings players can change in Extra Cover, even while the game runs (slider, switch, list, text, colour) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
@@ -60,7 +60,7 @@ safely beside every other mod.
 | Test on what the game really passes | `ctx.debug.inspect(value, label)`, then `ec-feature fixture` | [format](docs/FORMAT.md#from-the-game-into-your-tests-inspect-and-fixture) |
 | Turn a match you played into a test | `ec-feature trace`; `test` replays it | [format](docs/FORMAT.md#traces-replay-a-match-in-your-tests) |
 | Play your own sounds (WAV, in matches) | `"sounds"` in feature.json, `ctx.sound.play(name)` | [reference](docs/REFERENCE.md#ctx) |
-| Play, stop and check the game's own sounds | `"sound": true`, `ctx.sound.play(name)`, `stop`, `isPlaying` | [pitch-wind-note](examples/pitch-wind-note/) |
+| Play, stop and check the game's own sounds | `"gameSounds": true`, `ctx.sound.play(name)`, `stop`, `isPlaying` | [pitch-wind-note](examples/pitch-wind-note/) |
 | Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json`; [Changing a game screen](docs/CHANGING_SCREENS.md) walks through it | [intro-tagline](examples/intro-tagline/) |
 | Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff`; with no Lua at all if that is all it does | [pitch-report-accent](examples/pitch-report-accent/) |
 | Split code into modules, ship data files | `src/<name>.lua` + `use("name")`, `data/` + `ctx.data` | [pitch-tips](examples/pitch-tips/) |
@@ -69,7 +69,7 @@ safely beside every other mod.
 | Set a field on a game object, put back automatically | `writes` in `hooks.json`, `ctx.game.set` | [reference](docs/REFERENCE.md#ctx) |
 | Act in the middle of a game function or a local function | `lines` in `hooks.json`, `line(name, ...)` | [format](docs/FORMAT.md#line-hooks) |
 
-Not possible: more than 3 sounds of your own in the game at once, changing the game's native engine
+Not possible: more than 60 seconds of your own sounds, changing the game's native engine
 code, editing the game's own lines (a line hook calls the feature at a line instead), or reaching files outside the feature's own
 folder. To find
 the game functions to hook, see [docs/FINDING_HOOKS.md](docs/FINDING_HOOKS.md); to change a game
@@ -237,7 +237,7 @@ end
 
 function M.reset() match = {} end           -- before a hook marked "reset" (a new match)
 
-function M.onEvent(name, ...)               -- from an "event" hook
+function M.onHook(name, ...)               -- from an "event" hook
   if name == "matchStart" then log("match started") end
 end
 

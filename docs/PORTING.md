@@ -135,7 +135,7 @@ which a wall clock does not.
 Hand-installed mods often reach a class through the game's class table
 (`_CLASSES`) and replace its methods there. A feature never changes the
 game's tables. List the file that defines the class instead (`file`, or one
-of the three in `more`) and hook `Class.method` there. Names your code reads
+of the three in `alsoFiles`) and hook `Class.method` there. Names your code reads
 are looked up in each of the feature's files, so the class is in reach too.
 
 ### Menus and the front end
@@ -172,8 +172,7 @@ Say so in your submission rather than working round it:
 - Replace a whole game file: it hooks functions in it.
 - Change a game module or config table (`tune` reaches only presentation
   data), or anything in the game's data archives.
-- Bring more than 3 sounds of its own (shared by every installed feature),
-  or change the game's sound banks and their curves.
+- Bring more than 60 seconds of its own sounds (32 at most), or change the game's sound banks and their curves.
 - Change the native engine or the game's executable.
 - Load or install other mods.
 - Ship several features in one pack, or share code or state with another
