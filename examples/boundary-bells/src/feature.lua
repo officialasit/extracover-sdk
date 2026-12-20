@@ -1,8 +1,8 @@
 -- Boundary Bells (example): your own sounds ("sounds" in feature.json).
 --
 -- Each sound is a .wav in data/ (made by make-sounds.js: never the game's
--- own). ctx.sound.play(name) plays one in a match; Extra Cover allows at most
--- 3 own sounds in the game across every installed feature.
+-- own). ctx.sound.play(name) plays one in a match; a feature can
+-- have up to 32, 30 seconds each and 60 together.
 --
 --   events   the game's own match events, heard through the vibration
 --            listener: a new delivery, a boundary, a wicket (onGameEvent)

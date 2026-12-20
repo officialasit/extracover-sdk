@@ -34,7 +34,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { compose } = require('../lib/format.js');
-const { lint, notes: lintNotes, codeOnly, BLOCKED } = require('../lib/lint.js');
+const { lint, notes: lintNotes, codeOnly, neverCalled, BLOCKED } = require('../lib/lint.js');
 const { zip } = require('../lib/zip.js');
 const { findLua, findProgram, runLua, luaVersion, GAME_LUAJIT } = require('../lib/lua.js');
 const Submit = require('../lib/submit.js');
@@ -825,6 +825,8 @@ const commands = {
     say(`OK: ${r.recipe.id} ${r.recipe.version}, ${parts.map((p) => `${p.hooks.length} hook(s)${p.lines ? ` and ${p.lines.length} line hook(s)` : ''} in ${p.file}`).join(', ')}${r.recipe.events ? `, ${r.recipe.events.length} game event(s)` : ''}${r.recipe.ui ? `, ${r.recipe.ui.length} UI edit(s)` : ''}${r.lua ? '' : ' (LuaJIT not found: compile not checked)'}`);
     // ctx.debug.inspect is newer than ctx.debug: on an older Extra Cover it is nil
     if (r.recipe.debug && /\.inspect\s*\(/.test(r.source) && !/\bif\b[^\n]*\.inspect\s+then\b/.test(r.source)) say('Note: ctx.debug.inspect is nil on an Extra Cover older than inspect, and calling nil is an error there. Call it as: if ctx.debug.inspect then ctx.debug.inspect(value, "label") end');
+    const main = r.map.find((m) => m.file === 'src/feature.lua');
+    for (const n of neverCalled(r.source.split('\n').slice(main.from - 1, main.to).join('\n'), r.recipe)) say(`Note: src/feature.lua: ${n.name} never runs in the game: nothing asks for it. It needs ${n.by}. (Tests call it anyway.)`);
     for (const n of libChanged(r.dir)) say(`Note: src/${n}.lua is not the SDK's library ${n} (you changed it, or the SDK has a newer one). ec-feature add ${n} replaces it with the library's.`);
     sayOlder(r);
     if (r.notes.length) { say('For the signing review (allowed, but read closely):'); r.notes.forEach((n) => say(`  - ${n}`)); }

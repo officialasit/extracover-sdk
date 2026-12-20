@@ -9,6 +9,9 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Changed
 
+- **`check` says when code of yours never runs:** a function of your module that
+  nothing in feature.json or hooks.json calls, such as `update` with no
+  `update` hook. The tests call it, so they pass; the game never does.
 - **Better names, and the old ones keep working:** `onEvent` is `onHook`,
   `onRelease` is `onInputRelease`, `"sound"` is `"gameSounds"`, `"images"` is
   `"overlayImages"`, `more` in hooks.json is `alsoFiles`, and `ctx.colour` is
@@ -19,6 +22,35 @@ All notable changes to the Extra Cover SDK. The format follows
 - **Seen in a real match, now stable:** `moments`, `hold` hooks, `menu`, the
   D-pad, the sticks, `onRelease`, `ctx.camera` and `ctx.time`.
 - `l2` and `r2` read 0 or 1 in the game, never in between: use them as buttons.
+- **`docs/CAN_IT_PORT.md`, after its first real use**: a Step 0 on rights
+  (photos of real people, league names and logos, music, voices) before
+  anything else; where the mod runs (the overlay and input work only in a
+  match, so menu screens of a mod's own are red); red lines marked never or
+  not yet; programs a mod starts, and save files read back as Lua; the PNG
+  pixel budget; the answer judged by the part a player describes the mod by.
+- **The docs say what no guard catches**: a call into the game that makes the
+  game abort ends it before any error guard; FORMAT.md, "What no guard
+  catches", and a troubleshooting row. Extra Cover names what it changed
+  last after such a crash.
+- **`check` names experimental capabilities**: a feature using a part not yet
+  seen in a real match gets a line saying which, to try in the game before
+  publishing. `check --json` and `submit` carry `tiers` (stable, experimental,
+  developer). The tiers live in `lib/capabilities.js` beside the list, the same
+  file as Extra Cover's.
+- **Editor help for `feature.json` and `hooks.json`**: JSON Schemas in
+  `template/schema/`, copied into every new feature with a
+  `.vscode/settings.json` that uses them, so VS Code completes fields and
+  marks mistakes as you type. A test holds the schemas to the validator's
+  fields and every example to the schemas.
+- **Match moments** (`moments` in hooks.json, `onMoment(name)`): sixteen
+  cricket moments by name (toss, innings, ball, release, shot, boundary,
+  wicket, ballDead, over, matchEnd and more). Extra Cover links each to the
+  game's events and follows them through game updates; nothing from the game
+  comes with a moment. Tests: `f.moment(name)`. Capability `moments`.
+- **`hold` hooks**: keep the game in a step while your own sequence runs.
+  `hold(name, ...)` answers `"hold"`, or nothing to let the game go. `max`
+  (0.5-60 seconds, required) is Extra Cover's limit, so a mistake can never
+  freeze a match. Tests: `f.holding(name, ...)`. Capability `holds`.
 
 ### Added
 
@@ -73,38 +105,6 @@ All notable changes to the Extra Cover SDK. The format follows
   A phase fails on an error, a switch-off or a time stop there. Reported on a
   line of its own. `--replay-only` runs the traces and this check, never the
   test files, and no longer needs a trace. FORMAT.md, "The lifecycle check".
-
-### Changed
-
-- **`docs/CAN_IT_PORT.md`, after its first real use**: a Step 0 on rights
-  (photos of real people, league names and logos, music, voices) before
-  anything else; where the mod runs (the overlay and input work only in a
-  match, so menu screens of a mod's own are red); red lines marked never or
-  not yet; programs a mod starts, and save files read back as Lua; the PNG
-  pixel budget; the answer judged by the part a player describes the mod by.
-- **The docs say what no guard catches**: a call into the game that makes the
-  game abort ends it before any error guard; FORMAT.md, "What no guard
-  catches", and a troubleshooting row. Extra Cover names what it changed
-  last after such a crash.
-- **`check` names experimental capabilities**: a feature using a part not yet
-  seen in a real match gets a line saying which, to try in the game before
-  publishing. `check --json` and `submit` carry `tiers` (stable, experimental,
-  developer). The tiers live in `lib/capabilities.js` beside the list, the same
-  file as Extra Cover's.
-- **Editor help for `feature.json` and `hooks.json`**: JSON Schemas in
-  `template/schema/`, copied into every new feature with a
-  `.vscode/settings.json` that uses them, so VS Code completes fields and
-  marks mistakes as you type. A test holds the schemas to the validator's
-  fields and every example to the schemas.
-- **Match moments** (`moments` in hooks.json, `onMoment(name)`): sixteen
-  cricket moments by name (toss, innings, ball, release, shot, boundary,
-  wicket, ballDead, over, matchEnd and more). Extra Cover links each to the
-  game's events and follows them through game updates; nothing from the game
-  comes with a moment. Tests: `f.moment(name)`. Capability `moments`.
-- **`hold` hooks**: keep the game in a step while your own sequence runs.
-  `hold(name, ...)` answers `"hold"`, or nothing to let the game go. `max`
-  (0.5-60 seconds, required) is Extra Cover's limit, so a mistake can never
-  freeze a match. Tests: `f.holding(name, ...)`. Capability `holds`.
 
 ## [0.3.0] - 2026-12-18
 
