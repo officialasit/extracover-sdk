@@ -314,6 +314,33 @@ try {
     cli('init', 'p-two', p2);
     const run = cli('test', p2);
     ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
+    // as Extra Cover runs a feature (beta review): its functions read raw, a reset before each call of a
+    // prefix hook marked reset, and no game write before an allowed match
+    {
+      const pr = path.join(tmp, 'p-raw');
+      cli('init', 'p-raw', pr);
+      fs.writeFileSync(path.join(pr, 'hooks.json'), JSON.stringify({ file: 'sim/hud/x.lua', writes: ['speed'],
+        hooks: [{ target: 'X.say', when: 'before', call: 'prefix', event: 'say', reset: true }] }));
+      fs.writeFileSync(path.join(pr, 'src', 'feature.lua'), [
+        'local M = { resets = 0 }',
+        'function M.setup(ctx) M.ctx = ctx end',
+        'function M.reset() M.resets = M.resets + 1 end',
+        'function M.prefix(name, obj) M.wrote = M.ctx.game.set(obj, "speed", 3) end',
+        'return setmetatable(M, { __index = function(_, k) error("no field " .. tostring(k)) end })'].join('\n'));
+      fs.writeFileSync(path.join(pr, 'test', 'feature_test.lua'), [
+        'test("as in the game", function()',
+        '  local f = load_feature()',
+        '  local m = f.module',
+        '  f.prefix("say", {}) f.prefix("say", {}) f.prefix("say", {})',
+        '  expect_eq(rawget(m, "resets"), 3, "a reset before each call")',
+        '  expect_eq(rawget(m, "wrote"), true)',
+        '  f.match{ offline = false } f.prefix("say", {})',
+        '  expect_eq(f.errors(), 0)',
+        'end)'].join('\n'));
+      for (const t of fs.readdirSync(path.join(pr, 'test'))) if (t !== 'feature_test.lua') fs.rmSync(path.join(pr, 'test', t), { force: true });
+      const rr = cli('test', pr);
+      ok(rr.status === 0 && /1 passed, 0 failed/.test(rr.stdout), `the test game runs a feature as Extra Cover does: raw reads, a reset before each prefix marked reset (${rr.stdout.slice(-400)} ${rr.stderr.slice(-300)})`);
+    }
     const { luaVersion } = require('../lib/lua.js');
     const v = luaVersion(lua);
     // LuaJIT finds jit/ beside the program (some builds keep it there, not in lua/jit/)

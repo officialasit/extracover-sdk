@@ -358,6 +358,8 @@ local function load_feature(opts)
 		end
 		wrote = setmetatable({}, { __mode = "k" })
 	end
+	-- whether the feature may act now (set below, once the match check is made)
+	local actGate = { now = function() return true end }
 	if #(cfg.writes or {}) > 0 then
 		local allowed = {}
 		for _, w in ipairs(cfg.writes) do allowed[w] = true end
@@ -385,6 +387,7 @@ local function load_feature(opts)
 		ctx.game = { set = function(obj, field, value)
 			if type(obj) ~= "table" and type(obj) ~= "userdata" then return false, "ctx.game.set(object, field, value)" end
 			if type(field) ~= "string" or not allowed[field] then return false, tostring(field) .. " is not a field this feature lists in writes" end
+			if not actGate.now() then return false, "only in a match this feature may act in" end
 			local good, v = plain(value, 0)
 			if not good then return false, field .. " takes nil, true/false, a number, text, a game value or a small plain table" end
 			local rec = wrote[obj]
@@ -645,6 +648,7 @@ local function load_feature(opts)
 	local inMatch, wasAllowed, resetDue, settingsDue = true, true, false, false
 	local function allowed() return cfg.runsIn == "anywhere" or inMatch end
 	mayAct = allowed
+	actGate.now = allowed
 	local function gate()
 		if allowed() then wasAllowed = true return true end
 		if wasAllowed then wasAllowed = false undo() end
@@ -682,17 +686,18 @@ local function load_feature(opts)
 		if not resetDue or not allowed() then return end
 		resetDue = false
 		-- settings that changed at that reset come first, as at any reset
-		if settingsDue then settingsDue = false if type(mod.onSettings) == "function" then run("onSettings", mod.onSettings, nil, settings) end end
-		if type(mod.reset) == "function" then run("reset", mod.reset, nil) end
+		if settingsDue then settingsDue = false local sf = rawget(mod, "onSettings") if type(sf) == "function" then run("onSettings", sf, nil, settings) end end
+		local rf = rawget(mod, "reset") if type(rf) == "function" then run("reset", rf, nil) end
 	end
 	local function callH(hk, gated, name, ...)
 		if off or (hk and hookOff[hk]) then return end
 		if gated and name ~= "setup" and not gate() then if name == "reset" then resetDue = true end return end
 		if name == "reset" then resetDue = false elseif name == "onSettings" then settingsDue = false elseif name ~= "setup" then dueReset() if off then return end end
 		stepPictures()
-		local fn = mod[name]
+		-- read raw, as Extra Cover reads them: a module metatable is never asked
+		local fn = rawget(mod, name)
 		-- a callback by its old name, as Extra Cover takes it
-		if fn == nil and cfg.were[name] then fn = mod[cfg.were[name]] end
+		if fn == nil and cfg.were[name] then fn = rawget(mod, cfg.were[name]) end
 		if type(fn) ~= "function" then return end
 		run(name, fn, hk, ...)
 	end
@@ -811,12 +816,14 @@ local function load_feature(opts)
 	-- and the values after it, or nil for "the game's own way". An error or a
 	-- verb it does not accept counts as an error and gives nil.
 	local function filter(fname, verbs, name, ...)
-		local gated, _, hk = hookInfo(fname, name)
+		local gated, reset, hk = hookInfo(fname, name)
+		-- a hook marked reset resets first, as each of its calls does in the game
+		if reset and autoReset then doReset() end
 		if off or (hk and hookOff[hk]) or (gated and not gate()) then return nil end
 		dueReset()
 		if off then return nil end
 		stepPictures()
-		local fn = mod[fname]
+		local fn = rawget(mod, fname)
 		if type(fn) ~= "function" then return nil end
 		local packed = run(fname, fn, hk, name, ...)   -- called exactly once
 		if off and stopped then return nil end
