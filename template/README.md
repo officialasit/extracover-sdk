@@ -2,7 +2,7 @@
 
 An Extra Cover feature, made with the Extra Cover SDK.
 
-- `feature.json`: name, version, credits and settings.
+- `feature.json`: name, version, author and settings.
 - `hooks.json`: the game file and the game functions this feature runs from.
   The names in the template (`ExampleHud…`) are placeholders: replace them
   with the real file and functions from your own game files.

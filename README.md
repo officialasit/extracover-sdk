@@ -186,7 +186,8 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
      access asked for; nothing else is ever pushed, and you can remove it once
      your signed build is out);
    - opens a **Signing request** issue on this repository with your repository,
-     commit, folder, feature id and version. The issue is public; your code is not.
+     commit, folder, feature id and version. The issue is public and shows your
+     repository's name, the commit and the feature folder; never your code.
 
    Without `gh` it prints a link to the same form, filled in.
 3. The review comes back on that issue. After fixing something, raise
@@ -301,10 +302,10 @@ environment included. Available: `test`, `expect`, `expect_eq`, `expect_near`,
 
 1. `ec-feature check` and `ec-feature test` pass, and you have played it in
    developer mode.
-2. Put the folder in a private GitHub repository and add `officialasit` as a
-   collaborator.
-3. Ask for a signing review on the [Extra Cover Discord](https://discord.gg/zfvrW5uDj9).
-4. The signed `.c26pack` arrives as a release in your repository. Upload it to
+2. Ask for a signed build with `ec-feature submit`, as in
+   [Ask for a signed build](#ask-for-a-signed-build) above. Questions about a
+   review go to the [Extra Cover Discord](https://discord.gg/zfvrW5uDj9).
+3. The signed `.c26pack` arrives as a release in your repository. Upload it to
    GameBanana under the **Extra Cover Mods** category, with yourself as author.
 
 Nothing else is ever pushed to your repository.
