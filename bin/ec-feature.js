@@ -879,6 +879,8 @@ const commands = {
   build(folder) {
     const dir = path.resolve(folder || '.');
     const r = commands.check(dir);
+    // never a pack of Lua nothing has compiled: it would install and then fail in the game
+    if (!r.uiOnly && !r.lua) die('LuaJIT is needed to build: it checks that your Lua compiles. Install it and put it on PATH, or set EC_LUAJIT to its full path (ec-feature doctor shows what is missing).');
     const manifest = { ...r.manifest, builtWith: { tool: 'ec-feature', version: VERSION } };
     const data = r.recipe.data ? { data: Object.fromEntries(Object.keys(r.recipe.data).sort().map((n) => [n, r.data[n].toString('base64')])) } : {};
     const entries = [{ name: 'feature.dat', data: Buffer.from(JSON.stringify({ format: 1, recipe: r.recipe, ...(r.uiOnly ? {} : { source: r.source }), ...data }), 'utf8') }];

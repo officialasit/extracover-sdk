@@ -121,6 +121,7 @@ try {
   const BS = '\\';
   ok(lint(`local s = "abc${BS}\r\n" io.popen("x")\nreturn {}`).length === 1, 'a CRLF string continuation does not hide code after it (review #3)');
   ok(lint(`local s = "a${BS}\r\nio b"\nreturn {}`).length === 0, 'and a name inside a continued string is not flagged');
+  ok(lint('-- a note\r  os.exit()\nreturn {}').some((p) => /lone CR/.test(p.text)) && lint('local a = 1\r\nreturn {}\r\n').length === 0, 'a lone CR is refused: Lua ends the comment there and runs what follows (beta review); CRLF is fine');
   ok(lint('local x = "a"..os.getenv("H")\nreturn {}').length === 1, 'concatenation does not hide a blocked name (review #4)');
   // a table-constructor key is a field of the feature's own table, judged like one
   ok(lint('local t = { debug = true }\nreturn t').length === 0 && lintNotes('local t = { debug = true }').length === 1, '{ debug = true } is allowed (a table key), but noted like .debug');
@@ -204,9 +205,15 @@ try {
     ok(mk({ name: 'x'.repeat(60) }).notes.some((x) => /title holds 50/.test(x)), 'a title GameBanana would cut is said');
   }
   ok(cli('check', proj).status === 0, 'the template passes check');
-  ok(cli('build', proj).status === 0, 'and builds');
-  const pack = fs.readFileSync(path.join(proj, 'dist', 'radar-ping-0.1.0.c26pack'));
-  ok(pack.includes('"unsigned": true') && pack.includes('"kind": "feature"') && pack.includes('"source"') && !pack.includes(Buffer.from([0x1b, 0x4c, 0x4a])), 'an unsigned pack carrying source, not bytecode');
+  // with no LuaJIT (the Windows CI job) build refuses, tested just below; the pack checks need one
+  const canBuild = !!findLua();
+  if (canBuild) ok(cli('build', proj).status === 0, 'and builds');
+  {
+    const nl = spawnSync(process.execPath, [CLI, 'build', proj], { encoding: 'utf8', env: { ...process.env, EC_LUAJIT: path.resolve(tmp, 'no-luajit.exe') } });
+    ok(nl.status !== 0 && /LuaJIT is needed to build/.test(nl.stderr + nl.stdout), 'with no LuaJIT, build refuses: Lua nothing compiled never goes in a pack (beta review)');
+  }
+  const pack = canBuild ? fs.readFileSync(path.join(proj, 'dist', 'radar-ping-0.1.0.c26pack')) : null;
+  if (pack) ok(pack.includes('"unsigned": true') && pack.includes('"kind": "feature"') && pack.includes('"source"') && !pack.includes(Buffer.from([0x1b, 0x4c, 0x4a])), 'an unsigned pack carrying source, not bytecode');
   fs.writeFileSync(path.join(proj, 'src', 'feature.lua'), 'local M = {}\nfunction M.update() os.exit() end\nreturn M\n');
   const bad = cli('check', proj);
   ok(bad.status !== 0 && /feature\.lua:2: "os"/.test(bad.stdout), 'check names a forbidden call and its line');
@@ -313,6 +320,33 @@ try {
     cli('init', 'p-two', p2);
     const run = cli('test', p2);
     ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
+    // as Extra Cover runs a feature (beta review): its functions read raw, a reset before each call of a
+    // prefix hook marked reset, and no game write before an allowed match
+    {
+      const pr = path.join(tmp, 'p-raw');
+      cli('init', 'p-raw', pr);
+      fs.writeFileSync(path.join(pr, 'hooks.json'), JSON.stringify({ file: 'sim/hud/x.lua', writes: ['speed'],
+        hooks: [{ target: 'X.say', when: 'before', call: 'prefix', event: 'say', reset: true }] }));
+      fs.writeFileSync(path.join(pr, 'src', 'feature.lua'), [
+        'local M = { resets = 0 }',
+        'function M.setup(ctx) M.ctx = ctx end',
+        'function M.reset() M.resets = M.resets + 1 end',
+        'function M.prefix(name, obj) M.wrote = M.ctx.game.set(obj, "speed", 3) end',
+        'return setmetatable(M, { __index = function(_, k) error("no field " .. tostring(k)) end })'].join('\n'));
+      fs.writeFileSync(path.join(pr, 'test', 'feature_test.lua'), [
+        'test("as in the game", function()',
+        '  local f = load_feature()',
+        '  local m = f.module',
+        '  f.prefix("say", {}) f.prefix("say", {}) f.prefix("say", {})',
+        '  expect_eq(rawget(m, "resets"), 3, "a reset before each call")',
+        '  expect_eq(rawget(m, "wrote"), true)',
+        '  f.match{ offline = false } f.prefix("say", {})',
+        '  expect_eq(f.errors(), 0)',
+        'end)'].join('\n'));
+      for (const t of fs.readdirSync(path.join(pr, 'test'))) if (t !== 'feature_test.lua') fs.rmSync(path.join(pr, 'test', t), { force: true });
+      const rr = cli('test', pr);
+      ok(rr.status === 0 && /1 passed, 0 failed/.test(rr.stdout), `the test game runs a feature as Extra Cover does: raw reads, a reset before each prefix marked reset (${rr.stdout.slice(-400)} ${rr.stderr.slice(-300)})`);
+    }
     const { luaVersion } = require('../lib/lua.js');
     const v = luaVersion(lua);
     // LuaJIT finds jit/ beside the program (some builds keep it there, not in lua/jit/)
@@ -1889,9 +1923,11 @@ try {
   fs.writeFileSync(path.join(onlyUi, 'feature.json'), JSON.stringify({ id: 'only-ui', name: 'Only UI', version: '1.0.0', author: 'Me', store: true }));
   ok(cli('check', onlyUi).status !== 0, 'a feature made only of UI edits cannot ask for store');
   ok(!compose(F, null, { edits: d }).problems.some((p) => !/unknown field|no Lua/.test(p)) && compose({ id: 'x1', name: 'X', version: '1.0', author: 'Me' }, null, { edits: d }).recipe.file === undefined, 'compose with hooks null and ui: no Lua in the recipe');
-  r = cli('build', uiProj);
-  const datZip = fs.readFileSync(path.join(uiProj, 'dist', 'ui-thing-0.1.0.c26pack'));
-  ok(r.status === 0 && datZip.includes(Buffer.from('"ui":[')), 'build carries the UI edits in the recipe');
+  if (canBuild) {
+    r = cli('build', uiProj);
+    const datZip = fs.readFileSync(path.join(uiProj, 'dist', 'ui-thing-0.1.0.c26pack'));
+    ok(r.status === 0 && datZip.includes(Buffer.from('"ui":[')), 'build carries the UI edits in the recipe');
+  }
 
   // A feature folder can come from someone else, game/ and all (security review)
   {
