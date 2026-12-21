@@ -105,6 +105,8 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 
 ## Working with a coding agent
 
+For help before you have a project, copy the [extracover-sdk skill](skills/extracover-sdk/SKILL.md) folder from `skills/` into [Codex](https://developers.openai.com/codex/skills/) `~/.agents/skills/` or [Claude Code](https://code.claude.com/docs/en/skills) `~/.claude/skills/`. Keep the folder name `extracover-sdk`. In a new session, ask "Set up the Extra Cover SDK and build my first test pack." The skill is optional.
+
 Most features are made with a coding agent. Start it in the feature folder:
 `ec-feature init` put an `AGENTS.md` there (and a `CLAUDE.md` for Claude
 Code), with the workflow, the capability to use for each need and the rules
@@ -150,7 +152,7 @@ node ../extracover-sdk/bin/ec-feature.js build
 Tip: `npm link` inside `extracover-sdk` puts `ec-feature` on your `PATH`, so
 the commands become `ec-feature check`, `ec-feature test` and so on.
 
-`build` writes `dist/my-feature-0.1.0.c26pack`. To try it in your game:
+`build` writes `dist/my-feature-0.1.0.c26pack`. To try it in your game, first run `ec-feature doctor` and look for the Extra Cover version followed by `(feature host)`. The public 0.6.0 release lacks Developer mode. Use a feature-enabled beta for these steps.
 
 1. In Extra Cover, open **Settings → Troubleshooting → Developer mode** and
    turn it on (Windows asks you to confirm).
