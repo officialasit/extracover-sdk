@@ -1753,6 +1753,30 @@ try {
   ok(Game.findApp({ EC_APP: path.join(fake, 'Programs', 'Extra Cover', 'resources') }).engine === found.engine, 'or through EC_APP, at its folder or its resources');
   ok(Game.findApp({ LOCALAPPDATA: fake }, { untrusted: [path.join(fake, 'Programs')] }) === null, 'never from inside a folder someone sent you');
   ok(Game.findApp({ LOCALAPPDATA: path.join(tmp, 'nowhere') }) === null, 'and none when it is not installed');
+  const archive = path.join(fake, 'Programs', 'Extra Cover', 'resources', 'app.asar');
+  const install = (version, modules) => {
+    const pkg = Buffer.from(JSON.stringify({ version }));
+    const directory = Buffer.from(JSON.stringify({ files: {
+      'package.json': { offset: '0', size: pkg.length },
+      features: { files: Object.fromEntries(modules.map(name => [name, { size: 1 }])) },
+    } }));
+    const header = Buffer.alloc(16 + Math.ceil(directory.length / 4) * 4);
+    [4, header.length - 8, header.length - 12, directory.length].forEach((v, i) => header.writeUInt32LE(v, 4 * i));
+    directory.copy(header, 16);
+    fs.writeFileSync(archive, Buffer.concat([header, pkg]));
+  };
+  const diagnose = () => spawnSync(process.execPath, [CLI, 'doctor'], { encoding: 'utf8', cwd: tmp,
+    env: { ...process.env, EC_APP: path.dirname(found.app), PATH: '' } });
+  ok(!Game.featureHost(found).ok, 'missing app archive is not a working feature host');
+  install('0.6.0', []);
+  const legacy = diagnose();
+  ok(legacy.status === 1 && /FIX +Extra Cover +.*0.6.0 lacks/.test(legacy.stdout) && !legacy.stdout.includes('Developer mode'), 'legacy app needs a beta, even with extraction tools');
+  ok(!Game.openInApp('test.c26pack', { LOCALAPPDATA: fake }).ok, 'dev declines to launch the old app');
+  install('0.7.0-beta.1', ['host.js', 'pack.js', 'trust.js']);
+  ok(Game.featureHost(found).ok && diagnose().stdout.includes('0.7.0-beta.1 (feature host)'), 'beta host and version detected');
+  fs.writeFileSync(archive, Buffer.alloc(16, 255));
+  ok(!Game.featureHost(found).ok, 'malformed archive is handled');
+  ok(!Game.featureHost({ app: null }).ok, 'checkout with extraction tools alone has no desktop program');
   const steamapps = path.join(tmp, 'steam', 'steamapps');
   const gameDir = path.join(steamapps, 'common', 'Cricket 26');
   touch(path.join(gameDir, 'data', 'data-0.blobset.pc'));

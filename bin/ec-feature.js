@@ -613,6 +613,7 @@ const commands = {
     if (!noOpen) {
       const o = Game.openInApp(pack, process.env, { untrusted: [dir] });
       if (o.ok) { say('Handed to Extra Cover: confirm there (developer mode on), Install or Update, then play.'); say('After a match, ec-feature trace keeps what reached the feature as a test.'); }
+      else if (o.incompatible) die(`${o.why} Pack saved at ${pack}`);
       else say(`${o.why}: ${pack}`);
     }
     if (r.uiOnly || noWatch) return;
@@ -1386,12 +1387,14 @@ function doctor(folder) {
     row(v.game ? 'ok' : 'note', 'LuaJIT', `${v.line} (${lua})`, v.game ? '' : `The game uses ${GAME_LUAJIT}: code using newer syntax passes here and fails in Extra Cover. The SDK's Windows download has the right one.`);
   }
   const app = Game.findApp(process.env, { untrusted });
-  row(app ? 'ok' : (win ? 'fix' : 'note'), 'Extra Cover', app ? app.root : (win ? 'not found' : 'not on this computer (Windows only)'),
-    app ? '' : 'game pull, dev and log need Extra Cover: install it, or set EC_APP to its folder.');
+  const host = app && Game.featureHost(app);
+  if (app) row(host.ok ? 'ok' : 'fix', 'Extra Cover', host.ok ? host.version + ' (feature host) ' + app.root : host.why, host.ok ? '' : app.root);
+  else row(win ? 'fix' : 'note', 'Extra Cover', win ? 'not found' : 'not on this computer (Windows only)',
+    'Install the Extra Cover beta with feature support or set EC_APP to its folder.');
   const data = Game.appData();
   let devMode = null;
   if (data) { try { devMode = JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')).featureDevMode === true; } catch { /* unreadable */ } }
-  if (devMode !== null) row(devMode ? 'ok' : 'note', 'Developer mode', devMode ? 'on' : 'off', devMode ? '' : 'Your own builds install only with it on: Extra Cover, Settings, Troubleshooting.');
+  if (host?.ok && devMode !== null) row(devMode ? 'ok' : 'note', 'Developer mode', devMode ? 'on' : 'off', devMode ? '' : 'Your own builds install only with it on: Extra Cover, Settings, Troubleshooting.');
   let game = null, gameWhy = '';
   try { game = Game.findGame(); } catch (err) { gameWhy = err.message; }
   const build = game ? Game.steamBuild(game) : null;

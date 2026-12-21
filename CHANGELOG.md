@@ -7,6 +7,10 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `doctor` checks the installed Extra Cover version and feature host. `dev` keeps the built pack and stops before opening an incompatible app. Older extraction tools still work with `game pull`.
+
 ### Changed
 
 - **`check` says when code of yours never runs:** a function of your module that
