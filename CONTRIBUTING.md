@@ -45,6 +45,8 @@ a coding agent can draft either for you (`AGENTS.md`).
 Before a pull request:
 
 ```sh
+git clone https://github.com/officialasit/extracover-sdk.git
+cd extracover-sdk
 npm test          # set EC_LUAJIT if LuaJIT is not on PATH; EC_GAME_LUA (your
                   # decompiled game Lua) also checks every example against the game
 ```

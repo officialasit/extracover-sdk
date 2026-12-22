@@ -9,6 +9,10 @@
 # Nobody can download anything until a person publishes the draft; publishing
 # it makes the tag. Betas are marked as pre-releases.
 #
+# Step 4 pushes one commit to main with the workflow's own token. If main is ever
+# protected (pull requests required), let GitHub Actions past the rule, or that
+# push is refused: Settings -> Rules -> the rule for main -> Bypass list.
+#
 # If step 4 fails after the version commit is on main, run only that job again
 # ("Re-run failed jobs"): it finds the commit and makes the draft.
 

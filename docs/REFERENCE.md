@@ -87,7 +87,7 @@ schemas give names, types and limits; `ec-feature check` still has the final wor
 |---|---|---|
 | `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
 | `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, or part of one (found anywhere in the file), 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
-| `hooks` | array | 1-48 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
+| `hooks` | array | 1-48 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `gameSounds` is `true`, or `file` is a `props` file. |
 | `lines` | array | Optional, 1-16 line hooks (below). A file with line hooks may have `hooks: []` or none. |
 | `alsoFiles` | array | Optional, at most 11 further `{ "file", "anchors", "hooks", "lines" }` (12 game files in all), same rules. Each file once. 48 hooks and 16 line hooks in all files together. |
 | `moments` | array | Optional, 1-16 match moments, each once: `toss`, `innings`, `ball`, `release`, `shot`, `noBall`, `wide`, `appeal`, `boundary`, `wicket`, `ballDead`, `over`, `newBatter`, `bowlerChange`, `replay`, `matchEnd`. Gives `onMoment(name, info)`: `info` says what happened (below, "What a moment says"). FORMAT.md, "Match moments". |
@@ -152,8 +152,9 @@ player's own XAML at install time.
 | `text` | Up to 131072 characters (128 KB); never a web or file address, network share or drive path (namespace `xmlns` values are fine); empty only for `replace` |
 
 Limits: 128 edits, 16 files, 512 KB in all. No DTD, `<!ENTITY`, `<?`, `x:Code`
-or control characters. The result must be well-formed XML. One owner per
-game file: a file a HUD pack or another feature changes is refused. Details:
+or control characters. The result must be well-formed XML. Several
+features and score HUDs can change one file, as long as each changes a
+different part of it; the same part is refused. Details:
 [FORMAT.md → ui.json](FORMAT.md#uijson-ui-edits).
 
 ## The module

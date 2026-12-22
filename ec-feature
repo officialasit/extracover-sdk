@@ -1,0 +1,3 @@
+#!/bin/sh
+# ec-feature, from this folder, for Git Bash and other shells (Windows: ec-feature.cmd).
+exec node "$(dirname "$0")/bin/ec-feature.js" "$@"

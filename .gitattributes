@@ -1,0 +1,3 @@
+# run by cmd.exe and by sh: each needs its own line ends, whoever checks out
+*.cmd text eol=crlf
+/ec-feature text eol=lf

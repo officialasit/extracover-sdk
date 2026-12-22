@@ -147,27 +147,40 @@ newest instructions with `ec-feature agents` (your own notes at the end of
 | | |
 |---|---|
 | [Node.js](https://nodejs.org) 18 or newer | runs the `ec-feature` command |
-| [LuaJIT](https://luajit.org) on `PATH`, or `EC_LUAJIT` set to its full path (the Windows download already has it, in `luajit/`) | runs your tests and checks your code compiles. The game uses **2.1.0-beta3**: newer builds accept syntax it refuses, and `check` warns when it runs on another version ([details](docs/COMPATIBILITY.md#luajit-version)) |
+| LuaJIT: already in the [Windows download](https://github.com/officialasit/extracover-sdk/releases). In a clone of this repository, one on `PATH`, or `EC_LUAJIT` set to its full path | runs your tests and checks your code compiles. The game uses **2.1.0-beta3**: newer builds accept syntax it refuses, and `check` warns when it runs on another version ([details](docs/COMPATIBILITY.md#luajit-version)) |
 | Optional: VS Code with the Lua extension | autocomplete for the feature API and the test helpers, from the template's `types/` folder |
 | Cricket 26 and [Extra Cover](https://github.com/officialasit/extracover-releases) | to try your feature in the game |
 
 ## Quick start
 
-```sh
-git clone https://github.com/officialasit/extracover-sdk.git
-node extracover-sdk/bin/ec-feature.js init my-feature
-cd my-feature
-node ../extracover-sdk/bin/ec-feature.js check
-node ../extracover-sdk/bin/ec-feature.js test
-node ../extracover-sdk/bin/ec-feature.js build
-```
+1. Install [Node.js](https://nodejs.org) 18 or newer.
+2. Download `extracover-sdk-<version>-windows.zip` from
+   [Releases](https://github.com/officialasit/extracover-sdk/releases) and unzip it
+   where it can stay, for example `C:\extracover-sdk`. LuaJIT is inside.
+3. Put that folder on your `PATH`, once. In PowerShell, with your folder's name:
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path', 'User') + ';C:\extracover-sdk', 'User')
+   ```
+
+4. Open a **new** terminal in the folder where you keep your projects:
+
+   ```sh
+   ec-feature doctor
+   ec-feature init my-feature
+   cd my-feature
+   ec-feature check
+   ec-feature test
+   ec-feature build
+   ```
 
 What `init` makes works as it is: on the first ball of an offline match it says
 it is running, then it shows a line at every boundary and wicket. Try that
 first, then change `src/feature.lua`.
 
-Tip: `npm link` inside `extracover-sdk` puts `ec-feature` on your `PATH`, so
-the commands become `ec-feature check`, `ec-feature test` and so on.
+Without `PATH`, give the full path: `C:\extracover-sdk\ec-feature check`. On
+Linux or macOS, or to work on the SDK itself, clone this repository instead
+([CONTRIBUTING.md](CONTRIBUTING.md)): LuaJIT is not in it.
 
 `build` writes `dist/my-feature-0.1.0.c26pack`. To try it in your game, first run
 `ec-feature doctor`: it says `(feature host)` after your Extra Cover's version when
@@ -179,6 +192,18 @@ that version can run features. Extra Cover 0.6.0 and older cannot: update it fir
 3. Click **Install** on its card, then play a match.
 
 Your feature's log is in `%TEMP%\extracover-feature-<id>.log`.
+
+### Update the SDK
+
+1. Download the new zip and unzip it over the old folder's place (delete the old
+   folder first, so nothing old stays behind). `PATH` still points at it.
+2. Read what changed: [CHANGELOG.md](CHANGELOG.md).
+3. In each of your features, run `ec-feature agents` (new instructions for coding
+   agents), `ec-feature check` and `ec-feature test`. `check` says when a library
+   module you copied has a newer version; `ec-feature add <module>` brings it.
+
+Your features live in their own folders, so an update never touches them. Keep
+them outside the SDK's folder.
 
 ## How it works
 
@@ -368,7 +393,10 @@ Run `npm test` before you open a pull request.
 
 **Source-available**, under [PolyForm Shield 1.0.0](LICENSE.md): use, change and share this SDK for
 anything except building a product that competes with Extra Cover. Features
-you make with it are yours. "Extra Cover" is a name the licence does not
+you make with it are yours, and that includes the SDK code inside them: anything
+`init` puts in your folder, the [examples](examples/), and the
+[library](library/) modules you add may be changed, shared and published in a
+feature under any terms you like, with no notice to keep. "Extra Cover" is a name the licence does not
 cover: don't use it for your own tool.
 
 Cricket 26 is a trademark of its owners. This project is not affiliated with

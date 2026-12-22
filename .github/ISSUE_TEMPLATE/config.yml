@@ -4,5 +4,5 @@ contact_links:
     url: https://discord.gg/zfvrW5uDj9
     about: Ask on the Extra Cover Discord.
   - name: Security problem
-    url: https://discord.gg/zfvrW5uDj9
-    about: Message the maintainer privately; see SECURITY.md.
+    url: https://github.com/officialasit/extracover-sdk/security/advisories/new
+    about: Report it privately; see SECURITY.md.
