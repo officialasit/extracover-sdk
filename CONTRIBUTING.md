@@ -59,6 +59,21 @@ licensed under the repository's licence ([PolyForm Shield 1.0.0](LICENSE.md)).
 
 Security problems: see [SECURITY.md](SECURITY.md); please do not open a public issue.
 
+## Where things are
+
+| Folder | What is in it |
+|---|---|
+| `bin/ec-feature.js` | reads the command's name and runs it, nothing more |
+| `lib/commands/` | one file for each command, named after it |
+| `lib/cli/` | what commands share: printing and options (`io.js`), reading a feature folder safely (`files.js`), checking it (`feature.js`), and checking it against the game (`against-game.js`) |
+| `lib/parts/` | what a feature can opt into (below) |
+| `lib/` | everything else, a subject a file |
+| `mock/` | the stand-in game that tests and previews run on |
+
+A new command is a file in `lib/commands/`, its name in `index.js` there, and its
+lines in `lib/cli/help.js`. Read a feature folder only through `lib/cli/files.js`:
+the folder may be a stranger's.
+
 ## Parts
 
 Everything a feature can opt into is one file in `lib/parts/`: its field, rules,
