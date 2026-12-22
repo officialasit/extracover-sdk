@@ -2005,9 +2005,11 @@ try {
     const skill = fs.readFileSync(path.join(ROOT, 'skills', 'extracover-sdk', 'SKILL.md'), 'utf8');
     ok([skill, root, tpl].every((t) => /one question at a time/i.test(t) && /smallest version\s+worth\s+playing/.test(t) && /DESIGN\.md/.test(t)), 'the skill and the agent instructions question an idea and agree a plan before code');
     ok([skill, root, tpl].every((t) => /capability request/i.test(t) && /only after their yes/.test(t)), 'and offer to ask for what the SDK cannot do, sent only after a yes');
-    const form = fs.readFileSync(path.join(ROOT, '.github', 'ISSUE_TEMPLATE', 'capability-request.yml'), 'utf8');
+    // the forms are in the repository, not in the zip (whose tests run without them)
+    const formPath = path.join(ROOT, '.github', 'ISSUE_TEMPLATE', 'capability-request.yml');
+    const form = fs.existsSync(formPath) ? fs.readFileSync(formPath, 'utf8') : null;
     const heads = [...tpl.slice(tpl.indexOf('with these headings:')).split('Without it')[0].replace(/\s+/g, ' ').matchAll(/\*([^*]+)\*/g)].map((m) => m[1]);
-    ok(heads.length === 6 && heads.every((h) => form.includes(`label: ${h}`)), `the headings agents use are the form's (${heads.filter((h) => !form.includes(`label: ${h}`)).join(', ')})`);
+    if (form) ok(heads.length === 6 && heads.every((h) => form.includes(`label: ${h}`)), `the headings agents use are the form's (${heads.filter((h) => !form.includes(`label: ${h}`)).join(', ')})`);
     const unlisted = fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md') && !pages.has(`docs/${f}`));
     ok(!unlisted.length && Agents.PAGES.every(([, f]) => fs.existsSync(Agents.abs(f))), `ec-feature docs has a page for every doc (${unlisted.join(', ')})`);
   }
