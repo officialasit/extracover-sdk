@@ -318,12 +318,18 @@ try {
   const sayNothing = () => {};
   ok(S.send(SF, 'My thing', { gh: () => ({ ok: false, missing: true, stdout: '', stderr: '' }), checks: null, say: sayNothing }).manual.startsWith('https://github.com/officialasit/extracover-sdk/issues/new?'), 'no gh: the form link instead');
   ghCalls.length = 0;
-  const made = S.send(SF, 'My thing', { checks: CK, say: sayNothing, gh: fakeGh({
+  const told = [];
+  const made = S.send(SF, 'My thing', { checks: CK, say: (t) => told.push(t), gh: fakeGh({
     'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
-    'api repos/me/my-thing/collaborators/officialasit --silent': { ok: false }, 'api -X PUT repos/me/my-thing/collaborators/officialasit': {},
+    'api repos/me/my-thing --jq .private': { stdout: 'true\n' }, 'api repos/me/my-thing/collaborators/officialasit --silent': { ok: false }, 'api -X PUT repos/me/my-thing/collaborators/officialasit': { stdout: 'write\n' },
     'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '12\n' } }) });
   const create = ghCalls.find((a) => a[1] === 'repos/officialasit/extracover-sdk/issues');
   ok(made.url === 'https://github.com/officialasit/extracover-sdk/issues/12' && made.invited && !made.updated, 'with gh: invites the maintainer and opens the issue');
+  ok(ghCalls.find((a) => a.includes('PUT')).includes('permission=pull') && /no read-only access for a private repository of a personal account/.test(told.join(' ')), 'submit asks for read access, and says when GitHub gave more');
+  ghCalls.length = 0;
+  const pub = S.send(SF, 'My thing', { checks: null, say: sayNothing, gh: fakeGh({ 'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
+    'api repos/me/my-thing --jq .private': { stdout: 'false\n' }, 'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '13\n' } }) });
+  ok(!pub.invited && pub.url.endsWith('/13') && !ghCalls.some((a) => a.join(' ').includes('collaborators')), 'a public repository: nobody is invited');
   ok(create.includes('title=Signing request: My thing 1.2.0') && create.includes('labels[]=signing-request') && create.includes(`body=${S.body(SF, { checks: CK })}`) && !create.some((x) => /^-F$/.test(x)), 'title, label and body as plain fields (never gh\'s -F file reading)');
   const again = S.send({ ...SF, commit: 'b'.repeat(40) }, 'My thing', { checks: null, say: sayNothing, gh: fakeGh({
     'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${'b'.repeat(40)}`]: { stdout: `${'b'.repeat(40)}\n` }, 'api repos/me/my-thing/collaborators/officialasit': {},

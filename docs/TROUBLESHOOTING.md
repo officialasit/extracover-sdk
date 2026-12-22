@@ -65,7 +65,7 @@ to fix each piece.
 | `Not submitted: check has not tested your feature against your game's files` | Run `ec-feature game pull`, then `submit` again. |
 | `GitHub has no commit … yet: push it` | Commit and push, then `submit` again. |
 | `Not sent: GitHub CLI (gh) not installed` / `gh is not logged in` | Install the [GitHub CLI](https://cli.github.com) and run `gh auth login`, or use the link `submit` prints. |
-| Why does `submit` ask for write access? | GitHub lets only collaborators with write access make a release, and your signed build comes back as a release in your repository. Nothing else is pushed; remove the access once your build is out, if you like. |
+| Why can the person I invited write to my repository? | `submit` asks for read access, but GitHub has none for a private repository of a personal account: every collaborator there can write. Nothing is ever pushed. A public repository or an organization's needs no write access; or remove the access once your build is out. |
 
 ## In the game
 

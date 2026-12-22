@@ -1343,13 +1343,13 @@ const commands = {
       const sent = Submit.send(f, r.manifest.name || r.recipe.id, { gh: tool('gh'), checks, say });
       if (sent.manual) {
         say(`Not sent: ${sent.why}. Send it from your browser instead:`);
-        say(`  1. Add ${Submit.MAINTAINER} as a collaborator on ${f.repository} (Settings → Collaborators).`);
+        say(`  1. If ${f.repository} is private, add ${Submit.MAINTAINER} as a collaborator, to read it (Settings → Collaborators).`);
         say('  2. Open this address; the form is filled in. Press Create.');
         say(`     ${sent.manual}`);
         return;
       }
       say(sent.updated ? `Added commit ${f.commit.slice(0, 7)} to your open request: ${sent.url}` : `Signing request opened: ${sent.url}`);
-      say('You will get the review there. The signed .c26pack comes back as a release in your repository; you publish it on GameBanana.');
+      say('You will get the review there. The signed .c26pack comes back there too, as a download; you publish it on GameBanana.');
     } catch (err) {
       if (err instanceof Submit.SubmitError) die(`Not submitted: ${err.message}`);
       throw err;

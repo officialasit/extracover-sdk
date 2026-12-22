@@ -14,6 +14,9 @@ All notable changes to the Extra Cover SDK. The format follows
   the bowler's speed (as the score bar shows it), delivery and length. Features
   that take only the name work as before. In tests,
   `f.moment("boundary", { six = true, runs = 6 })`.
+- **`submit` asks for less:** read access, and none for a public repository.
+  Your signed build comes back as a download linked from your signing request,
+  so nobody needs to write to your repository.
 - **`ctx.match.get()` has the `target`, `maxOvers` and `ballsPerOver`.**
 - **Bigger text on screen:** `canvas.text` takes `size = "large"`, `"xlarge"`
   and `"huge"` beside `small` and `medium`.
