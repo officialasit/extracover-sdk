@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: 20
           package-manager-cache: false
-      - uses: ./.github/actions/luajit
+      - uses: ./.github/actions/build-luajit
       - shell: pwsh
         run: |
           $env:EC_LUAJIT = Join-Path $env:RUNNER_TEMP 'luajit\src\luajit.exe'

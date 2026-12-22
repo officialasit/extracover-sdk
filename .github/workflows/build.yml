@@ -47,7 +47,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Build LuaJIT 2.1.0-beta3 (GC64, static)
-        uses: ./.github/actions/luajit
+        uses: ./.github/actions/build-luajit
 
       - name: Assemble the SDK folder
         shell: pwsh

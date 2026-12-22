@@ -1,0 +1,19 @@
+# LuaJIT 2.1.0-beta3 for Windows, the game's own version, built from source.
+# The commit the game's was built from ("RELEASE LuaJIT-2.1.0-beta3"; the GitHub
+# mirror has no tags). GC64, as the game's bytecode shows.
+# It leaves the program at <runner temp>\luajit\src\luajit.exe.
+
+name: LuaJIT for Windows
+description: Build LuaJIT 2.1.0-beta3 (GC64, static) from source
+
+runs:
+  using: composite
+  steps:
+    - shell: cmd
+      run: |
+        git clone --quiet https://github.com/LuaJIT/LuaJIT.git "%RUNNER_TEMP%\luajit" || exit /b 1
+        cd /d "%RUNNER_TEMP%\luajit" && git checkout --quiet 8271c643 || exit /b 1
+        git log -1 --format="LuaJIT commit %%H %%s"
+        for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
+        cd src && call msvcbuild.bat gc64 static || exit /b 1
+        luajit.exe -v
