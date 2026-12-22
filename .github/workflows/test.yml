@@ -11,16 +11,24 @@ permissions:
 
 jobs:
   linux:
-    name: Linux (Node + LuaJIT)
+    name: Linux (Node ${{ matrix.node }} + LuaJIT)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # the oldest promised (package.json engines), the one builds use, the current LTS
+        node: ['18', '20', 'lts/*']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # the release tags: test/old-projects-test.js runs their examples
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 20
-      # LuaJIT 2.1 (the game's exact 2.1.0-beta3 cannot be installed here;
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      # LuaJIT 2.1 (the game's exact 2.1.0-beta3 is what the Windows job builds;
       # tests load source, so 2.1 is enough, and check warns on the difference)
       - uses: leafo/gh-actions-lua@32909a2dea0a48c433aec79e7fcd31b4cd55800f   # v13
         with:
@@ -28,13 +36,20 @@ jobs:
       - run: npm test
 
   windows:
-    name: Windows (Node; Lua checks skip without LuaJIT)
+    name: Windows (Node + the game's LuaJIT)
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # the release tags: test/old-projects-test.js runs their examples
-      - uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 20
-      - run: npm test
+          package-manager-cache: false
+      - uses: ./.github/actions/luajit
+      - shell: pwsh
+        run: |
+          $env:EC_LUAJIT = Join-Path $env:RUNNER_TEMP 'luajit\src\luajit.exe'
+          npm test

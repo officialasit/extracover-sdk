@@ -46,17 +46,8 @@ jobs:
           node scripts/release.js $env:BUMP --date $env:DATE
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      # The commit the game's LuaJIT was built from ("RELEASE LuaJIT-2.1.0-beta3";
-      # the GitHub mirror has no tags). GC64, as the game's bytecode shows.
       - name: Build LuaJIT 2.1.0-beta3 (GC64, static)
-        shell: cmd
-        run: |
-          git clone --quiet https://github.com/LuaJIT/LuaJIT.git "%RUNNER_TEMP%\luajit" || exit /b 1
-          cd /d "%RUNNER_TEMP%\luajit" && git checkout --quiet 8271c643 || exit /b 1
-          git log -1 --format="LuaJIT commit %%H %%s"
-          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
-          cd src && call msvcbuild.bat gc64 static || exit /b 1
-          luajit.exe -v
+        uses: ./.github/actions/luajit
 
       - name: Assemble the SDK folder
         shell: pwsh
@@ -71,7 +62,7 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP "extracover-sdk-$ver"
           New-Item -ItemType Directory $out | Out-Null
           foreach ($d in 'bin','lib','library','mock','template','template-hooks','examples','docs','skills','assets','test') { Copy-Item $d -Destination $out -Recurse }
-          foreach ($f in 'README.md','LICENSE.md','CHANGELOG.md','AGENTS.md','llms.txt','CODE_OF_CONDUCT.md','CONTRIBUTING.md','SECURITY.md','package.json') { Copy-Item $f -Destination $out }
+          foreach ($f in 'README.md','LICENSE.md','CHANGELOG.md','AGENTS.md','llms.txt','CODE_OF_CONDUCT.md','CONTRIBUTING.md','SECURITY.md','package.json','ec-feature.cmd','ec-feature') { Copy-Item $f -Destination $out }
           # The version, in the zip's copy only.
           $json = Get-Content (Join-Path $out package.json) -Raw
           $json = $json -replace '"version":\s*"[^"]+"', "`"version`": `"$ver`""
@@ -106,6 +97,16 @@ jobs:
           Set-Content (Join-Path $env:RUNNER_TEMP 'bl.lua') 'local a = 1 return a + b'
           & (Join-Path $env:SDK_DIR 'luajit\luajit.exe') -bl (Join-Path $env:RUNNER_TEMP 'bl.lua') | Out-Null
           if ($LASTEXITCODE -ne 0) { Write-Output '::error::the bundled LuaJIT cannot list bytecode (its jit modules are missing)'; exit 1 }
+          # as a creator runs it: the folder on PATH, from a folder of their own
+          $env:PATH = "$env:SDK_DIR;$env:PATH"
+          $work = Join-Path $env:RUNNER_TEMP 'my work'
+          New-Item -ItemType Directory $work | Out-Null
+          Push-Location $work
+          foreach ($line in 'init my-feature','check my-feature','test my-feature','build my-feature') {
+            ec-feature $line.Split(' ')
+            if ($LASTEXITCODE -ne 0) { Write-Output "::error::ec-feature $line failed from PATH"; exit 1 }
+          }
+          Pop-Location
           node test/sdk-test.js
           if ($LASTEXITCODE -ne 0) { exit 1 }
           Remove-Item test -Recurse -Force

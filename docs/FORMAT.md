@@ -300,7 +300,7 @@ above 0. In tests, `f.release("l1")` lets go and
 ### A debug panel
 
 With `"debug": true`, `ctx.debug` shows what your feature is doing in a panel
-Extra Cover draws in the top-left corner, with Extra Cover's name and your
+Extra Cover draws at the left edge, from y 300 down, with Extra Cover's name and your
 feature's name and version on it:
 
 ```lua
@@ -574,6 +574,14 @@ move one), so check a number before you compare it.
 
 **`shot` is every ball the batter plays at**, a play and a miss too. For a ball
 that was hit, ask `info.contact`. A ball left alone brings no `shot`.
+
+**The score at a moment.** `runs` in `ctx.match.get()` climbs *during* a ball, as
+the score bar's does, so at `boundary`, `wicket` or `ballDead` it may not have
+all of that ball's runs yet. By the next `ball` everything is counted: the total,
+the batters' and the bowler's figures, and the balls this over. For what a
+ball was worth, keep the total at each `ball` and compare it with the one
+before; `wide` and `noBall` come between the two. The last ball of an innings has no
+next `ball` in it: take its total at `over` or `innings`.
 
 Extra Cover keeps the link from each moment to the game's own events. When a
 game update renames an event, Extra Cover follows it and your feature needs no

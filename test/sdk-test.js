@@ -320,6 +320,14 @@ try {
     g('update-ref', 'refs/remotes/origin/main', head);
     const at = S.locate(feat, git, rel);
     ok(at.repository === 'me/my-thing' && at.commit === head && at.folder === 'features/my-thing', 'committed and pushed: repository, commit and folder');
+    g('config', 'filter.lfs.clean', 'git-lfs clean -- %f'); g('config', 'filter.lfs.process', 'git-lfs filter-process');
+    ok(S.locate(feat, git, rel).commit === head, 'Git LFS\'s own filters are fine');
+    const mark = path.join(tmp, 'filter-ran');
+    g('config', 'filter.x.clean', `echo ran > "${mark.replace(/\\/g, '/')}"`);
+    fs.writeFileSync(path.join(repo, '.git', 'info', 'attributes'), '* filter=x\n');
+    fs.utimesSync(path.join(feat, 'feature.json'), new Date(), new Date(Date.now() + 5000));
+    ok(/run a program on its files/.test(refusal(() => S.locate(feat, git, rel))) && !fs.existsSync(mark), 'a program the folder\'s own git settings name is refused, never run');
+    g('config', '--unset', 'filter.x.clean'); fs.rmSync(path.join(repo, '.git', 'info', 'attributes'));
     fs.writeFileSync(path.join(feat, 'feature.json'), '{"x":1}');
     ok(/Commit your changes/.test(refusal(() => S.locate(feat, git, rel))), 'a change not committed: not submitted');
   }
@@ -338,10 +346,16 @@ try {
   const create = ghCalls.find((a) => a[1] === 'repos/officialasit/extracover-sdk/issues');
   ok(made.url === 'https://github.com/officialasit/extracover-sdk/issues/12' && made.invited && !made.updated, 'with gh: invites the maintainer and opens the issue');
   {
-    const taken = (repository, feature) => fakeGh({ 'api user': { stdout: 'Me-Too\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
+    // what is on the signed-builds release, where only the maintainer can put a file
+    let builds = [`${SF.feature}-1.0.0.c26pack`, 'other-2.0.0.c26pack'];
+    const taken = (repository, feature) => fakeGh({ 'api repos/officialasit/extracover-sdk/releases/tags/signed-builds': { stdout: '77\n' }, 'api --paginate repos/officialasit/extracover-sdk/releases/77/assets': { stdout: builds.join('\n') }, 'api user': { stdout: 'Me-Too\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
       'api -X GET search/issues': { stdout: JSON.stringify({ items: [{ body: S.body({ ...SF, repository, feature }, {}) }] }) }, 'api repos/me/my-thing --jq .private': { stdout: 'false\n' },
       'api repos/officialasit/extracover-sdk/issues?state=open&creator=Me-Too': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '14\n' } });
     const said = (gh) => { try { return S.send(SF, 'x', { checks: null, say: sayNothing, gh }).url; } catch (e) { return e.message; } };
+    ok(S.signedIs('my-mod-1.0.0.c26pack', 'my-mod') && S.signedIs('my-mod-1.0.0-key2.c26pack', 'my-mod') && S.signedIs('my-mod-3.c26pack', 'my-mod') && !S.signedIs('my-mod-2-1.0.0.c26pack', 'my-mod') && !S.signedIs('my-mod-extra-1.0.0.c26pack', 'my-mod') && !S.signedIs('xmy-mod-1.0.0.c26pack', 'my-mod'), 'a signed build is told from one of a mod with a longer name');
+    builds = [];
+    ok(/issues\/14$/.test(said(taken('someone/else', SF.feature))), 'a request someone closed themselves takes no id: only a signed build does');
+    builds = [`${SF.feature}-1.0.0.c26pack`];
     ok(new RegExp(`The id "${SF.feature}" already belongs to a signed mod \\(someone/else\\)[^]*me-too-${SF.feature}`).test(said(taken('someone/else', SF.feature))), 'an id another signed mod has is said before anyone waits for a review');
     ok(said(taken('Me/My-Thing', SF.feature)).endsWith('/14') && said(taken('someone/else', `${SF.feature}-2`)).endsWith('/14'), 'your own mod\'s next version, or an id that only looks alike, goes ahead');
     ghCalls.splice(0, ghCalls.length, ...ghCalls.filter((a) => !a.join(' ').includes('Me-Too')));
@@ -2362,6 +2376,124 @@ try {
       r = spawnSync(process.execPath, [CLI, 'preview', pu], { encoding: 'utf8', env: { ...process.env, EC_GAME_UI: '' } });
       ok(/run ec-feature game pull/.test(r.stdout + r.stderr), 'without the game\'s XAML, preview says how to get it');
     }
+  }
+
+  // ------------------------------------------------- a stranger's folder, a mistyped command (launch review)
+  {
+    const all = (r) => r.stdout + r.stderr;
+    const lua = findLua();
+    ok(/There is no command "chek"/.test(cli('chek').stdout) && cli('chek').status === 1, 'an unknown command is said to be one');
+    const h = cli('preview', '--help');
+    ok(h.status === 0 && /^ {2}preview \[folder\]/m.test(h.stdout) && /--match/.test(h.stdout) && !/^ {2}check/m.test(h.stdout), 'a command\'s --help is its own lines, all of them');
+    for (const c of require('../lib/commands/index.js').NAMES) ok(cli(c, '--help').stdout.split('\n').some((l) => l.startsWith('  ' + c)), c + ' has its lines in the help');
+    ok(['check', 'build', 'submit', 'doctor', 'listing', 'agents', 'docs', 'log', 'dev', 'fixture', 'test', 'preview', 'trace'].every((c) => { const r = cli(c, '--nope'); return r.status !== 0 && /--nope|Usage: /.test(all(r)); }), 'no command skips an option it does not know');
+    const nowhere = path.join(tmp, 'not-a-feature');
+    fs.mkdirSync(nowhere);
+    for (const c of ['check', 'build', 'test', 'submit']) { const r = cli(c, nowhere); ok(r.status === 1 && /is not a feature folder/.test(all(r)) && !/is missing/.test(all(r)), c + ' says the folder is not a feature, once'); }
+    ok(/does not exist/.test(all(cli('check', path.join(tmp, 'no-such-folder')))), 'a folder that is not there is said to be missing');
+    const js = JSON.parse(cli('check', nowhere, '--json').stdout);
+    ok(js.ok === false && js.problems.length === 1 && /not a feature folder/.test(js.problems[0].message), 'and check --json says the same');
+    const inTmp = (...a) => spawnSync(process.execPath, [CLI, ...a], { encoding: 'utf8', cwd: tmp });
+    ok(inTmp('init', 'typo-one', '--frm', 'quick-wheel').status !== 0 && !fs.existsSync(path.join(tmp, '--frm')) && !fs.existsSync(path.join(tmp, 'typo-one')), 'init makes nothing from a misspelt option');
+    ok(/--from needs a value/.test(all(inTmp('init', 'typo-two', '--from'))) && !fs.existsSync(path.join(tmp, 'typo-two')), 'an option with nothing after it is said');
+    ok(['con', 'nul', 'com1', 'lpt9'].every((id) => /Windows keeps the name/.test(all(inTmp('init', id)))), 'a name Windows keeps is refused as an id');
+
+    // terminal escapes: never sent
+    const ESC = String.fromCharCode(27), BEL = String.fromCharCode(7);
+    const esc = path.join(tmp, 'escapes');
+    cli('init', 'escapes', esc);
+    const fj = path.join(esc, 'feature.json'), good = fs.readFileSync(fj, 'utf8');
+    fs.writeFileSync(fj, JSON.stringify({ ...JSON.parse(good), ['x' + ESC + ']0;owned' + BEL]: 1 }));
+    const e1 = all(cli('check', esc));
+    ok(/owned/.test(e1) && !e1.includes(ESC) && !e1.includes(BEL), 'a field name with a terminal escape in it is shown, not sent');
+    fs.writeFileSync(fj, good);
+
+    // how proven: what is used of a part, not the part alone
+    const { tiers } = require('../lib/tiers.js');
+    const exp = (input, source, images) => tiers(compose({ ...F, ...(input ? { input } : {}), ...(images ? { overlay: true, overlayImages: true } : {}) }, H).recipe, source || 'return {}').experimental;
+    ok(exp(['k']).includes('keyboard keys') && !exp(['l1', 'dpad-up', 'rjoy-x']).length, 'keyboard keys are named as experimental, pad buttons are not');
+    ok(exp(null, 'canvas.image(a, 1, 2, 3, 4, { crop = { 0, 0, f(1), 1 } })', true).length === 1 && exp(null, 'canvas.image(a, 1, 2, 3, 4, { colour = c })', true).length === 1
+      && !exp(null, 'canvas.image(a, 1, 2, 3, 4, { alpha = 0.5 }) canvas.box(1, 2, 3, 4, { colour = c }) -- crop = 1', true).length, 'so are a picture\'s crop and colour, and nothing else in the file');
+
+    // does the file hand its feature back?
+    const { returnsSomething } = require('../lib/cli/feature.js');
+    ok(['local M = {} function M.a() return 1 end return M', 'if x then return A else return B end', 'for i = 1, 2 do local f = function() while a do b() end return 1 end end return {}', 'repeat local x = 1 until x return M'].every(returnsSomething)
+      && !['local M = {} function M.a() if b then return 1 end end', 'local f = function() for i = 1, 2 do g() end return 1 end', ''].some(returnsSomething), 'a return outside every function is told from one inside');
+    const src = path.join(esc, 'src', 'feature.lua'), code = fs.readFileSync(src, 'utf8');
+    fs.writeFileSync(src, code.replace(/return M\s*$/, ''));
+    ok(/never hands its feature back/.test(all(cli('check', esc))), 'check says so when "return M" is missing');
+    fs.writeFileSync(src, code);
+
+    if (lua) {
+      // the commonest mistake: a missing end, in a feature with modules
+      fs.writeFileSync(path.join(esc, 'src', 'extra.lua'), 'return {}\n');
+      const lines = code.replace(/\s*$/, '').split('\n');
+      fs.writeFileSync(src, 'local function lost()\n  local a = 1\n' + code);
+      const m = all(cli('check', esc));
+      ok(/src\/feature\.lua does not compile/.test(m) && /at line 1\)/.test(m) && !/ec-check-|chunk-/.test(m), 'a missing "end" names the file and the line it was opened on (' + m.trim().split('\n').slice(0, 2).join(' | ') + ')');
+      fs.rmSync(path.join(esc, 'src', 'extra.lua'));
+      const m2 = all(cli('check', esc));
+      ok(/src\/feature\.lua does not compile: line (\d+)/.test(m2) && Number(/compile: line (\d+)/.exec(m2)[1]) <= lines.length + 2 && !/ec-check-/.test(m2), 'and with no modules, a line that is in the file (' + m2.trim().split('\n')[0] + ')');
+      fs.writeFileSync(src, code);
+      // what a test prints, cleaned; settings changed in one test, not seen in the next
+      fs.writeFileSync(path.join(esc, 'test', 'zz_test.lua'), 'test("prints", function() print("a\\27]0;owned\\7b", nil, 3) end)\n');
+      const p = all(cli('test', esc));
+      ok(/a\?\]0;owned\?b\tnil\t3/.test(p) && !p.includes(ESC), 'what a test prints is text only');
+      const lk = path.join(tmp, 'leak');
+      cli('init', 'leak-check', lk);
+      fs.writeFileSync(path.join(lk, 'feature.json'), JSON.stringify({ id: 'leak-check', name: 'Leak', version: '1.0.0', author: 'Me', settings: { size: 1 }, controls: { size: { label: 'Size', min: 1, max: 9 } } }));
+      fs.writeFileSync(path.join(lk, 'hooks.json'), JSON.stringify(H));
+      fs.writeFileSync(path.join(lk, 'src', 'feature.lua'), 'local M = {} function M.setup(c) ctx = c end function M.update() ctx.log("size " .. ctx.settings.size) end return M\n'.replace('ctx = c', 'M.c = c').replace(/ctx\.(log|settings)/g, 'M.c.$1'));
+      for (const x of fs.readdirSync(path.join(lk, 'test'))) fs.rmSync(path.join(lk, 'test', x), { recursive: true });
+      fs.writeFileSync(path.join(lk, 'test', 'a_test.lua'), 'test("changes", function() local f = load_feature() f.setSettings{ size = 9 } end)\ntest("is fresh", function() local f = load_feature() f.reset() f.update(0.1) expect_eq(f.log[#f.log], "size 1") end)\n');
+      const l = cli('test', lk);
+      ok(l.status === 0 && /2 passed, 0 failed/.test(l.stdout), 'a setting changed in one test does not reach the next (' + all(l).trim().split('\n').slice(-3).join(' | ') + ')');
+    } else ok(/LuaJIT is needed to build[^]*Windows download/.test(all(cli('build', path.join(__dirname, '..', 'examples', 'quick-wheel')))), 'without LuaJIT, build says where to get it');
+  }
+
+  // ------------------------------------------------- limits that had no test
+  {
+    ok(!compose({ ...F, settings: Object.fromEntries(Array(32).fill(0).map((_, i) => ['s' + i, i])) }, H).problems.length
+      && compose({ ...F, settings: Object.fromEntries(Array(33).fill(0).map((_, i) => ['s' + i, i])) }, H).problems.some((p) => /settings/.test(p) && /32/.test(p)), '32 settings, not 33');
+    ok(lint('local x = rawget(helper, "io")\nreturn {}').length === 1 && lint("local x = rawget(helper, 'LOADED')\nreturn {}").length === 1 && !lint('local x = rawget(helper, "score")\nreturn {}').length, 'rawget is no way round the blocked names');
+    const { readInside } = require('../lib/cli/files.js');
+    const home = path.join(tmp, 'inside'), away = path.join(tmp, 'outside');
+    fs.mkdirSync(home); fs.mkdirSync(away); fs.writeFileSync(path.join(away, 'x.txt'), 'secret');
+    let linked = true;
+    try { fs.symlinkSync(away, path.join(home, 'data'), 'junction'); } catch { linked = false; }
+    const thrown = (fn) => { try { fn(); return ''; } catch (e) { return e.message; } };
+    if (linked) ok(thrown(() => readInside(home, 'data/x.txt', 100)) !== '', 'a file reached through a linked folder is refused');
+    ok(thrown(() => readInside(home, '../outside/x.txt', 100)) !== '', 'and so is one named from outside');
+    ok(compose({ ...F, controls: { s: { label: 'S', choices: ['calm', null] } } }, H).problems.some((p) => /each choice is short plain text/.test(p)), 'a choice is text, never null');
+    if (findLua()) {
+      const st = path.join(tmp, 'store-cap');
+      cli('init', 'store-cap', st);
+      fs.writeFileSync(path.join(st, 'feature.json'), JSON.stringify({ id: 'store-cap', name: 'Cap', version: '1.0.0', author: 'Me', store: true }));
+      fs.writeFileSync(path.join(st, 'hooks.json'), JSON.stringify(H));
+      fs.writeFileSync(path.join(st, 'src', 'feature.lua'), 'local M = {} function M.setup(c) M.c = c end function M.update() end return M\n');
+      for (const x of fs.readdirSync(path.join(st, 'test'))) fs.rmSync(path.join(st, 'test', x), { recursive: true });
+      fs.writeFileSync(path.join(st, 'test', 'a_test.lua'), 'test("entries", function() local f = load_feature() for i = 1, 64 do expect(f.ctx.store.set("k" .. i, i)) end expect(not f.ctx.store.set("k65", 1)) expect(f.ctx.store.set("k1", 2)) end)\n'
+        + 'test("bytes", function() local f = load_feature() local n = 0 for i = 1, 64 do if f.ctx.store.set("b" .. i, string.rep("x", 250)) then n = n + 1 end end expect(n > 10 and n < 40) end)\n');
+      const s = cli('test', st);
+      ok(s.status === 0 && /2 passed, 0 failed/.test(s.stdout), 'ctx.store holds 64 values and about 8 KB, in tests as in the game (' + (s.stdout + s.stderr).trim().split('\n').filter((x) => /FAIL|passed/.test(x)).join(' | ') + ')');
+    }
+  }
+
+  // ------------------------------------------------- the command from PATH (the Windows download)
+  if (process.platform === 'win32') {
+    const root = path.join(__dirname, '..'), work = path.join(tmp, 'my work');
+    fs.mkdirSync(work);
+    const PATH = [root, path.dirname(process.execPath), path.join(process.env.SystemRoot, 'System32')].join(path.delimiter);
+    const env = { ...process.env, PATH }; delete env.Path; env.PATH = PATH;
+    const run = (a, extra = {}) => spawnSync(process.env.ComSpec, ['/d', '/s', '/c', a], { encoding: 'utf8', cwd: work, env: { ...env, ...extra }, windowsVerbatimArguments: true });
+    const v = run('ec-feature --version');
+    ok(v.status === 0 && v.stdout.trim() === require('../package.json').version, 'ec-feature runs from PATH (' + (v.stdout + v.stderr).trim() + ')');
+    ok(run('ec-feature chek').status === 1, 'and its result comes back');
+    // a node.cmd in the folder you are in is never run
+    fs.writeFileSync(path.join(work, 'node.cmd'), '@echo planted\r\n'); fs.writeFileSync(path.join(work, 'node.exe'), 'not a program');
+    ok(run('ec-feature --version').stdout.trim() === require('../package.json').version, 'Node comes from PATH, never from the folder you are in');
+    const none = run('ec-feature --version', { PATH: root });
+    ok(none.status === 1 && /Node\.js is not installed/.test(none.stdout), 'without Node, it says where to get it');
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

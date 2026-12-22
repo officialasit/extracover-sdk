@@ -42,7 +42,7 @@ Never plan a workaround round a rule. Say which part can be built today, then of
 
 Keep SDK files, feature projects and extracted game data in separate folders.
 
-Look for an existing `ec-feature` command or a trusted SDK checkout containing `bin/ec-feature.js`, and check its version. If the creator wants the SDK installed and has no copy, clone https://github.com/officialasit/extracover-sdk.git into a new sibling folder. If access is unavailable, ask for the official SDK archive or an existing checkout. Leave existing projects intact.
+Look for an existing `ec-feature` command or a trusted SDK checkout containing `bin/ec-feature.js`, and check its version. If the creator wants the SDK installed and has no copy, have them download the newest `extracover-sdk-<version>-windows.zip` from https://github.com/officialasit/extracover-sdk/releases and unzip it into a folder of its own that can stay: LuaJIT is inside, and nothing else brings it (a clone of the repository does not). The README's "Quick start" puts that folder on `PATH`. If access is unavailable, ask for the official SDK archive or an existing checkout. Leave existing projects intact.
 
 Use `ec-feature` on PATH or run node with the absolute path to `bin/ec-feature.js`. Run `doctor` in the project folder and report the SDK, LuaJIT, app and game versions it finds; `ec-feature docs troubleshooting` explains what is missing. The CLI needs Node 18 or newer. Use LuaJIT 2.1.0-beta3 to match the game.
 

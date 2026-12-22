@@ -8,6 +8,15 @@
 
 local cfg = dofile(arg[1])
 
+-- What a feature or its tests print is shown as text: control characters
+-- (terminal escapes) become "?".
+local rawPrint = print
+local function print(...)
+	local t = { ... }
+	for i = 1, select("#", ...) do t[i] = tostring(t[i]):gsub("[%z\1-\8\11\12\14-\31\127]", "?"):gsub("\194[\128-\159]", "?") end
+	rawPrint(unpack(t, 1, select("#", ...)))
+end
+
 -- ctx.debug.inspect's writer, Extra Cover's own (lib/inspect.js)
 local inspectWrite = dofile(cfg.inspect)
 
@@ -646,6 +655,7 @@ local function load_feature(opts)
 	-- game, the next frame: Extra Cover does the same), and a reset
 	-- that came meanwhile is delivered before its next allowed call.
 	local inMatch, wasAllowed, resetDue, settingsDue = true, true, false, false
+	local pendingSettings   -- this feature's own: one test never sees another's
 	local function allowed() return cfg.runsIn == "anywhere" or inMatch end
 	mayAct = allowed
 	actGate.now = allowed
