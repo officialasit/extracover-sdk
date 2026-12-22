@@ -552,13 +552,13 @@ end
 | Moment | When | `info` |
 |---|---|---|
 | `toss` | the toss is decided | nothing |
-| `innings` | an innings starts | `innings`, `battingTeam` |
+| `innings` | an innings starts. Not sent when the player skips ahead into it (simulates the rest of an innings): to be sure, compare `ctx.match.get().innings` at `ball` | `innings`, `battingTeam` |
 | `ball` | a ball starts (the bowler at the mark) | `batter`, `bowler` |
 | `release` | the bowler lets the ball go | `bowler`, `speed`, `kind`, `delivery`, `length`, `slower`, `effort` |
 | `shot` | the batter plays at the ball, and hits it or misses | `contact`, `timing`, `edge`, `thinEdge`, `fullToss`, `batter` |
 | `noBall` | a no-ball | `bowler` |
 | `wide` | a wide | `bowler` |
-| `appeal` | an appeal | nothing |
+| `appeal` | an appeal (once, however many players appeal) | nothing |
 | `boundary` | the ball crosses the rope (four or six) | `runs`, `six`, `batter` |
 | `wicket` | a wicket falls | `how`, `batter`, `bowler` |
 | `ballDead` | the ball is dead | nothing |

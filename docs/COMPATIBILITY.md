@@ -35,7 +35,7 @@ instead of loading it.
 | Line hooks (`lines`) | Stable | a game value changed mid-function |
 | Game events (`events`, `onGameEvent`) | Stable | |
 | Overlay (`draw`, `canvas.box`, `canvas.text`) | Stable | |
-| `canvas.text` sizes `large`, `xlarge`, `huge` | Experimental | `large` drawn in game by another mod |
+| `canvas.text` sizes `large`, `xlarge`, `huge` | Stable | all five sizes side by side |
 | `canvas.image` (`overlayImages`) | Stable | a game UI texture |
 | `ctx.match` | Stable | compared ball by ball with the score bar |
 | `input`: pad buttons | Stable | L3; keyboard keys not yet seen |
@@ -44,21 +44,22 @@ instead of loading it.
 | `ctx.pictures`, `imports` | Stable | player portraits rendered at run time |
 | Own sounds (`sounds`) | Stable | heard |
 | UI edits (`ui.json`), `props`, `ctx.ui` | Stable | a line of text on a pre-match screen |
-| Match moments (`moments`, `onMoment`) | Stable | 13 of the 16; `toss`, `innings` and `matchEnd` not yet seen |
-| What a moment says (`info`), `target`, `maxOvers` and `ballsPerOver` in `ctx.match` | Experimental | |
+| Match moments (`moments`, `onMoment`) | Stable | all 16 |
+| What a moment says (`info`), `target`, `maxOvers` and `ballsPerOver` in `ctx.match` | Stable | two matches, one with a super over |
 | `hold` hooks | Stable | a walk-off kept waiting two seconds |
 | `ctx.camera` | Stable | a four-second shot, and one that gave way to the next ball |
 | `ctx.time` | Stable | two seconds at 40%, then back to normal by itself |
 | `menu` (a page in the pause menu) | Stable | a number and a switch, taken at once and saved |
-| `ctx.scene` (`scenes`) | Experimental | the bowler's scenes, by a mod that hooks the same step itself |
+| `ctx.scene` (`scenes`) | Stable | 10 of the 11; `bowler-angry-walk` not yet seen |
 | `ctx.players` | Experimental | read as ExtraCam's cameras read the players in game |
 | `input`: keyboard keys | Experimental | |
 | `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
 | `writes` / `ctx.game.set` | Experimental | |
-| `tune`, hooks with `runsIn: "anywhere"`, `ctx.offline` | Experimental | |
-| `runsIn: "anywhere"` for a whole feature | Experimental | |
+| Hooks with `runsIn: "anywhere"`, `ctx.offline` | Stable | in the menus, before and after a match |
+| `runsIn: "anywhere"` for a whole feature | Stable | in a match and in the nets |
+| `tune` | Experimental | |
 | `fast` | Experimental | |
-| Stopping a feature at the end of a match (menus, a second match, rain, super over) | Experimental | the first steps only |
+| Stopping an offline feature when the match ends | Stable | after a finished match, and in the nets; a second innings and a super over keep it going. Quitting a match and rain are not yet seen |
 | `canvas.image` `crop` and `colour` | Experimental | |
 | `input`: D-pad, sticks (`ctx.input.axis`), `onInputRelease` | Stable | `l2` and `r2` are on or off, with nothing in between |
 | `debug`, `ctx.debug`, live reload, traces, `inspect` / `fixture` | Developer mode | yes |
