@@ -23,12 +23,20 @@ and where each is, and `ec-feature docs <page>` prints one.
    `ec-feature init <id> --from <example>` starts from it, tests included. Plain `init` gives a small feature that works
    as it is; `init <id> --hooks` starts from a game function, with placeholder
    names in hooks.json that you must replace with real ones.
-2. **Design before code** (`ec-feature docs design`). Work out with the
-   person what the player sees and when, find those moments in their game
-   files (step 3), and pick the lightest capabilities that do it (table
-   below). Write the design brief as `DESIGN.md` and get their yes before
-   writing code. Ask before using `prefix`/`postfix`, line hooks,
-   `runsIn: "anywhere"` or `store`: each gets a closer signing review.
+2. **Product first, then design, then code** (`ec-feature docs design`).
+   For a new feature, or a change to what players see: interview the person
+   before you plan. Ask **one question at a time**, offer your own answer to
+   each so they can just say yes, push back when an answer is vague, and stop
+   at about seven. Find out who it is for, the moment it happens, why it beats
+   the normal game, what could annoy a player, and the smallest version worth
+   playing. Look things up in the game files instead of asking. Then find those
+   moments in their game files (step 3), pick the lightest capabilities that do
+   it (table below), write the design brief as `DESIGN.md` and get their yes
+   before writing code. "Just build it" means: write the brief with your
+   assumptions marked, and still get that one yes. A bug fix or a small change
+   they described exactly needs no interview. Ask before using
+   `prefix`/`postfix`, line hooks, `runsIn: "anywhere"` or `store`: each
+   gets a closer signing review.
 3. Get **their** game files with `ec-feature game pull` (Extra Cover and the
    game on their PC; it fills `game/lua` and `game/xaml`, never committed).
    Find the functions to hook there (`ec-feature docs hooks`); `ec-feature find <name>` says
@@ -100,6 +108,20 @@ calls the feature and acts on its answer), replace a whole game file, or reach f
 folder (the full list: docs/PORTING.md, "What a feature cannot do"). Say so rather than
 attempting a workaround. Pictures it makes from pixels (`ctx.pictures`) are
 the way to show its own art.
+
+**When the SDK cannot do it yet**, offer to ask for it; do not drop the idea
+quietly. First say what can be built today. Then draft a **capability request**
+(the SDK needs something new) or an **idea** (it should do or explain something
+better), show the person the exact text, and send it only after their yes: it is
+public. With the GitHub CLI: `gh issue list --repo officialasit/extracover-sdk
+--search "<words>"` first (add to an open one instead of a second), then
+`gh issue create --repo officialasit/extracover-sdk --title "Capability
+request: <what>" --body-file <file>`, with these headings: *Who it is for and
+what they would see*, *What you tried with the SDK as it is*, *The shape you
+would like*, *What could go wrong*, *Will you help build it?*, *Game build and
+SDK version*. Without it, give them
+https://github.com/officialasit/extracover-sdk/issues/new/choose and the text to
+paste. Never put game files, game code or personal details in it.
 
 ## Hard rules
 

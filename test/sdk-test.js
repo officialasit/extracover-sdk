@@ -1962,6 +1962,13 @@ try {
     ok(from(root).trimEnd() === from(tpl).slice(0, from(tpl).indexOf(Agents.NOTES)).trimEnd(), 'template/AGENTS.md says what AGENTS.md says, from Workflow down');
     ok(!/\]\((?![a-z]+:)/i.test(tpl) && tpl.trimEnd().endsWith(Agents.NOTES), 'template/AGENTS.md has no relative links and ends with the notes line');
     const pages = new Set(Agents.PAGES.map(([, f]) => f));
+    // the idea is questioned and planned before code, wherever an agent starts
+    const skill = fs.readFileSync(path.join(ROOT, 'skills', 'extracover-sdk', 'SKILL.md'), 'utf8');
+    ok([skill, root, tpl].every((t) => /one question at a time/i.test(t) && /smallest version\s+worth\s+playing/.test(t) && /DESIGN\.md/.test(t)), 'the skill and the agent instructions question an idea and agree a plan before code');
+    ok([skill, root, tpl].every((t) => /capability request/i.test(t) && /only after their yes/.test(t)), 'and offer to ask for what the SDK cannot do, sent only after a yes');
+    const form = fs.readFileSync(path.join(ROOT, '.github', 'ISSUE_TEMPLATE', 'capability-request.yml'), 'utf8');
+    const heads = [...tpl.slice(tpl.indexOf('with these headings:')).split('Without it')[0].replace(/\s+/g, ' ').matchAll(/\*([^*]+)\*/g)].map((m) => m[1]);
+    ok(heads.length === 6 && heads.every((h) => form.includes(`label: ${h}`)), `the headings agents use are the form's (${heads.filter((h) => !form.includes(`label: ${h}`)).join(', ')})`);
     const unlisted = fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md') && !pages.has(`docs/${f}`));
     ok(!unlisted.length && Agents.PAGES.every(([, f]) => fs.existsSync(Agents.abs(f))), `ec-feature docs has a page for every doc (${unlisted.join(', ')})`);
   }

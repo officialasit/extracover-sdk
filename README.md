@@ -106,7 +106,7 @@ every field and limit is in [docs/REFERENCE.md](docs/REFERENCE.md).
 
 ## Working with a coding agent
 
-For help before you have a project, copy the [extracover-sdk skill](skills/extracover-sdk/SKILL.md) folder from `skills/` into [Codex](https://developers.openai.com/codex/skills/) `~/.agents/skills/` or [Claude Code](https://code.claude.com/docs/en/skills) `~/.claude/skills/`. Keep the folder name `extracover-sdk`. In a new session, ask "Set up the Extra Cover SDK and build my first test pack." The skill is optional.
+For help before you have a project, copy the [extracover-sdk skill](skills/extracover-sdk/SKILL.md) folder from `skills/` into [Codex](https://developers.openai.com/codex/skills/) `~/.agents/skills/` or [Claude Code](https://code.claude.com/docs/en/skills) `~/.claude/skills/`. Keep the folder name `extracover-sdk`. In a new session, say what you would like to play: "I have an idea for a Cricket 26 mod." It questions the idea with you first, writes a one-page plan for your yes, then builds it. The skill is optional.
 
 Most features are made with a coding agent. Start it in the feature folder:
 `ec-feature init` put an `AGENTS.md` there (and a `CLAUDE.md` for Claude
@@ -114,16 +114,21 @@ Code), with the workflow, the capability to use for each need and the rules
 a feature must keep. The agent reads the SDK's docs with `ec-feature docs`.
 
 1. `ec-feature game pull`, so the agent can read your own game's files.
-2. Ask for the design first:
+2. Tell it the idea. It asks you a few questions, one at a time, then writes
+   the plan:
 
    > Read AGENTS.md. I want a feature that plays a short cheer when a batter
-   > reaches 50. Write DESIGN.md first, find the moments in my game files,
-   > and ask me what you need. No code until I agree the design.
+   > reaches 50. Question me about the idea first, then write DESIGN.md from
+   > the moments in my game files. No code until I agree the design.
 
 3. Agree the design brief, then let it write the code and tests and loop on
    `ec-feature check` and `ec-feature test`.
 4. Play it with `ec-feature dev`, tell the agent what you saw, and keep a
    good match as a test with `ec-feature trace`.
+
+When the SDK cannot do something yet, the agent drafts a
+[capability request or an idea](https://github.com/officialasit/extracover-sdk/issues/new/choose)
+for you to read and send.
 
 [Designing a feature](docs/DESIGNING.md) is the whole method, with the brief
 and recipes for common ideas. A feature made before an SDK update gets the
