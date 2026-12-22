@@ -923,7 +923,7 @@ local function load_feature(opts)
 			if #src > 80 or not src:match("^[%a_][%w_]*$") then return false, "not the name of one of the game's UI textures" end
 			entry = { texture = src }
 		else
-			if not (type(src) == "table" and alive[src]) then return false, "not a ready picture of this feature's" end
+			if not (type(src) == "table" and alive[src]) then return false, "not a ready picture of this feature's: pass the handle from ctx.pictures.fromPixels itself (not its .picture), once its state is \"ready\"" end
 			entry = { picture = src }
 		end
 		if type(opts) ~= "table" then opts = {} end
@@ -945,11 +945,19 @@ local function load_feature(opts)
 	end
 	function f.draw(dt)
 		if not cfg.overlay then error("f.draw: feature.json has no \"overlay\": true", 2) end
-		frame = { boxes = {}, texts = {}, images = {} }
+		frame = { boxes = {}, texts = {}, images = {}, refused = {} }
 		call("draw", canvas, dt or 0)
 		local out = frame
 		frame = nil
 		return out
+	end
+	-- an image that is refused draws nothing and only its answer says why: keep
+	-- the reason with the frame, so preview can show it
+	local drawImage = canvas.image
+	function canvas.image(...)
+		local ok, why = drawImage(...)
+		if not ok and why and frame then frame.refused[#frame.refused + 1] = why end
+		return ok, why
 	end
 	callH(nil, false, "setup", ctx)
 	return f
@@ -1305,7 +1313,7 @@ if cfg.preview then
 	local frames = tonumber(cfg.preview.frames) or 1
 	local results = {}
 	local function keep(res, drew)
-		res.boxes, res.texts = drew.boxes, drew.texts
+		res.boxes, res.texts, res.refused = drew.boxes, drew.texts, drew.refused
 		for _, im in ipairs(drew.images) do
 			local e = { x = im.x, y = im.y, w = im.w, h = im.h, alpha = im.alpha, texture = im.texture, crop = im.crop, colour = im.colour }
 			local tex = im.picture and im.picture.picture and im.picture.picture.texture

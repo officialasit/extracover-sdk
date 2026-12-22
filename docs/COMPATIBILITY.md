@@ -13,9 +13,9 @@ What stays working when the SDK, Extra Cover or the feature format changes.
 
 | SDK | Feature format | Extra Cover |
 |---|---|---|
-| 0.1.0, 0.2.0, 0.3.0 | 1 | Internal builds with the feature host only. Extra Cover 0.6.x and earlier cannot run features at all. |
+| all so far | 1 | Any with the feature host: `ec-feature doctor` says so for yours. Extra Cover 0.6.0 and older cannot run features at all. |
 
-The first public Extra Cover that runs features will be listed here. Inside
+Inside
 format 1, each capability a feature uses is recorded in its pack (`needs`):
 an Extra Cover that lacks one says "This feature needs a newer Extra Cover"
 instead of loading it.
@@ -53,7 +53,7 @@ instead of loading it.
 | `ctx.scene` (`scenes`) | Stable | 10 of the 11; `bowler-angry-walk` not yet seen |
 | `ctx.players` | Experimental | read as ExtraCam's cameras read the players in game |
 | `input`: keyboard keys | Experimental | |
-| `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
+| `gameSounds` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
 | `writes` / `ctx.game.set` | Experimental | |
 | Hooks with `runsIn: "anywhere"`, `ctx.offline` | Stable | in the menus, before and after a match |
 | `runsIn: "anywhere"` for a whole feature | Stable | in a match and in the nets |

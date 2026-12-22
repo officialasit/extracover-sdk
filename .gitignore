@@ -1,3 +1,7 @@
 node_modules/
 dist/
 luajit/
+
+# written by ec-feature preview and build
+examples/*/preview/
+examples/*/dist/

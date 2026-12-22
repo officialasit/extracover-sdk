@@ -1,0 +1,11 @@
+{
+  "file": "listeners/vibration/vibration_listener.lua",
+  "anchors": [],
+  "hooks": [],
+  "moments": ["innings"],
+  "tune": [
+    { "file": "intermediatelua/visualconfig/crowd_density.lua", "values": {
+      "CrowdDensityValues[1]": 1, "CrowdDensityValues[6]": 1, "CrowdDensityValues[7]": 1, "CrowdDensityValues[8]": 1,
+      "CrowdDensityValues[9]": 1, "CrowdDensityValues[11]": 1, "CrowdDensityValues[18]": 1, "CrowdDensityValues[24]": 1 } }
+  ]
+}

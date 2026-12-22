@@ -24,6 +24,8 @@ All notable changes to the Extra Cover SDK. The format follows
   `f.moment("boundary", { six = true, runs = 6 })`.
 - **Two examples:** `six-celebration` (moments, players, camera, slow motion)
   and `chase-card` (a stats card with its own page in the pause menu).
+- **Three more examples:** `bowlers-mood` (player reactions), `fifty-badge` (its
+  own picture on the screen) and `full-house` (values in a game data file).
 - **`ctx.scene`** (`"scenes": true`): one of the game's own player reactions
   after a ball, by name: `ctx.scene.afterBall("captain-clap")`. In tests,
   `f.ballEnds()`.
@@ -47,6 +49,9 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Changed
 
+- **`preview` says why a picture did not show:** `canvas.image` answers `false`
+  and a reason, and nothing showed it. With no hooks of its own, `check` now
+  names the `file` a feature needs.
 - **The command-line tool is one file a command** (`lib/commands/`) instead of one
   long file. Every command works as before.
 - **`imports` refuses the game's debug and editor modules**, and the ones that

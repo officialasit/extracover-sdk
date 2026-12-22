@@ -58,7 +58,7 @@
 ---@class ExtraCoverPicture
 ---@field state string
 ---@field why string?
----@field picture any?   fromPixels: a picture for an "image" prop
+---@field picture any?   fromPixels: a picture for an "image" prop (canvas.image takes the handle itself)
 ---@field pixels string?  readPixels: 4 bytes a pixel
 ---@field width number?
 ---@field height number?

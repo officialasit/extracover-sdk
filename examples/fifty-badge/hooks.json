@@ -1,0 +1,7 @@
+{
+  "file": "sim/hud/emotesdisplay_hud.lua",
+  "anchors": [{ "line": "function EmotesDisplayHud.update(", "count": 1 }],
+  "hooks": [
+    { "target": "EmotesDisplayHud.update", "when": "after", "call": "update" }
+  ]
+}

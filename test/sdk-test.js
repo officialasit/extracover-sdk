@@ -82,7 +82,7 @@ try {
   const { EVENT_FILE } = require('../lib/format.js');
   const EV = { file: EVENT_FILE, hooks: [], events: ['BowlingStartEvent', 'BoundaryCrossEvent'] };
   ok(!compose(F, EV).problems.length && compose(F, EV).recipe.events.length === 2, 'an events-only feature composes');
-  ok(compose(F, { ...EV, file: 'a/b.lua' }).problems.some((p) => /hooks: a list of 1/.test(p)), 'only in the event file may it have no hooks');
+  ok(compose(F, { ...EV, file: 'a/b.lua' }).problems.some((p) => /hooks: empty, so "file" must be listeners/.test(p)), 'only in the event file may it have no hooks');
   ok(compose(F, { ...EV, events: ['bowling'] }).problems.some((p) => /not a game event name/.test(p)), 'event names are the game\'s');
   ok(compose(F, { ...H, events: ['BowlingStartEvent'] }).recipe.hooks.length === 1, 'hooks and events together');
   const FC = { ...F, settings: { n: 1, on: true, s: 'calm' }, controls: { n: { label: 'Amount', min: 0, max: 2, step: 0.5 }, on: { label: 'On' }, s: { label: 'Style', choices: ['calm', 'loud'] } } };
@@ -1757,7 +1757,7 @@ try {
         const at = path.join(tmp, `real-${name}`);
         fs.cpSync(path.join(EX, name), at, { recursive: true });
         const h = JSON.parse(fs.readFileSync(path.join(at, 'hooks.json'), 'utf8'));
-        for (const part of [h, ...(h.alsoFiles || h.more || [])]) {
+        for (const part of [h, ...(h.alsoFiles || h.more || []), ...(h.tune || [])]) {
           const src = path.join(realLua, ...part.file.split('/'));
           if (!fs.existsSync(src)) continue;   // check then names the missing file
           fs.mkdirSync(path.dirname(path.join(at, 'game', 'lua', ...part.file.split('/'))), { recursive: true });
@@ -1836,6 +1836,19 @@ try {
     ok(said.status === 0 && /Note: src\/feature\.lua: onInput never runs in the game: nothing asks for it\. It needs "input" in feature\.json/.test(said.stdout), `check notes it, and passes (${said.stdout.slice(0, 300)})`);
     const EX = path.join(__dirname, '..', 'examples');
     const bad = fs.readdirSync(EX).filter((d) => fs.existsSync(path.join(EX, d, 'src', 'feature.lua')) && /never runs in the game/.test(cli('check', path.join(EX, d)).stdout));
+    // no hooks: check names the file that would do, not a number of hooks
+    const bare = path.join(tmp, 'no-hooks');
+    fs.mkdirSync(path.join(bare, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(bare, 'src', 'feature.lua'), 'return {}\n');
+    const bareSays = (feature, hooks) => {
+      fs.writeFileSync(path.join(bare, 'feature.json'), JSON.stringify({ id: 'bare', name: 'Bare', version: '1.0.0', author: 'Someone', ...feature }));
+      fs.writeFileSync(path.join(bare, 'hooks.json'), JSON.stringify({ file: 'sim/universe/universe.lua', hooks: [], ...hooks }));
+      const r = cli('check', bare);
+      return r.stdout + r.stderr;
+    };
+    ok(/hooks: empty, so "file" must be listeners\/vibration\/vibration_listener\.lua/.test(bareSays({}, { moments: ['boundary'] })), 'moments with the wrong file: check names the right one');
+    ok(/hooks: empty, so "file" must be sim\/hud\/emotesdisplay_hud\.lua/.test(bareSays({ overlay: true }, {})), 'and for the overlay');
+    ok(/nothing else runs this feature/.test(bareSays({}, {})), 'a feature nothing runs is told what would run it');
     ok(!bad.length, `every function of every example runs (${bad.join(', ')})`);
   }
 
@@ -2211,6 +2224,15 @@ try {
       let j = null; try { j = JSON.parse(r.stdout); } catch { /* shown below */ }
       ok(r.status === 0 && j && j.scenes.length === 2 && j.scenes[0].boxes === 2 && j.scenes[0].texts === 1 && !j.findings.length && fs.existsSync(path.join(pv, 'preview', 'index.html')), `preview --json draws corner-tally's two scenes, with no notes (${r.stdout.slice(0, 200)}${r.stderr.slice(0, 200)})`);
       const html = fs.readFileSync(path.join(pv, 'preview', 'index.html'), 'utf8');
+      // a picture that is refused is said, not just missing
+      const pb = path.join(tmp, 'pv-badge');
+      fs.cpSync(path.join(ROOT, 'examples', 'fifty-badge'), pb, { recursive: true });
+      const drawn = () => JSON.parse(spawnSync(process.execPath, [CLI, 'preview', pb, '--json'], { encoding: 'utf8' }).stdout);
+      const good = drawn();
+      ok(good.scenes.every((s) => s.images === 1) && !good.findings.length, 'fifty-badge shows its picture in every scene');
+      const srcB = path.join(pb, 'src', 'feature.lua');
+      fs.writeFileSync(srcB, fs.readFileSync(srcB, 'utf8').replace('canvas.image(badge,', 'canvas.image(badge.picture,'));
+      ok(drawn().findings.some((x) => /canvas\.image drew nothing: .*pass the handle/.test(x.text)), 'canvas.image with .picture instead of the handle: preview says what to pass');
       ok(html.includes('BOUNDARIES 4   WICKETS 2') && html.includes('four boundaries and two wickets'), 'the page holds what each scene drew');
       r = spawnSync(process.execPath, [CLI, 'test', pv], { encoding: 'utf8' });
       ok(r.status === 0 && /4 passed, 0 failed/.test(r.stdout), 'ec-feature test ignores test/preview.lua');
