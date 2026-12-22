@@ -56,8 +56,26 @@ say the same from "Workflow" down: change both (the tests check it).
 
 Keep changes small, add a test for what you fix, add a line under **Unreleased**
 in [CHANGELOG.md](CHANGELOG.md), and describe the user-visible change in the pull
-request. Breaking changes follow [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). By contributing you agree your contribution is
-licensed under the repository's licence ([PolyForm Shield 1.0.0](LICENSE.md)).
+request. Breaking changes follow [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). 
+## Licence of contributions
+
+The SDK and Extra Cover share code, so a contribution must be usable in both.
+By opening a pull request you agree that:
+
+1. **It is yours to give.** You wrote it, or you have the right to contribute it
+   on these terms, and it holds no game files or decompiled game code.
+2. **You keep your copyright**, and may use your own work anywhere else.
+3. **You let the maintainer use it anywhere.** You give Asit Joshi, and whoever
+   takes over Extra Cover from them, a permanent, worldwide, non-exclusive, free
+   licence that cannot be withdrawn, under your copyright and any patent the
+   contribution uses: to use, change, publish, distribute and sublicense it
+   under any terms, in the SDK, in Extra Cover and in anything else.
+4. **Everyone else gets it under the SDK's licence** ([PolyForm Shield
+   1.0.0](LICENSE.md)), like the rest of the SDK.
+5. **It comes as it is**, with no warranty and no promise of support from you.
+
+A feature you make with the SDK is not a contribution: it stays yours
+([README, Licence](README.md#licence)).
 
 Security problems: see [SECURITY.md](SECURITY.md); please do not open a public issue.
 

@@ -9,6 +9,9 @@
 --
 -- Until the picture is ready, or if it cannot be made, the words show without it.
 -- The badge slides with the library's ui module (ec-feature add ui).
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 
 local ui = use("ui")
 

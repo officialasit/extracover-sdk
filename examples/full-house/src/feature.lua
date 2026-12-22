@@ -7,6 +7,9 @@
 --
 -- Tuned values count in every mode, online included, so only files about how
 -- the game looks can be tuned, never how it plays.
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 
 ---@type ExtraCoverFeature
 local M = {}

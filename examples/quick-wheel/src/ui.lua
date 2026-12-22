@@ -17,6 +17,9 @@
 --
 --   local slide = use("ui").tween(-200, 40, 0.3)      -- from, to, seconds
 --   local x, done = slide(dt)                         -- each frame
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 local U = {}
 
 -- 0 to 1, slow at both ends

@@ -11,6 +11,9 @@
 --            plays its tock and answers "skip", so the game's own does not
 --            play. "optional": a game update that removes that function only
 --            loses the tock; the bells still ring.
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 
 ---@type ExtraCoverFeature
 local M = {}

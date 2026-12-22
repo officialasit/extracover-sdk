@@ -6,6 +6,9 @@
 -- nothing depends on the event's fields, and nothing from the game is kept.
 --
 -- "runsIn": "anywhere" because it only counts: it cannot change play.
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 
 ---@type ExtraCoverFeature
 local M = {}

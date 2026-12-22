@@ -1,5 +1,8 @@
 -- Tips: reading "Band=Tip" lines, and which band a wind speed is in.
 -- A module of the feature: src/feature.lua loads it with use("tips").
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 
 local T = {}
 

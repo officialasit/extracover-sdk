@@ -12,6 +12,9 @@
 -- A feature can also hear game events (onGameEvent), change what the game
 -- does (prefix, postfix), offer settings and remember things (ctx.store):
 -- see docs/REFERENCE.md and examples/ in the SDK.
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 
 ---@type ExtraCoverFeature
 local M = {}
