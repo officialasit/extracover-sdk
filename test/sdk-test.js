@@ -325,6 +325,15 @@ try {
     'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '12\n' } }) });
   const create = ghCalls.find((a) => a[1] === 'repos/officialasit/extracover-sdk/issues');
   ok(made.url === 'https://github.com/officialasit/extracover-sdk/issues/12' && made.invited && !made.updated, 'with gh: invites the maintainer and opens the issue');
+  {
+    const taken = (repository, feature) => fakeGh({ 'api user': { stdout: 'Me-Too\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
+      'api -X GET search/issues': { stdout: JSON.stringify({ items: [{ body: S.body({ ...SF, repository, feature }, {}) }] }) }, 'api repos/me/my-thing --jq .private': { stdout: 'false\n' },
+      'api repos/officialasit/extracover-sdk/issues?state=open&creator=Me-Too': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '14\n' } });
+    const said = (gh) => { try { return S.send(SF, 'x', { checks: null, say: sayNothing, gh }).url; } catch (e) { return e.message; } };
+    ok(new RegExp(`The id "${SF.feature}" already belongs to a signed mod \\(someone/else\\)[^]*me-too-${SF.feature}`).test(said(taken('someone/else', SF.feature))), 'an id another signed mod has is said before anyone waits for a review');
+    ok(said(taken('Me/My-Thing', SF.feature)).endsWith('/14') && said(taken('someone/else', `${SF.feature}-2`)).endsWith('/14'), 'your own mod\'s next version, or an id that only looks alike, goes ahead');
+    ghCalls.splice(0, ghCalls.length, ...ghCalls.filter((a) => !a.join(' ').includes('Me-Too')));
+  }
   ok(ghCalls.find((a) => a.includes('PUT')).includes('permission=pull') && /no read-only access for a private repository of a personal account/.test(told.join(' ')), 'submit asks for read access, and says when GitHub gave more');
   ghCalls.length = 0;
   const pub = S.send(SF, 'My thing', { checks: null, say: sayNothing, gh: fakeGh({ 'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
@@ -1089,6 +1098,19 @@ try {
       const vs = JSON.parse(fs.readFileSync(path.join(pSc, '.vscode', 'settings.json'), 'utf8'));
       ok(fs.existsSync(path.join(pSc, 'schema', 'feature.schema.json')) && fs.existsSync(path.join(pSc, 'schema', 'hooks.schema.json')) && vs['json.schemas'].length === 2
         && !validate(fSchema, fSchema, JSON.parse(fs.readFileSync(path.join(pSc, 'feature.json'), 'utf8'))).length, 'init gives a feature the schemas and the editor settings that use them; its feature.json fits');
+    }
+
+    // a released part keeps what it accepts; a new option is a part of its own
+    {
+      const G = require('../lib/generate.js'), P = require('../lib/parts/index.js'), was = G.surface();
+      ok(!G.changedParts(was).length && was.camera.limits.fovMax === 90 && was.input.PAD.includes('l3') && was.input.schema.items.pattern && !('review' in was.input), 'what a part accepts: options, limits and schema, not its words');
+      const input = P.byId('input'), but = (over, more = []) => [...P.LIST.map((p) => (p.id === 'input' ? { ...p, ...over } : p)), ...more];
+      ok(!G.changedParts(was, but({ review: 'other words' })).length, 'its words may change');
+      ok(/^input: .*part of its own/.test(G.changedParts(was, but({ PAD: [...input.PAD, 'touchpad'] })).join()), 'a new option on a released part is refused');
+      ok(!G.changedParts(was, but({ PAD: [...input.PAD, 'touchpad'] }, [{ id: 'touchpad', adds: ['input'] }])).length, 'unless a new part names it');
+      ok(/^input: .*is gone/.test(G.changedParts(was, P.LIST.filter((p) => p.id !== 'input')).join()), 'and a released part never goes');
+      if (fs.existsSync(G.RELEASED)) { const bad = G.changedParts(JSON.parse(fs.readFileSync(G.RELEASED, 'utf8')).parts); ok(!bad.length, `every part still accepts what the last release accepts (${bad.join(' | ')})`); }
+      else console.log('  (no public release yet: test/released-parts.json comes with the first)');
     }
 
     // canvas.text sizes: the part's own list, in tests, types, preview and reference
