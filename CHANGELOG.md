@@ -47,6 +47,8 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Changed
 
+- **The command-line tool is one file a command** (`lib/commands/`) instead of one
+  long file. Every command works as before.
 - **`imports` refuses the game's debug and editor modules**, and the ones that
   run text as code or write files. Reached through another game module they read
   as `nil`. With `game/lua` there, `check` also reads each module you import.

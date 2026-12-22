@@ -155,6 +155,18 @@ try {
     && /function load_feature\(opts\)/.test(fs.readFileSync(path.join(proj, 'types', 'extracover-test.lua'), 'utf8')), 'the template brings editor types (the feature API, the test helpers, and .luarc.json)');
   ok(JSON.parse(fs.readFileSync(path.join(proj, '.luarc.json'), 'utf8'))['runtime.version'] === 'LuaJIT', 'set to LuaJIT');
   ok(cli('--version').stdout.trim() === require('../package.json').version && /init <id>/.test(cli('--help').stdout), '--version and --help');
+  // one file a command (lib/commands/), each listed once and named in help
+  {
+    const dir = path.join(__dirname, '..', 'lib', 'commands');
+    const { NAMES, command } = require(path.join(dir, 'index.js'));
+    const files = fs.readdirSync(dir).filter((f) => f !== 'index.js').map((f) => f.replace(/\.js$/, ''));
+    ok(JSON.stringify([...files].sort()) === JSON.stringify([...NAMES].sort()), 'every file in lib/commands/ is in its list, and every name listed has a file');
+    ok(NAMES.every((n) => typeof command(n) === 'function') && command('index') === null && command('constructor') === null, 'each is a function, and nothing else is a command');
+    const help = cli('help').stdout;
+    const missing = NAMES.filter((n) => !new RegExp(`^  ${n}[ \\n]`, 'm').test(help));
+    ok(!missing.length, `help names every command (${missing.join(', ')})`);
+    ok(fs.readFileSync(CLI, 'utf8').split('\n').length < 60, 'bin/ec-feature.js only starts them: code goes in lib/');
+  }
   // instructions for coding agents: AGENTS.md (the SDK's part, then the
   // feature's own notes) and CLAUDE.md, which loads it
   {
@@ -1712,7 +1724,7 @@ try {
       const env = { ...process.env }; delete env.APPDATA;
       const none = spawnSync(process.execPath, [CLI, 'dev', pHooks, '--push'], { encoding: 'utf8', env });
       ok(none.status !== 0 && /No APPDATA folder/.test(none.stdout + none.stderr), 'without APPDATA it says live reload is for the Windows PC');
-      ok(/w\.on\('error', /.test(fs.readFileSync(CLI, 'utf8')), 'the src/ watcher handles its errors (src/ removed while watched) instead of crashing');
+      ok(/w\.on\('error', /.test(fs.readFileSync(path.join(__dirname, '..', 'lib', 'cli', 'live.js'), 'utf8')), 'the src/ watcher handles its errors (src/ removed while watched) instead of crashing');
     }
 
     // A copy of LuaJIT planted in a feature folder is never the one run.
