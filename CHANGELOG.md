@@ -9,6 +9,14 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **Product first:** the `extracover-sdk` skill and `AGENTS.md` question a new
+  idea one question at a time, agree a one-page plan, then build.
+  [Designing a feature](docs/DESIGNING.md) starts with who it is for and the
+  smallest version worth playing. `ec-feature agents` brings this to a feature
+  you already have.
+- **Asking for what is missing:** a coding agent drafts a capability request or
+  an idea and sends it after your yes; both forms ask whether you will help
+  build it.
 - **A moment says what happened:** `onMoment(name, info)`. `info` holds plain
   values: four or six, how the batter got out and who, the timing and the edge,
   the bowler's speed (as the score bar shows it), delivery and length. Features

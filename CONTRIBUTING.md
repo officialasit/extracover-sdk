@@ -20,13 +20,18 @@ new kind of value) needs code inside Extra Cover as well as here, and every
 capability is part of what keeps players safe. So it starts as a
 **capability request** issue, not a pull request:
 
-1. Open a capability request: what your feature needs, what you tried with
-   the SDK as it is, and the shape you would like (fields, calls, answers).
-   A feature or port that shows the need helps most.
+1. Open a [capability request](https://github.com/officialasit/extracover-sdk/issues/new?template=capability-request.yml):
+   who it is for and what they would see, what you tried with the SDK as it
+   is, the shape you would like (fields, calls, answers), and whether you will
+   help build it. A feature or port that shows the need helps most.
 2. If it is agreed, the issue records the format. You may then open a pull
    request for the SDK side (format checks, the test runner's stand-in,
    types, docs, tests); Extra Cover's side is written by the maintainer.
 3. It ships when an Extra Cover that runs it is out.
+
+Something the SDK should only do or explain better is an
+[idea](https://github.com/officialasit/extracover-sdk/issues/new?template=feature_request.yml);
+a coding agent can draft either for you (`AGENTS.md`).
 
 ## Always
 

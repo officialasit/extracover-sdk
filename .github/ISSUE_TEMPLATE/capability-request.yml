@@ -1,5 +1,6 @@
 name: Capability request
 description: Something features cannot do yet, and the shape it could take
+title: "Capability request: "
 labels: [capability]
 body:
   - type: markdown
@@ -7,11 +8,12 @@ body:
       value: |
         A capability needs code in Extra Cover as well as in the SDK, so it is agreed here first.
         Check docs/PORTING.md ("What a feature cannot do") and the patterns there: some needs are already covered.
+        This page is public: no game files or game code, please.
   - type: textarea
     id: feature
     attributes:
-      label: The feature that needs it
-      description: What it does for players. A link to its repository or a port helps most.
+      label: Who it is for and what they would see
+      description: The player, the moment in a match, and why it beats the normal game. A link to your feature or a port helps most.
     validations:
       required: true
   - type: textarea
@@ -33,6 +35,17 @@ body:
     attributes:
       label: What could go wrong
       description: Could it change play online or in ranked matches, keep game objects too long, touch files, or slow the game? How would a reviewer check it?
+    validations:
+      required: true
+  - type: dropdown
+    id: help
+    attributes:
+      label: Will you help build it?
+      description: The SDK side is open to pull requests once the shape is agreed here. The part inside Extra Cover is built by its maintainer.
+      options:
+        - I can build and test the SDK side
+        - I can test it in my feature
+        - I am only asking
     validations:
       required: true
   - type: input
