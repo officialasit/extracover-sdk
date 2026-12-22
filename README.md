@@ -212,7 +212,8 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
      repository's name, the commit and the feature folder; never your code.
 
    Without `gh` it prints a link to the same form, filled in.
-3. The review comes back on that issue. After fixing something, raise
+3. An AI model (Claude) reads the source first and lists what to look at; a
+   person then reads it and decides. The review comes back on that issue. After fixing something, raise
    `version`, commit, push and run `submit` again: it adds the new commit to
    your open request.
 4. The issue is closed with a link to your signed `.c26pack`, on this repository's
