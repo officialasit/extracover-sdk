@@ -1990,6 +1990,23 @@ try {
     }
   }
   ok(!broken.length, `every relative link in the docs works (${broken.join(', ')})`);
+  // The SDK's code keeps its notice wherever it is copied: in the licence, in
+  // every Lua file that goes into a feature's pack, and in a new feature.
+  {
+    const NOTICE = 'Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)';
+    const URL_ = 'https://polyformproject.org/licenses/shield/1.0.0';
+    const has = (p) => { const t = fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n'); return t.includes(`\n-- ${NOTICE}\n-- Licence: ${URL_} `); };
+    ok(fs.readFileSync(path.join(ROOT, 'LICENSE.md'), 'utf8').startsWith(NOTICE), 'the licence starts with the copyright notice');
+    const luaIn = (d) => (fs.existsSync(d) ? fs.readdirSync(d).filter((f) => f.endsWith('.lua')).map((f) => path.join(d, f)) : []);
+    const copied = [path.join(ROOT, 'library'), path.join(ROOT, 'template', 'src'), path.join(ROOT, 'template-hooks', 'src'),
+      ...fs.readdirSync(path.join(ROOT, 'examples')).map((e) => path.join(ROOT, 'examples', e, 'src'))].flatMap(luaIn);
+    const without = copied.filter((p) => !has(p)).map((p) => path.relative(ROOT, p));
+    ok(copied.length >= 20 && !without.length, `every SDK file copied into a feature carries it (${without.join(', ')})`);
+    const nd = path.join(tmp, 'noticed');
+    cli('init', 'noticed', nd);
+    cli('add', 'timers', nd);
+    ok(has(path.join(nd, 'src', 'feature.lua')) && has(path.join(nd, 'src', 'timers.lua')), 'and so does a new feature, with a module added');
+  }
   // The feature folder's AGENTS.md is the SDK's own from Workflow down (so
   // what an agent is told is the same wherever it starts), has no links (they
   // would lead nowhere in a feature folder), and ends with the notes line.

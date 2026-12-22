@@ -1,3 +1,5 @@
+Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+
 # PolyForm Shield License 1.0.0
 
 <https://polyformproject.org/licenses/shield/1.0.0>

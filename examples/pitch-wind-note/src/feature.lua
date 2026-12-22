@@ -8,6 +8,9 @@
 -- sounds (a name the game does not know plays nothing).
 --
 -- The file, class, function and XAML anchor are the game's own (Cricket 26).
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 
 ---@type ExtraCoverFeature
 local M = {}

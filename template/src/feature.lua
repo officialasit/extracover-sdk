@@ -14,6 +14,9 @@
 --
 -- More: ec-feature docs reference, and ec-feature docs examples. To run from
 -- one of the game's own functions instead, start with ec-feature init --hooks.
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 
 ---@type ExtraCoverFeature
 local M = {}

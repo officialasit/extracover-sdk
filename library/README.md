@@ -11,8 +11,8 @@ It lands in `src/<module>.lua`, and your code loads it with `use("<module>")`.
 From then on it is part of **your** feature's source: it travels in your pack,
 your tests run with it, and the signing review reads it with the rest. Extra
 Cover needs nothing new to run it. How to use each module is at the top of its
-file. You may change it and publish it in your feature under any terms, with no
-notice to keep.
+file. You may change it and publish it in your feature. It stays Extra Cover's code
+under the [SDK's licence](../README.md#licence), so keep its two notice lines.
 
 | Module | For |
 |---|---|
@@ -23,7 +23,7 @@ notice to keep.
 
 `ec-feature add <module>` again replaces your copy with the SDK's current one.
 `check` notes a copy that differs from the library's (you changed it, or the
-SDK has a newer one). If you change a copy, it is yours: `add` will not
+SDK has a newer one). You may change a copy: `add` will not
 overwrite a file you wrote yourself, only a copy it made.
 
 ## Adding a module

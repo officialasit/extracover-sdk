@@ -23,6 +23,9 @@
 -- again), data.failed says why, and get() gives the defaults meanwhile.
 -- Values saved by a newer release are read as they are and left alone:
 -- data.newer is true.
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 local S = {}
 local VKEY = "ec_saved_v"
 

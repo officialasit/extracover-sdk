@@ -11,6 +11,9 @@
 -- Listeners run in the order they were added. One added while a message is
 -- being delivered hears the next message, not this one. An error in a
 -- listener is the feature's error, like any other.
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 local function new()
 	local subs = {}
 	local b = {}

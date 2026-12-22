@@ -11,6 +11,9 @@
 --
 -- A timer due several times within one update (a long frame) runs once and
 -- is put back on its period: never a burst.
+--
+-- Required Notice: Copyright 2026 Asit Joshi (Extra Cover SDK)
+-- Licence: https://polyformproject.org/licenses/shield/1.0.0 (SDK code only: what you write is yours)
 local T = {}
 
 function T.new()

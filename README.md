@@ -392,12 +392,20 @@ Run `npm test` before you open a pull request.
 ## Licence
 
 **Source-available**, under [PolyForm Shield 1.0.0](LICENSE.md): use, change and share this SDK for
-anything except building a product that competes with Extra Cover. Features
-you make with it are yours, and that includes the SDK code inside them: anything
-`init` puts in your folder, the [examples](examples/), and the
-[library](library/) modules you add may be changed, shared and published in a
-feature under any terms you like, with no notice to keep. "Extra Cover" is a name the licence does not
-cover: don't use it for your own tool.
+anything except building a product that competes with Extra Cover. Copyright 2026 Asit Joshi.
+
+- **Your mod is yours:** the code you write, your art, sounds and name, under
+  any terms you choose.
+- **The SDK code inside it belongs to Extra Cover** and stays under the SDK's
+  licence: what `init` puts in your folder, the [examples](examples/) and the
+  [library](library/) modules you add. You may change it and publish it in your
+  mod; you cannot put it under another licence, and nobody may take it out to
+  build a competing product.
+- **Keep the two notice lines** at the top of those Lua files while any SDK code
+  is left in them. That is all the licence asks when you publish.
+
+"Extra Cover" is a name the licence does not cover: don't use it for your own
+tool. Contributions to the SDK have [their own terms](CONTRIBUTING.md#licence-of-contributions).
 
 Cricket 26 is a trademark of its owners. This project is not affiliated with
 or endorsed by them.
