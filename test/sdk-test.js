@@ -40,6 +40,7 @@ try {
   ok(compose(F, { ...H, props: [PR[0], PR[0]] }).problems.some((p) => /listed twice/.test(p)), 'a class once');
   ok(!compose(F, { ...H, imports: ['rendering.scene.thumbnail_factory'] }).problems.length && compose(F, { ...H, imports: ['rendering.scene.thumbnail_factory'] }).recipe.needs.includes('imports'), 'imports: a game module, and a capability');
   ok(['single', 'a.io', 'a.end', 'a.B', 'core.foundation.import'].every((m) => compose(F, { ...H, imports: [m] }).problems.some((p) => /not a game module a feature may import/.test(p))) && compose(F, { ...H, imports: ['a.x', 'b.x'] }).problems.some((p) => /two modules end in/.test(p)), 'imports refuses bad names and a shared last part');
+  ok(['core.debug.debugcolours', 'core.debughooks.console', 'app.stadium.stadium_editor_state', 'app.match.matchin', 'app.frontend.frontend_state', 'simlisteners.statistics.statistics_manager'].every((m) => compose(F, { ...H, imports: [m] }).problems.some((p) => /debug and editor tools/.test(p))), 'imports refuses the game\'s debug and editor tools, and what runs text as code or writes files');
   ok(compose(F, { ...H, props: Array(9).fill(0).map((_, i) => ({ ...PR[0], class: `C${i}` })) }).problems.some((p) => /1-8 view model classes/.test(p)), 'at most 8 classes');
   ok(!compose(F, { file: 'a/vm.lua', anchors: [], hooks: [], props: PR }).problems.length, 'the props file may have no hooks');
   ok(!compose({ ...F, sound: true }, { file: 'app/sound/sound_mixin.lua', anchors: [], hooks: [] }).problems.length, 'the sound file may have no hooks');
@@ -205,6 +206,25 @@ try {
     ok(mk({ name: 'x'.repeat(60) }).notes.some((x) => /title holds 50/.test(x)), 'a title GameBanana would cut is said');
   }
   ok(cli('check', proj).status === 0, 'the template passes check');
+  // the starter works in the game as it is; --hooks starts from a game function to fill in
+  {
+    const hk = path.join(tmp, 'my-hooks'), made = cli('init', 'my-hooks', hk, '--hooks'), chk = cli('check', hk);
+    const hj = JSON.parse(fs.readFileSync(path.join(proj, 'hooks.json'), 'utf8'));
+    ok(!hj.hooks.length && hj.moments.length === 3 && !/placeholder|ExampleHud/.test(cli('check', proj).stdout), 'the starter names no game function that is not there');
+    ok(made.status === 0 && chk.status === 0 && /hooks\.json still names sim\/hud\/example_hud\.lua, the placeholder/.test(chk.stdout), '--hooks starts from placeholders, and check says so until they are replaced');
+    ok(fs.existsSync(path.join(hk, 'types')) && fs.existsSync(path.join(hk, 'AGENTS.md')) && !fs.readFileSync(path.join(hk, 'README.md'), 'utf8').includes('{{'), 'with the same editor files and instructions');
+    ok(cli('init', 'my-two', path.join(tmp, 'my-two'), '--ui', '--hooks').status !== 0 && cli('init', 'my-two', path.join(tmp, 'my-two'), '--hooks', '--from', 'steady-hands').status !== 0, 'one kind of start at a time');
+    if (findLua()) for (const d of [proj, hk]) ok(/3 passed, 0 failed/.test(cli('test', d).stdout), `the tests of ${path.basename(d)} pass as they are`);
+    // imports against game/lua: a module that runs text as code
+    const im = path.join(tmp, 'my-imports'); cli('init', 'my-imports', im);
+    fs.writeFileSync(path.join(im, 'hooks.json'), JSON.stringify({ ...hj, imports: ['sim.good', 'sim.bad'] }));
+    fs.mkdirSync(path.join(im, 'game', 'lua', 'sim', 'hud'), { recursive: true });
+    fs.writeFileSync(path.join(im, 'game', 'lua', 'sim', 'hud', 'emotesdisplay_hud.lua'), 'x = 1\n');
+    fs.writeFileSync(path.join(im, 'game', 'lua', 'sim', 'good.lua'), 'x = 1\n');
+    fs.writeFileSync(path.join(im, 'game', 'lua', 'sim', 'bad.lua'), 'local f = loadstring(x)\n');
+    const ci = cli('check', im);
+    ok(ci.status !== 0 && /the game module sim\.bad uses loadstring/.test(ci.stdout) && !/sim\.good/.test(ci.stdout), `check reads an imported module where the game's files are there (${ci.stdout})`);
+  }
   // with no LuaJIT (the Windows CI job) build refuses, tested just below; the pack checks need one
   const canBuild = !!findLua();
   if (canBuild) ok(cli('build', proj).status === 0, 'and builds');
@@ -221,7 +241,7 @@ try {
 
   // ---------------------------------------------------------------- a folder someone else sent (review #2, #5, #6)
   const p3 = path.join(tmp, 'p3');
-  cli('init', 'p-three', p3);
+  cli('init', 'p-three', p3, '--hooks');
   fs.writeFileSync(path.join(p3, 'cover.png'), 'not a picture');
   ok(/cover\.png is not a PNG/.test(cli('check', p3).stdout), 'a cover.png that is not a PNG is refused');
   fs.rmSync(path.join(p3, 'cover.png'));
@@ -241,7 +261,7 @@ try {
   const nul = cli('check', p3);
   ok(nul.status !== 0 && /must be a JSON object/.test(nul.stdout) && !/TypeError/.test(nul.stderr), 'a feature.json of null is a problem, not a crash');
   fs.writeFileSync(fj, goodJson);
-  ok(cli('init', 'trail-', path.join(tmp, 'p4')).status === 0, 'init accepts an id ending in "-"');
+  ok(cli('init', 'trail-', path.join(tmp, 'p4'), '--hooks').status === 0, 'init accepts an id ending in "-"');
   ok(cli().status !== 0, 'no command at all exits non-zero, with the help');
 
   // ---------------------------------------------------------------- submit (signing request)
@@ -317,14 +337,14 @@ try {
   if (!lua) console.log('  (LuaJIT not found: test runner checks skipped)');
   else {
     const p2 = path.join(tmp, 'p2');
-    cli('init', 'p-two', p2);
+    cli('init', 'p-two', p2, '--hooks');
     const run = cli('test', p2);
     ok(run.status === 0 && /3 passed, 0 failed/.test(run.stdout), 'the template\'s tests pass');
     // as Extra Cover runs a feature (beta review): its functions read raw, a reset before each call of a
     // prefix hook marked reset, and no game write before an allowed match
     {
       const pr = path.join(tmp, 'p-raw');
-      cli('init', 'p-raw', pr);
+      cli('init', 'p-raw', pr, '--hooks');
       fs.writeFileSync(path.join(pr, 'hooks.json'), JSON.stringify({ file: 'sim/hud/x.lua', writes: ['speed'],
         hooks: [{ target: 'X.say', when: 'before', call: 'prefix', event: 'say', reset: true }] }));
       fs.writeFileSync(path.join(pr, 'src', 'feature.lua'), [
@@ -357,7 +377,7 @@ try {
     ok(own.stdout === 'mine/?.lua', 'a LUA_PATH the caller sets wins');
     // ctx.store in tests
     const p8 = path.join(tmp, 'p8');
-    cli('init', 'p-eight', p8);
+    cli('init', 'p-eight', p8, '--hooks');
     const fj = JSON.parse(fs.readFileSync(path.join(p8, 'feature.json'), 'utf8'));
     fs.writeFileSync(path.join(p8, 'feature.json'), JSON.stringify({ ...fj, store: true }));
     fs.writeFileSync(path.join(p8, 'src', 'feature.lua'), 'local M = {}\nlocal store\nfunction M.setup(ctx) store = ctx.store end\nfunction M.update() store.set("runs", (store.get("runs") or 0) + 1) end\nfunction M.tryBad() return store.set("t", {}), store.set("x", string.rep("y", 300)) end\nreturn M\n');
@@ -372,7 +392,7 @@ try {
     // the time limit in tests: a runaway call is stopped (no hung test run), and
     // the feature is off for the rest of the test, as in the game
     const pT = path.join(tmp, 'pT');
-    cli('init', 'p-time', pT);
+    cli('init', 'p-time', pT, '--hooks');
     fs.writeFileSync(path.join(pT, 'src', 'feature.lua'), 'local M = { calls = 0 }\nfunction M.update() M.calls = M.calls + 1 if M.spin then while true do pcall(function() while true do end end) end end end\nreturn M\n');
     fs.writeFileSync(path.join(pT, 'test', 'feature_test.lua'), 'test("a runaway loop is stopped", function()\n  local f = load_feature{}\n  f.update(0)\n  f.module.spin = true\n  f.update(0)\n  f.update(0)\n  expect_eq(f.errors(), 1)\n  f.reset()\n  f.update(0)\n  expect_eq(f.module.calls, 2, "no call after the stop, a reset included")\n  expect(f.stopped() and f.stopped():find("update took"), tostring(f.stopped()))\n  expect(f.off(), "still off")\nend)\n');
     const tStart = Date.now();
@@ -382,7 +402,7 @@ try {
     // with reset resets first, out of an offline match only runsIn "anywhere"
     // hooks reach the feature and a reset waits, ctx.offline needs a plain mode
     const pM = path.join(tmp, 'pM');
-    cli('init', 'p-match', pM);
+    cli('init', 'p-match', pM, '--hooks');
     const hjM = JSON.parse(fs.readFileSync(path.join(pM, 'hooks.json'), 'utf8'));
     hjM.hooks.push({ target: 'ExampleHud.update', when: 'before', call: 'event', event: 'menu', runsIn: 'anywhere' });
     hjM.hooks.push({ target: 'ExampleHud.startMatch', when: 'after', call: 'event', event: 'flaky', optional: true });
@@ -436,7 +456,7 @@ try {
 
     // ctx.sound in tests: play, stop (only its own), isPlaying (the game's too), a reset stops its sounds
     const pS = path.join(tmp, 'pS');
-    cli('init', 'p-snd', pS);
+    cli('init', 'p-snd', pS, '--hooks');
     const fjS = JSON.parse(fs.readFileSync(path.join(pS, 'feature.json'), 'utf8'));
     fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fjS, sound: true }));
     fs.writeFileSync(path.join(pS, 'src', 'feature.lua'), 'local M = {}\nlocal s\nfunction M.setup(ctx) s = ctx.sound end\nfunction M.api() return s end\nreturn M\n');
@@ -464,7 +484,7 @@ try {
 
     // own sounds: a WAV in data/, named in feature.json sounds, played by its name
     const pO = path.join(tmp, 'pO');
-    cli('init', 'p-own', pO);
+    cli('init', 'p-own', pO, '--hooks');
     fs.mkdirSync(path.join(pO, 'data'), { recursive: true });
     const tone = (() => { const rate = 22050, frames = 2205, d = Buffer.alloc(frames * 2); for (let i = 0; i < frames; i++) d.writeInt16LE(Math.round(8000 * Math.sin(i / 5)), i * 2);
       const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + d.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22);
@@ -499,7 +519,7 @@ try {
 
     // the debug panel: rows, notes and their limits in tests
     const pD = path.join(tmp, 'pD');
-    cli('init', 'p-dbg', pD);
+    cli('init', 'p-dbg', pD, '--hooks');
     const fjD = JSON.parse(fs.readFileSync(path.join(pD, 'feature.json'), 'utf8'));
     fs.writeFileSync(path.join(pD, 'feature.json'), JSON.stringify({ ...fjD, debug: true }));
     fs.writeFileSync(path.join(pD, 'src', 'feature.lua'), 'local M = {}\nlocal d\nfunction M.setup(ctx) d = ctx.debug end\nfunction M.update(dt) d.set("dt", dt) for i = 1, 7 do d.note("n" .. i) end end\nfunction M.api() return d end\nreturn M\n');
@@ -597,7 +617,7 @@ try {
     // ec-feature trace, and test replaying traces/
     {
       const pT = path.join(tmp, 'pTrace');
-      cli('init', 'p-trace', pT);
+      cli('init', 'p-trace', pT, '--hooks');
       fs.writeFileSync(path.join(pT, 'hooks.json'), JSON.stringify({ file: 'sim/hud/example_hud.lua', hooks: [
         { target: 'ExampleHud.startMatch', when: 'before', call: 'event', event: 'matchStart', reset: true },
         { target: 'ExampleHud.ping', when: 'before', call: 'prefix', event: 'ping' }] }));
@@ -643,7 +663,7 @@ try {
       fs.unlinkSync(path.join(pT, 'test', 'boom_test.lua'));
       ok(ro.status === 0 && /ok\s+replay traces\/first-match\.trace/.test(ro.stdout) && /1 passed, 0 failed/.test(ro.stdout) && !/a test file ran/.test(ro.stdout + ro.stderr), `test --replay-only replays the traces and runs no test file (${ro.stdout.trim().split('\n').slice(-2).join(' | ')} ${ro.stderr})`);
       const pNo = path.join(tmp, 'pNoTrace');
-      cli('init', 'p-no-trace', pNo);
+      cli('init', 'p-no-trace', pNo, '--hooks');
       const rNo = cli('test', pNo, '--replay-only');
       ok(rNo.status === 0 && /0 passed, 0 failed/.test(rNo.stdout) && /lifecycle: \d+ passed, 0 failed/.test(rNo.stdout), `with no trace, --replay-only still runs the lifecycle check (the signing review's) and no test file (${rNo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
       // only Extra Cover's traces, only this feature's, only plain data
@@ -669,7 +689,7 @@ try {
     // pictures in data/: a PNG reaches tests as pixels (ctx.data.image), and
     // check refuses one Extra Cover could not read
     const pP = path.join(tmp, 'pP');
-    cli('init', 'p-pic', pP);
+    cli('init', 'p-pic', pP, '--hooks');
     fs.mkdirSync(path.join(pP, 'data'), { recursive: true });
     // a 3x2 RGBA PNG, written here
     const zl = require('zlib');
@@ -688,7 +708,7 @@ try {
 
     // game events in tests
     const p7 = path.join(tmp, 'p7');
-    cli('init', 'p-seven', p7);
+    cli('init', 'p-seven', p7, '--hooks');
     fs.writeFileSync(path.join(p7, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], events: ['BoundaryCrossEvent'] }));
     fs.writeFileSync(path.join(p7, 'src', 'feature.lua'), 'local M = {}\nlocal fours = 0\nfunction M.onGameEvent(name, event) if name == "BoundaryCrossEvent" and event.runs == 4 then fours = fours + 1 end end\nfunction M.reset() fours = 0 end\nfunction M.fours() return fours end\nreturn M\n');
     fs.writeFileSync(path.join(p7, 'test', 'feature_test.lua'), 'test("counts fours", function()\n  local f = load_feature()\n  f.gameEvent("BoundaryCrossEvent", { runs = 4 })\n  f.gameEvent("BoundaryCrossEvent", { runs = 6 })\n  expect_eq(f.module.fours(), 1)\n  f.reset()\n  expect_eq(f.module.fours(), 0)\nend)\n');
@@ -698,7 +718,7 @@ try {
 
     // prefix / postfix in tests: the answer Extra Cover would act on
     const p6 = path.join(tmp, 'p6');
-    cli('init', 'p-six', p6);
+    cli('init', 'p-six', p6, '--hooks');
     fs.writeFileSync(path.join(p6, 'hooks.json'), JSON.stringify({ file: 'sim/x.lua', hooks: [{ target: 'X.add', when: 'before', call: 'prefix', event: 'add' }, { target: 'X.add', when: 'after', call: 'postfix', event: 'add' }] }));
     fs.writeFileSync(path.join(p6, 'src', 'feature.lua'), 'local M = {}\nlocal calls = 0\nfunction M.prefix(name, self, a, b) calls = calls + 1 if a == 1 then return "skip", 100 end if a == 2 then return "args", self, 20, b end if a == 3 then return "nonsense" end end\nfunction M.postfix(name, r) if r[1] == 7 then return "replace", 70 end end\nfunction M.calls() return calls end\nreturn M\n');
     fs.writeFileSync(path.join(p6, 'test', 'feature_test.lua'), [
@@ -722,7 +742,7 @@ try {
 
     // A test file someone else wrote cannot reach the computer (review #1).
     const p5 = path.join(tmp, 'p5');
-    cli('init', 'p-five', p5);
+    cli('init', 'p-five', p5, '--hooks');
     const marker = path.join(tmp, 'pwned.txt');
     fs.writeFileSync(path.join(p5, 'test', 'evil_test.lua'),
       `test("tries", function() io.open(${JSON.stringify(marker)}, "w"):write("x") end)\ntest("tries os", function() os.execute("echo x > ${marker.replace(/\\/g, '/')}") end)\n`);
@@ -751,7 +771,7 @@ try {
     // f.viewModel starts each property as Extra Cover does: a bool is false,
     // not 0 (found porting Match Center & Playing XI).
     const pDefaults = path.join(tmp, 'props-defaults');
-    cli('init', 'props-defaults', pDefaults);
+    cli('init', 'props-defaults', pDefaults, '--hooks');
     const hDefaults = JSON.parse(fs.readFileSync(path.join(pDefaults, 'hooks.json'), 'utf8'));
     hDefaults.props = [{ file: 'a/vm.lua', class: 'NVMThing', add: { EcLine: 'string', EcOn: 'bool', EcN: 'number', EcPic: 'image' } }];
     fs.writeFileSync(path.join(pDefaults, 'hooks.json'), JSON.stringify(hDefaults));
@@ -762,7 +782,7 @@ try {
     // Modules (src/<name>.lua + use), data/, and the stand-ins for files,
     // pictures and writes.
     const pCaps = path.join(tmp, 'caps');
-    cli('init', 'caps-test', pCaps);
+    cli('init', 'caps-test', pCaps, '--hooks');
     const fCaps = JSON.parse(fs.readFileSync(path.join(pCaps, 'feature.json'), 'utf8'));
     fs.writeFileSync(path.join(pCaps, 'feature.json'), JSON.stringify({ ...fCaps, settings: {}, files: true, pictures: true }));
     const hCaps = JSON.parse(fs.readFileSync(path.join(pCaps, 'hooks.json'), 'utf8'));
@@ -827,7 +847,7 @@ try {
     // canvas.image in tests: a game texture name or a ready picture, 16 a frame
     {
       const pI = path.join(tmp, 'pI');
-      cli('init', 'p-img', pI);
+      cli('init', 'p-img', pI, '--hooks');
       const fjI = JSON.parse(fs.readFileSync(path.join(pI, 'feature.json'), 'utf8'));
       fs.writeFileSync(path.join(pI, 'feature.json'), JSON.stringify({ ...fjI, overlay: true, pictures: true, images: true }));
       fs.writeFileSync(path.join(pI, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
@@ -882,7 +902,7 @@ try {
     // input: the keys and buttons feature.json names, onInput and ctx.input.down
     {
       const pK = path.join(tmp, 'pK');
-      cli('init', 'p-key', pK);
+      cli('init', 'p-key', pK, '--hooks');
       const fjK = JSON.parse(fs.readFileSync(path.join(pK, 'feature.json'), 'utf8'));
       fs.writeFileSync(path.join(pK, 'feature.json'), JSON.stringify({ ...fjK, input: ['k', 'triangle'] }));
       fs.writeFileSync(path.join(pK, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
@@ -928,7 +948,7 @@ try {
     {
       const mk = (name, fj, src, extra = {}) => {
         const d = path.join(tmp, name);
-        cli('init', name, d);
+        cli('init', name, d, '--hooks');
         const base = JSON.parse(fs.readFileSync(path.join(d, 'feature.json'), 'utf8'));
         fs.writeFileSync(path.join(d, 'feature.json'), JSON.stringify({ ...base, ...fj }));
         fs.writeFileSync(path.join(d, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
@@ -992,7 +1012,7 @@ try {
         ok(!was.problems.length && JSON.stringify(was.recipe) === JSON.stringify(now.recipe) && was.renamed.length === 3 && !now.renamed.length, `a feature with old names makes the same pack (${was.problems} ${was.renamed})`);
         ok(/"sound" is the old name of "gameSounds": use one of them/.test(one({ sound: true, gameSounds: true }).problems.join()), 'both names at once is refused');
         const pO = path.join(tmp, 'pOld');
-        cli('init', 'p-old', pO);
+        cli('init', 'p-old', pO, '--hooks');
         const src = path.join(pO, 'src', 'feature.lua'), text = fs.readFileSync(src, 'utf8');
         ok(/M\.onHook\(/.test(text) && !/Older names/.test(cli('check', pO).stdout), 'the template uses the new names, and check says nothing of them');
         fs.writeFileSync(src, text.replace('M.onHook(', 'M.onEvent('));
@@ -1059,7 +1079,7 @@ try {
       ok(validate(fSchema, fSchema, { id: 'x', name: 'X', version: '1', author: 'a', unknown: 1 }).some((e) => /unknown: not a field/.test(e))
         && validate(hSchema, hSchema, { file: 'a/b.lua', hooks: [{ target: 'A.b', when: 'later', call: 'update' }] }).some((e) => /when: not one of/.test(e)), 'the schemas catch an unknown field and a wrong value');
       const pSc = path.join(tmp, 'pSchema');
-      cli('init', 'p-schema', pSc);
+      cli('init', 'p-schema', pSc, '--hooks');
       const vs = JSON.parse(fs.readFileSync(path.join(pSc, '.vscode', 'settings.json'), 'utf8'));
       ok(fs.existsSync(path.join(pSc, 'schema', 'feature.schema.json')) && fs.existsSync(path.join(pSc, 'schema', 'hooks.schema.json')) && vs['json.schemas'].length === 2
         && !validate(fSchema, fSchema, JSON.parse(fs.readFileSync(path.join(pSc, 'feature.json'), 'utf8'))).length, 'init gives a feature the schemas and the editor settings that use them; its feature.json fits');
@@ -1068,7 +1088,7 @@ try {
     // match moments: names only (lib/moments.js), onMoment with nothing from the game
     {
       const pMo = path.join(tmp, 'pMoments');
-      cli('init', 'p-moments', pMo);
+      cli('init', 'p-moments', pMo, '--hooks');
       const fjMo = JSON.parse(fs.readFileSync(path.join(pMo, 'feature.json'), 'utf8'));
       fs.writeFileSync(path.join(pMo, 'feature.json'), JSON.stringify({ ...fjMo, runsIn: 'anywhere' }));
       fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['boundary', 'wicket'] }));
@@ -1094,7 +1114,7 @@ try {
     // hold hooks: the game kept in a step, with Extra Cover's limit
     {
       const pH = path.join(tmp, 'pHold');
-      cli('init', 'p-hold', pH);
+      cli('init', 'p-hold', pH, '--hooks');
       const hook = { target: 'ExampleHud.update', when: 'before', call: 'hold', event: 'walkOff', max: 3 };
       const hooks = (h) => fs.writeFileSync(path.join(pH, 'hooks.json'), JSON.stringify({ file: 'sim/hud/example_hud.lua', hooks: [h] }));
       hooks(hook);
@@ -1146,7 +1166,7 @@ try {
     // ctx.camera: a short shot while the ball is dead
     {
       const pC = path.join(tmp, 'pCamera');
-      cli('init', 'p-camera', pC);
+      cli('init', 'p-camera', pC, '--hooks');
       const fj = JSON.parse(fs.readFileSync(path.join(pC, 'feature.json'), 'utf8'));
       const set = (v) => fs.writeFileSync(path.join(pC, 'feature.json'), JSON.stringify({ ...fj, camera: v }));
       set(true);
@@ -1179,7 +1199,7 @@ try {
     // ctx.players: who is on the field and where
     {
       const pW = path.join(tmp, 'pWho');
-      cli('init', 'p-who', pW);
+      cli('init', 'p-who', pW, '--hooks');
       const fj = JSON.parse(fs.readFileSync(path.join(pW, 'feature.json'), 'utf8'));
       const set = (x) => fs.writeFileSync(path.join(pW, 'feature.json'), JSON.stringify({ ...fj, overlay: true, camera: true, players: true, ...x }));
       set({});
@@ -1211,7 +1231,7 @@ try {
     // preview --match: a scripted match through one running feature
     {
       const pP = path.join(tmp, 'pPlay');
-      cli('init', 'p-play', pP);
+      cli('init', 'p-play', pP, '--hooks');
       const fj = JSON.parse(fs.readFileSync(path.join(pP, 'feature.json'), 'utf8'));
       fs.writeFileSync(path.join(pP, 'feature.json'), JSON.stringify({ ...fj, overlay: true, match: true, camera: true, time: true }));
       fs.writeFileSync(path.join(pP, 'hooks.json'), JSON.stringify({ file: 'a/b.lua', hooks: [{ target: 'A.b', when: 'after', call: 'event', event: 'b' }], moments: ['boundary', 'wicket', 'ballDead', 'over', 'matchEnd'] }));
@@ -1243,7 +1263,7 @@ try {
     // menu: a page with the controls in the pause menu, taken at once
     {
       const pM = path.join(tmp, 'pMenu');
-      cli('init', 'p-menu', pM);
+      cli('init', 'p-menu', pM, '--hooks');
       const fj = JSON.parse(fs.readFileSync(path.join(pM, 'feature.json'), 'utf8'));
       const base = { ...fj, menu: 'Steady Hands', settings: { strength: 1, glow: true, tint: '#FF0000' }, controls: { strength: { label: 'Strength', min: 0, max: 2 }, glow: { label: 'Glow' }, tint: { label: 'Tint', type: 'colour' } } };
       const set = (x) => fs.writeFileSync(path.join(pM, 'feature.json'), JSON.stringify({ ...base, ...x }));
@@ -1272,7 +1292,7 @@ try {
     // ctx.time: slow motion while the ball is dead, always put back
     {
       const pT = path.join(tmp, 'pTime');
-      cli('init', 'p-time', pT);
+      cli('init', 'p-time', pT, '--hooks');
       const fj = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
       const set = (x) => fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fj, time: true, ...x }));
       set({});
@@ -1302,7 +1322,7 @@ try {
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');
-      cli('init', 'p-match', pM);
+      cli('init', 'p-match', pM, '--hooks');
       const fjM = JSON.parse(fs.readFileSync(path.join(pM, 'feature.json'), 'utf8'));
       fs.writeFileSync(path.join(pM, 'feature.json'), JSON.stringify({ ...fjM, match: true, overlay: true }));
       fs.writeFileSync(path.join(pM, 'hooks.json'), JSON.stringify({ file: 'sim/hud/emotesdisplay_hud.lua', hooks: [] }));
@@ -1328,7 +1348,7 @@ try {
     // text and colour controls, and a live change (f.setSettings, onSettings)
     {
       const pS = path.join(tmp, 'pS');
-      cli('init', 'p-live', pS);
+      cli('init', 'p-live', pS, '--hooks');
       const fjS = JSON.parse(fs.readFileSync(path.join(pS, 'feature.json'), 'utf8'));
       fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fjS, settings: { tag: 'EC', tint: '#C82838', size: 1 },
         controls: { tag: { label: 'Tag', type: 'text', maxLength: 8 }, tint: { label: 'Tint', type: 'colour' }, size: { label: 'Size', min: 0, max: 2 } } }));
@@ -1397,7 +1417,7 @@ try {
 
     // hooks.json against game/lua (what ec-feature game pull makes)
     const pHooks = path.join(tmp, 'hooks-vs-game');
-    cli('init', 'hooks-vs-game', pHooks);
+    cli('init', 'hooks-vs-game', pHooks, '--hooks');
     const gHooks = JSON.parse(fs.readFileSync(path.join(pHooks, 'hooks.json'), 'utf8'));
     const gameLua = path.join(pHooks, 'game', 'lua', ...gHooks.file.split('/'));
     fs.mkdirSync(path.dirname(gameLua), { recursive: true });
@@ -1420,7 +1440,7 @@ try {
 
     // line hooks against game/lua: placed as Extra Cover places them, compiled, the global check
     const pLines = path.join(tmp, 'lines-vs-game');
-    cli('init', 'lines-vs-game', pLines);
+    cli('init', 'lines-vs-game', pLines, '--hooks');
     const linesLua = path.join(pLines, 'game', 'lua', 'sim', 'score.lua');
     fs.mkdirSync(path.dirname(linesLua), { recursive: true });
     const scoreText = 'Score = {}\r\nfunction Score.add(arg_1_0, arg_1_1)\r\n\tlocal var_1_0 = arg_1_1 * 2\r\n\tlocal var_1_1 = var_1_0 + 1\r\n\treturn var_1_1\r\nend\r\n';
@@ -1520,7 +1540,7 @@ try {
       // check: a ui.json binding that names nothing on its view model is a Note, with a near name
       {
         const pb = path.join(tmp, 'bindcheck');
-        cli('init', 'bind-check', pb);
+        cli('init', 'bind-check', pb, '--hooks');
         fs.cpSync(path.join(ps, 'game'), path.join(pb, 'game'), { recursive: true });
         fs.writeFileSync(path.join(pb, 'hooks.json'), JSON.stringify({ file: 'app/noesis/util/nvm_side.lua', hooks: [],
           props: [{ file: 'app/noesis/util/nvm_side.lua', class: 'NVMSide', add: { EcBadge: 'string' } }] }));
@@ -1654,7 +1674,7 @@ try {
   // ---------------------------------------------------------------- ec-feature find
   {
     const fp = path.join(tmp, 'find-feature');
-    cli('init', 'find-feature', fp);
+    cli('init', 'find-feature', fp, '--hooks');
     ok(cli('find', 'Thing.go', fp).status !== 0 && /game pull/.test(cli('find', 'Thing.go', fp).stderr), 'find without game/lua says to pull it');
     const gl = path.join(fp, 'game', 'lua', 'sim');
     fs.mkdirSync(gl, { recursive: true });
@@ -1684,7 +1704,7 @@ try {
     ok(names(M('-- function M.update(dt) end\nlocal s = "M.draw = 1"\nfunction M.updateAll() end\nlocal other = {}\nfunction other.update() end\nif M.draw == nil then end')) === '', 'comments, text, other names and other tables do not count');
     ok(names(M('function M.line(a) end\nfunction M.onMoment() M.line(1) end'), { moments: ['ball'] }) === '', 'nor does a helper its own code calls');
     const np = path.join(tmp, 'never-runs');
-    cli('init', 'never-runs', np);
+    cli('init', 'never-runs', np, '--hooks');
     const f = path.join(np, 'src', 'feature.lua'), src = fs.readFileSync(f, 'utf8');
     fs.writeFileSync(f, src.replace(/return M\s*$/, 'function M.onInput(name) end\n\nreturn M\n'));
     const said = cli('check', np);
@@ -1704,7 +1724,7 @@ try {
       ok(!lint(src).length, `library ${m} keeps the code rules (${lint(src).map((p) => p.text).join('; ')})`);
     }
     const lp = path.join(tmp, 'lib-feature');
-    cli('init', 'lib-feature', lp);
+    cli('init', 'lib-feature', lp, '--hooks');
     const listed = cli('add', '--list');
     ok(listed.status === 0 && mods.every((m) => listed.stdout.includes(m)), 'add --list names every module');
     ok(cli('add', 'nonesuch', lp).status !== 0, 'add refuses a module the library does not have');
@@ -1719,7 +1739,7 @@ try {
     cli('init', 'lib-uionly', ulp, '--ui');
     ok(cli('add', 'timers', ulp).status !== 0 && !fs.existsSync(path.join(ulp, 'src')), 'add refuses a feature made only of UI edits');
     const linked = path.join(tmp, 'lib-linked');
-    cli('init', 'lib-linked', linked);
+    cli('init', 'lib-linked', linked, '--hooks');
     fs.rmSync(path.join(linked, 'src'), { recursive: true });
     fs.mkdirSync(path.join(tmp, 'lib-elsewhere'));
     fs.symlinkSync(path.join(tmp, 'lib-elsewhere'), path.join(linked, 'src'), 'junction');
@@ -1728,7 +1748,7 @@ try {
     if (lua) {
       for (const m of mods) {
         const fp = path.join(tmp, `lib-${m}`);
-        cli('init', `lib-${m}`, fp);
+        cli('init', `lib-${m}`, fp, '--hooks');
         cli('add', m, fp);
         fs.writeFileSync(path.join(fp, 'src', 'feature.lua'), `return { lib = use("${m}") }\n`);
         const fj = JSON.parse(fs.readFileSync(path.join(fp, 'feature.json'), 'utf8'));
@@ -1880,7 +1900,7 @@ try {
   ok(threw && /closes <A>/.test(threw.message), 'XAML that is not well-formed is refused');
 
   const uiProj = path.join(tmp, 'ui-proj');
-  ok(cli('init', 'ui-thing', uiProj).status === 0, 'init for the UI checks');
+  ok(cli('init', 'ui-thing', uiProj, '--hooks').status === 0, 'init for the UI checks');
   fs.writeFileSync(path.join(tmp, 'stock.xaml'), stockX);
   fs.writeFileSync(path.join(tmp, 'edited.xaml'), editX);
   let r = cli('ui-diff', 'hud/x.xaml', path.join(tmp, 'stock.xaml'), path.join(tmp, 'edited.xaml'), uiProj);
@@ -2107,7 +2127,7 @@ try {
       ok(r.status !== 0 && /--at N goes with --trace/.test(r.stdout + r.stderr), '--at needs --trace');
       fs.rmSync(path.join(pv, 'traces'), { recursive: true, force: true });
       const tpl = path.join(tmp, 'pv-tpl');
-      cli('init', 'pv-tpl', tpl);
+      cli('init', 'pv-tpl', tpl, '--hooks');
       r = spawnSync(process.execPath, [CLI, 'preview', tpl], { encoding: 'utf8' });
       ok(r.status !== 0 && /no "overlay": true/.test(r.stdout + r.stderr), 'a feature with no overlay: preview says what it previews');
       ok(fs.readFileSync(path.join(tpl, '.gitignore'), 'utf8').includes('preview/'), 'a new feature keeps preview/ out of git');

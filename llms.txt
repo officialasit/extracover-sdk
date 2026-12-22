@@ -34,7 +34,8 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [chant-control](examples/chant-control/): game fields with ctx.game.set, an optional hook, the debug panel, a list setting
 - [boundary-bells](examples/boundary-bells/): sounds of its own, replacing the game's bat sound, an optional hook
 - [quick-wheel](examples/quick-wheel/): hold a button for a four-way wheel, pick with the right stick (the D-pad, sticks and releases)
-- [template](template/): what `ec-feature init` creates
+- [template](template/): what `ec-feature init` creates, a small feature that works as it is
+- [template-hooks](template-hooks/): what `ec-feature init --hooks` puts in it instead, to run from a game function you name
 - [library](library/): reviewed modules `ec-feature add` copies into a feature (timers, versioned saved data, messages between parts)
 
 ## Optional

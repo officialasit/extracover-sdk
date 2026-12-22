@@ -149,6 +149,10 @@ node ../extracover-sdk/bin/ec-feature.js test
 node ../extracover-sdk/bin/ec-feature.js build
 ```
 
+What `init` makes works as it is: on the first ball of an offline match it says
+it is running, then it shows a line at every boundary and wicket. Try that
+first, then change `src/feature.lua`.
+
 Tip: `npm link` inside `extracover-sdk` puts `ec-feature` on your `PATH`, so
 the commands become `ec-feature check`, `ec-feature test` and so on.
 
@@ -203,7 +207,7 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 
 | Command | What it does |
 |---|---|
-| `ec-feature init <id> [folder]` | Start a feature from the template, or with `--from <example>` from a working [example](examples/) under your own id. |
+| `ec-feature init <id> [folder]` | Start a feature that works as it is, or with `--from <example>` from one of the [examples](examples/) under your own id. `--hooks`: one that runs from a game function you name. |
 | `ec-feature add <module> [folder]` | Copy a module of the SDK's [library](library/) (timers, saved data with versions, messages between parts) into `src/`. `--list` says what there is. |
 | `ec-feature doctor [folder]` | Is this computer ready: Node.js, LuaJIT (and whether it is the game's version), Extra Cover, the game, developer mode, git, gh, and `game/` in a feature folder. Each missing piece comes with its fix. |
 | `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. `--json` prints one JSON object (problems with file and line) for editors and scripts. |
@@ -262,8 +266,9 @@ return M
 }
 ```
 
-The names above are placeholders: hook the real file and functions from your
-own game files. The full rules, limits and the test API are in
+`ec-feature init <id> --hooks` starts from this. The names above are
+placeholders: hook the real file and functions from your own game files (`check`
+reminds you until you do). The full rules, limits and the test API are in
 [docs/FORMAT.md](docs/FORMAT.md).
 
 ### The rules in one minute

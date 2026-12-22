@@ -63,7 +63,7 @@ jobs:
           $ver = "$($p[0]).$([int]$p[1] + 1).0-internal.$env:RUN"
           $out = Join-Path $env:RUNNER_TEMP "extracover-sdk-$ver"
           New-Item -ItemType Directory $out | Out-Null
-          foreach ($d in 'bin','lib','library','mock','template','examples','docs','skills','assets','test') { Copy-Item $d -Destination $out -Recurse }
+          foreach ($d in 'bin','lib','library','mock','template','template-hooks','examples','docs','skills','assets','test') { Copy-Item $d -Destination $out -Recurse }
           foreach ($f in 'README.md','LICENSE.md','CHANGELOG.md','AGENTS.md','llms.txt','CODE_OF_CONDUCT.md','CONTRIBUTING.md','SECURITY.md','package.json') { Copy-Item $f -Destination $out }
           # The version, in the zip's copy only.
           $json = Get-Content (Join-Path $out package.json) -Raw

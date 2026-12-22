@@ -19,7 +19,7 @@ Distinguish offline authoring from in-game installation. A missing app or a lega
 
 For an existing feature, read its AGENTS.md, feature.json and hooks.json. Preserve the creator's instructions. If instructions are missing, use ec-feature agents in the feature folder.
 
-For a new feature, read ec-feature docs examples and choose the closest example or the default template. Run ec-feature init <id> in the parent folder, optionally with --from <example>. Enter the new folder and read AGENTS.md before changing code. Use ec-feature docs design and docs reference for the installed SDK's rules.
+For a new feature, read ec-feature docs examples and choose the closest example or the default template. Run ec-feature init <id> in the parent folder, optionally with --from <example>, or --hooks to start from a game function (its names are placeholders: replace them). Enter the new folder and read AGENTS.md before changing code. Use ec-feature docs design and docs reference for the installed SDK's rules.
 
 Run check, test and build from the feature folder. Report what passed, whether hooks were checked against real game files and where the pack was written. Keep game/ local. Never infer gameplay success from passing mocks.
 
