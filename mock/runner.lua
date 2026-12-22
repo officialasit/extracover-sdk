@@ -217,7 +217,7 @@ local function load_feature(opts)
 	-- Anything else is left out, as in the game.
 	local matchNow
 	local N, B, T = "n", "b", "t"
-	local MATCH_FIELDS = { innings = N, overs = N, balls = N, wickets = N, runs = N, freeHit = B, completed = B, fieldingTeam = T, battingTeam = T }
+	local MATCH_FIELDS = { innings = N, overs = N, balls = N, wickets = N, runs = N, freeHit = B, completed = B, fieldingTeam = T, battingTeam = T, target = N, maxOvers = N, ballsPerOver = N }
 	local PLAYER_FIELDS = {
 		striker = { name = T, runs = N, balls = N }, nonStriker = { name = T, runs = N, balls = N },
 		bowler = { name = T, overs = N, wickets = N, runs = N },
@@ -1127,7 +1127,7 @@ if cfg.lifecycle then
 	local BAT, BOWL = "Home XI", "Away XI"
 	local function innings(i, overs)
 		return { innings = i, overs = overs, balls = 2, runs = 40 + overs * 7, wickets = 1, freeHit = false, completed = false,
-			battingTeam = i == 1 and BAT or BOWL, fieldingTeam = i == 1 and BOWL or BAT,
+			battingTeam = i == 1 and BAT or BOWL, fieldingTeam = i == 1 and BOWL or BAT, maxOvers = 20, ballsPerOver = 6, target = i == 2 and 181 or nil,
 			striker = { name = "A Batter", runs = 21, balls = 17 }, nonStriker = { name = "B Batter", runs = 9, balls = 11 },
 			bowler = { name = "C Bowler", overs = 2, wickets = 1, runs = 14 } }
 	end
@@ -1201,8 +1201,8 @@ if cfg.lifecycle then
 		end)
 	end
 	phase("the innings break", function()
-		setMatch({ innings = 1, overs = 20, balls = 0, runs = 180, wickets = 6, battingTeam = BAT, fieldingTeam = BOWL }) frames(10)
-		setMatch({ innings = 2, overs = 0, balls = 0, runs = 0, wickets = 0, battingTeam = BOWL, fieldingTeam = BAT }) frames(10)
+		setMatch({ innings = 1, overs = 20, balls = 0, runs = 180, wickets = 6, battingTeam = BAT, fieldingTeam = BOWL, maxOvers = 20, ballsPerOver = 6 }) frames(10)
+		setMatch({ innings = 2, overs = 0, balls = 0, runs = 0, wickets = 0, battingTeam = BOWL, fieldingTeam = BAT, maxOvers = 20, ballsPerOver = 6, target = 181 }) frames(10)
 		setMatch(innings(2, 1)) frames(20)
 	end)
 	phase("the match ends, back to the menus", function()

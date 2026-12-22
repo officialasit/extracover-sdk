@@ -1366,6 +1366,14 @@ try {
       ok(/slow motion is for offline features only/.test(cli('check', pT).stdout), 'never in a feature that runs online');
     }
 
+    // every field the types promise is one the test runner passes on
+    {
+      const run = fs.readFileSync(path.join(ROOT_SDK, 'mock', 'runner.lua'), 'utf8'), types = fs.readFileSync(path.join(ROOT_SDK, 'lib', 'basics', 'extracover.lua'), 'utf8').replace(/\r/g, '');
+      const said = [...types.split('---@class ExtraCoverMatch\n')[1].split(/\n(?!---@field)/)[0].matchAll(/@field (\w+)/g)].map((x) => x[1]);
+      const known = /MATCH_FIELDS = \{([^}]*)\}/.exec(run)[1] + /PLAYER_FIELDS = \{([\s\S]*?)\n\t\}/.exec(run)[1];
+      ok(said.length > 10 && said.every((k) => new RegExp(`\\b${k} = `).test(known)), `f.setMatch takes every field of ctx.match (${said.filter((k) => !new RegExp(`\\b${k} = `).test(known))})`);
+    }
+
     // ctx.scene: the game's own scenes after a ball
     {
       const pS = path.join(tmp, 'pScene');
@@ -1419,6 +1427,7 @@ try {
         '  m = f.ctx.match.get()',
         '  expect_eq(m.runs, 31) expect_eq(m.wickets, nil) expect_eq(m.freeHit, false) expect_eq(m.completed, true) expect_eq(m.extra, nil)',
         '  expect_eq(#m.battingTeam, 64) expect_eq(m.bowler.overs, 2) expect_eq(m.bowler.spin, nil)',
+        '  f.setMatch{ target = 161, maxOvers = 20, ballsPerOver = 5 } m = f.ctx.match.get() expect_eq(m.target, 161) expect_eq(m.maxOvers, 20) expect_eq(m.ballsPerOver, 5)',
         'end)',
       ].join('\n'));
       const tM = cli('test', pM);

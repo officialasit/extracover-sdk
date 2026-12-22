@@ -1,0 +1,16 @@
+{
+  "id": "six-celebration",
+  "name": "Six Celebration",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "After a six, a slow look round the batter who hit it. Offline matches only.",
+  "runsIn": "offline",
+  "settings": { "slowMotion": true, "seconds": 4 },
+  "controls": {
+    "slowMotion": { "label": "Slow motion", "help": "The first moments at half speed" },
+    "seconds": { "label": "How long", "help": "Seconds the shot lasts", "min": 2, "max": 6, "step": 0.5 }
+  },
+  "players": true,
+  "camera": true,
+  "time": true
+}

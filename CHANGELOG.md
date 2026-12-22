@@ -14,6 +14,8 @@ All notable changes to the Extra Cover SDK. The format follows
   the bowler's speed (as the score bar shows it), delivery and length. Features
   that take only the name work as before. In tests,
   `f.moment("boundary", { six = true, runs = 6 })`.
+- **Two examples:** `six-celebration` (moments, players, camera, slow motion)
+  and `chase-card` (a stats card with its own page in the pause menu).
 - **`ctx.scene`** (`"scenes": true`): one of the game's own player reactions
   after a ball, by name: `ctx.scene.afterBall("captain-clap")`. In tests,
   `f.ballEnds()`.

@@ -52,10 +52,10 @@ safely beside every other mod.
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
 | Put those settings in the game's own pause menu too | `"menu": "Title"` beside `controls` | [format](docs/FORMAT.md#a-page-in-the-pause-menu) |
 | Slow the game down for a moment between balls | `"time": true`, `ctx.time.slow(factor, seconds)` | [format](docs/FORMAT.md#slow-motion) |
-| Show a camera shot of your own between balls | `"camera": true`, `ctx.camera.shot{...}` | [format](docs/FORMAT.md#a-camera-shot) |
+| Show a camera shot of your own between balls | `"camera": true`, `ctx.camera.shot{...}` | [six-celebration](examples/six-celebration/) |
 | Show one of the game's own player reactions after a ball | `"scenes": true`, `ctx.scene.afterBall(name)` | [format](docs/FORMAT.md#a-scene-after-the-ball) |
 | See who is on the field, where they stand, and where the ball is | `"players": true`, `ctx.players.get()`, `find("bowler")`, `ball()` | [format](docs/FORMAT.md#who-is-on-the-field) |
-| Read the score and the players | `"match": true`, `ctx.match.get()` | [format](docs/FORMAT.md#the-score-and-the-players) |
+| Read the score and the players | `"match": true`, `ctx.match.get()` | [chase-card](examples/chase-card/) |
 | React to a key or controller button | `"input": ["k"]`, `onInput(name)`, `ctx.input.down(name)` | [format](docs/FORMAT.md#keys-and-buttons) |
 | Show a debug panel while you work (developer mode only) | `"debug": true`, `ctx.debug.set(key, value)` | [reference](docs/REFERENCE.md#ctx) |
 | Test on what the game really passes | `ctx.debug.inspect(value, label)`, then `ec-feature fixture` | [format](docs/FORMAT.md#from-the-game-into-your-tests-inspect-and-fixture) |
