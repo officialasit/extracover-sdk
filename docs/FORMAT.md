@@ -42,7 +42,8 @@ end
 
 Positions are 1920 x 1080 screen pixels from the top left, whatever the
 player's resolution. Up to 64 boxes and 32 lines of text a frame, a line at
-most 120 characters, sizes `small` and `medium`. It is drawn with the game's
+most 120 characters, in five sizes: `small` and `medium` for lines of text,
+`large`, `xlarge` and `huge` for a title or one big number. It is drawn with the game's
 own widgets, in the match HUD. Keep it small, clear of the score
 bar and the middle of the screen, and cheap (it runs every frame); never
 keep `canvas`. A feature that only draws needs no hooks: set `file` to
@@ -141,8 +142,10 @@ end
 ```
 
 Fields: `innings`, `overs` (completed), `balls` (legal balls this over),
-`runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`, and
-`striker`, `nonStriker` and `bowler` with their names and figures. Any of them
+`runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`,
+`target` (the score to reach, in the last innings only), `maxOvers` (`nil` in a
+match with no limit), `ballsPerOver`, and `striker`, `nonStriker` and `bowler`
+with their names and figures. Any of them
 can be `nil` (a game update can move one), so check before you use them. In
 tests, `f.setMatch{ ... }` sets what it returns.
 
@@ -220,6 +223,26 @@ ball goes live, at a replay, a new match, an error or a switch-off. It answers
 `false` and why when the game is already changing the speed itself. Offline
 features only: online, game time is shared with the other player. In tests,
 `f.speed()`.
+
+### A scene after the ball
+
+After some balls the game cuts to a player: the bowler claps, the captain waves
+a fielder over. With `"scenes": true` your feature chooses who and what:
+
+```lua
+function M.onMoment(name, info)
+  if name == "boundary" and info.six then ctx.scene.afterBall("captain-angry") end
+end
+```
+
+Ask any time during the ball; the scene comes as that ball ends, in place of
+what the game would have shown. When the game has something of its own to show
+(a wicket, an appeal, a review, a stats card) yours waits for the next free
+ball, six at most. `afterBall` answers `true`, or `false` and why, and
+`ctx.scene.waiting()` says what is still to come. The names are a fixed list
+([reference](REFERENCE.md#ctx)), each a scene the game plays at this moment
+itself, so a wrong name is refused and cannot upset the game. Offline features
+only. In tests, `f.ballEnds()` answers the scene that was shown.
 
 ### Keys and buttons
 
@@ -510,50 +533,62 @@ file system and frees every picture at the feature's reset.
 ### Match moments
 
 The simplest way to react to the match: name the moments in `moments` and
-Extra Cover calls `onMoment(name)` when each happens:
+Extra Cover calls `onMoment(name, info)` when each happens:
 
 ```json
-"moments": ["boundary", "wicket"]
+"moments": ["boundary", "wicket", "release"]
 ```
 
 ```lua
-function M.onMoment(name)
-  if name == "boundary" then tally.boundaries = tally.boundaries + 1 end
+function M.onMoment(name, info)
+  if name == "boundary" and info.six then sixes = sixes + 1 end
+  if name == "wicket" and info.how == "bowled" then show("Timber!") end
+  if name == "release" and info.speed and info.speed > 145 then show("Quick!") end
 end
 ```
 
-| Moment | When |
-|---|---|
-| `toss` | the toss is decided |
-| `innings` | an innings starts |
-| `ball` | a ball starts (the bowler at the mark) |
-| `release` | the bowler lets the ball go |
-| `shot` | bat on ball |
-| `noBall` | a no-ball |
-| `wide` | a wide |
-| `appeal` | an appeal |
-| `boundary` | the ball crosses the rope (four or six) |
-| `wicket` | a wicket falls |
-| `ballDead` | the ball is dead |
-| `over` | an over is completed |
-| `newBatter` | a new batter comes in |
-| `bowlerChange` | the bowler changes |
-| `replay` | the game queues a replay |
-| `matchEnd` | the match ends |
+`info` says what happened, in plain numbers, words and `true` or `false`:
+
+| Moment | When | `info` |
+|---|---|---|
+| `toss` | the toss is decided | nothing |
+| `innings` | an innings starts | `innings`, `battingTeam` |
+| `ball` | a ball starts (the bowler at the mark) | `batter`, `bowler` |
+| `release` | the bowler lets the ball go | `bowler`, `speed`, `kind`, `delivery`, `length`, `slower`, `effort` |
+| `shot` | the batter plays at the ball, and hits it or misses | `contact`, `timing`, `edge`, `thinEdge`, `fullToss`, `batter` |
+| `noBall` | a no-ball | `bowler` |
+| `wide` | a wide | `bowler` |
+| `appeal` | an appeal | nothing |
+| `boundary` | the ball crosses the rope (four or six) | `runs`, `six`, `batter` |
+| `wicket` | a wicket falls | `how`, `batter`, `bowler` |
+| `ballDead` | the ball is dead | nothing |
+| `over` | an over is completed | `bowler`, `overs` |
+| `newBatter` | a new batter comes in | nothing |
+| `bowlerChange` | the bowler changes | `bowler` |
+| `replay` | the game queues a replay | nothing |
+| `matchEnd` | the match ends | `draw`, `winner` |
+
+What each value means is in [REFERENCE.md](REFERENCE.md#what-a-moment-says).
+`info` is always a table, but any value in it can be `nil` (a game update can
+move one), so check a number before you compare it.
+
+**`shot` is every ball the batter plays at**, a play and a miss too. For a ball
+that was hit, ask `info.contact`. A ball left alone brings no `shot`.
 
 Extra Cover keeps the link from each moment to the game's own events. When a
-game update renames an event, Extra Cover follows it and your feature needs
-no change. `onMoment` gets nothing from the game, so there is nothing to keep
-by mistake. A moment comes each time the game raises it (a replay may bring
-some again): if you want once a ball, keep your own flag and clear it at
-`ball`. With hooks elsewhere, moments need nothing more; a feature that only
-hears moments names `listeners/vibration/vibration_listener.lua` as its file
-with `hooks: []`. In tests, `f.moment("boundary")`. Seen in a match: all but
-`toss`, `innings` and `matchEnd`.
+game update renames an event, Extra Cover follows it and your feature needs no
+change. `info` holds no game object, so there is nothing to keep by mistake. A
+moment comes each time the game raises it (a replay may bring some again): if
+you want once a ball, keep your own flag and clear it at `ball`. With hooks
+elsewhere, moments need nothing more; a feature that only hears moments names
+`listeners/vibration/vibration_listener.lua` as its file with `hooks: []`.
+
+In tests, `f.moment("boundary", { runs = 6, six = true })`. A value that moment
+never has is an error there, so a spelling mistake cannot pass.
 
 ### Game events
 
-When you need what the game passes with an event (who bowled, where the ball
+When `info` does not say what you need, and you need what the game passes with an event (where the ball
 went), use the game's events directly:
 
 Many things in a match reach the game's own code as named events:

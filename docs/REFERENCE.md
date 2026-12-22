@@ -55,8 +55,9 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `debug` | boolean | `true` gives `ctx.debug`, a panel Extra Cover draws while developer mode is on. |
 | `time` | boolean | `true` gives `ctx.time`: slow motion while the ball is dead. Not with `runsIn: "anywhere"`. |
 | `camera` | boolean | `true` gives `ctx.camera`: a short camera shot while the ball is dead. |
+| `scenes` | boolean | `true` gives `ctx.scene`: one of the game's own player scenes as a ball ends. Not with `runsIn: "anywhere"`. |
 | `players` | boolean | `true` gives `ctx.players`: who is on the field, where they stand, and the ball. |
-| `match` | boolean | `true` gives `ctx.match.get()`, a plain copy of the score and players. |
+| `match` | boolean | `true` gives `ctx.match.get()`, a plain copy of the score, the target and the players. |
 | `input` | list | 1-12 keys, buttons or sticks the feature reads during matches: keyboard `a`-`z`, `0`-`9`, `F1`-`F12`; pad `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad-up`, `dpad-down`, `dpad-left`, `dpad-right` (never `start`, the game's pause); sticks `ljoy-x`, `ljoy-y`, `rjoy-x`, `rjoy-y` (values only, no presses). `l2` and `r2` are presses and a pressure. Gives `onInput(name)`, `onInputRelease(name)`, `ctx.input.down(name)` and `ctx.input.axis(name)`. |
 | `sounds` | object | 1-32 of your own sounds, name → a `.wav` in `data/` (name `^[a-z][a-z0-9_]{0,23}$`, not `sfx…`). Played with `ctx.sound.play(name)` in matches. WAV: 8-32 bit or float, mono/stereo, 8-96 kHz, up to 30 s and 8 MB each, 60 s together. |
 | `fast` | boolean | `true` keeps your code compiled by LuaJIT's JIT. Only for heavy loops (pixels, big tables): Extra Cover cannot stop a runaway loop in compiled code, so the review checks every loop is bounded. See Time. |
@@ -89,7 +90,7 @@ schemas give names, types and limits; `ec-feature check` still has the final wor
 | `hooks` | array | 1-48 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `sound` is `true`, or `file` is a `props` file. |
 | `lines` | array | Optional, 1-16 line hooks (below). A file with line hooks may have `hooks: []` or none. |
 | `alsoFiles` | array | Optional, at most 11 further `{ "file", "anchors", "hooks", "lines" }` (12 game files in all), same rules. Each file once. 48 hooks and 16 line hooks in all files together. |
-| `moments` | array | Optional, 1-16 match moments, each once: `toss`, `innings`, `ball`, `release`, `shot`, `noBall`, `wide`, `appeal`, `boundary`, `wicket`, `ballDead`, `over`, `newBatter`, `bowlerChange`, `replay`, `matchEnd`. Gives `onMoment(name)`, with nothing from the game. FORMAT.md, "Match moments". |
+| `moments` | array | Optional, 1-16 match moments, each once: `toss`, `innings`, `ball`, `release`, `shot`, `noBall`, `wide`, `appeal`, `boundary`, `wicket`, `ballDead`, `over`, `newBatter`, `bowlerChange`, `replay`, `matchEnd`. Gives `onMoment(name, info)`: `info` says what happened (below, "What a moment says"). FORMAT.md, "Match moments". |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
 | `writes` | array | Optional, 1-16 game field names `^[A-Za-z_][A-Za-z0-9_]{0,47}$` that `ctx.game.set` may change. Never a name starting `__`, a Lua keyword, a blocked name or `setmetatable`. Gives `ctx.game`. |
 | `tune` | array | Optional, 1-16 `{ "file": "<game data file>.lua", "values": { "Name.field[2].x": value } }`, at most 256 values in all. Each value is set every time the game loads that file, only where the game's own value has the same type (a number stays a number). Values: finite numbers, true/false, or up to 64 letters, digits, spaces, `.`, `_` and `-`. Only presentation data: files under `intermediatelua/visualconfig/` or `intermediatelua/lighting/`, and `design/matchsettingstile_config.lua`; never gameplay config, because it applies in every mode, online included. `check` reads each path in `game/lua` and reports any the file does not have. |
@@ -164,7 +165,7 @@ game file: a file a HUD pack or another feature changes is refused. Details:
 | `setup(ctx)` | Once, when the feature starts. Runs in every match type. |
 | `update(dt, ...)` | From an `update` hook. `dt`: seconds since the last update (0 the first time), then the game function's arguments (`self` first for a method). |
 | `onHook(name, ...)` | From an `event` hook. |
-| `onMoment(name)` | For each match moment in `moments`, with nothing from the game. |
+| `onMoment(name, info)` | For each match moment in `moments`. `info`: what happened, as plain values (below). |
 | `onGameEvent(name, event, ...)` | For each game event in `events`, with what the game passes. |
 | `onSettings(settings)` | The player changed settings in Extra Cover while the game ran: at the next match, before `reset`, with `ctx.settings` already holding them. With `menu`, also at once when they change one in the pause menu, so possibly in the middle of a match. |
 | `onInput(name)` | Each press of a key or button in `input`, during a match (read once a frame). |
@@ -179,6 +180,44 @@ game file: a file a HUD pack or another feature changes is refused. Details:
 With `runsIn` `"offline"` (default), only `setup` runs outside ordinary
 offline matches: nothing else is called online, ranked, co-op, in nets or
 tutorials.
+
+### What a moment says
+
+`onMoment(name, info)`: `info` is always a table, a fresh one each time. Any
+value can be `nil`. The moments not listed bring an empty table.
+
+| Moment | `info.` | |
+|---|---|---|
+| `innings` | `innings` | the innings that starts (1, 2, ...) |
+|  | `battingTeam` | the team that bats |
+| `ball` | `batter` | the batter on strike |
+|  | `bowler` | the bowler |
+| `release` | `bowler` | the bowler |
+|  | `speed` | km/h, as the score bar shows it |
+|  | `kind` | pace or spin: `"pace"`, `"spin"` |
+|  | `delivery` | what the bowler chose to bowl: `"standard"`, `"outSwing"`, `"inSwing"`, `"offCutter"`, `"legCutter"`, `"offBreak"`, `"legBreak"`, `"doosra"`, `"googly"`, `"armBall"`, `"slider"`, `"topSpin"` |
+|  | `length` | the length the bowler aimed for: `"short"`, `"good"`, `"full"`, `"veryFull"` |
+|  | `slower` | a slower ball |
+|  | `effort` | an effort ball |
+| `shot` | `contact` | the bat met the ball; false for a play and a miss |
+|  | `timing` | the game's own word for the timing: `"earlyMiss"`, `"early"`, `"ideal"`, `"good"`, `"ok"`, `"late"`, `"lateMiss"` |
+|  | `edge` | which edge took it; nil for none: `"inside"`, `"outside"` |
+|  | `thinEdge` | a thin edge |
+|  | `fullToss` | the ball did not bounce first |
+|  | `batter` | the batter |
+| `noBall` | `bowler` | the bowler |
+| `wide` | `bowler` | the bowler |
+| `boundary` | `runs` | four or six: `4`, `6` |
+|  | `six` | a six |
+|  | `batter` | the batter on strike |
+| `wicket` | `how` | how the batter got out: `"bowled"`, `"caught"`, `"lbw"`, `"stumped"`, `"runOut"`, `"retired"`, `"retiredHurt"` |
+|  | `batter` | who is out |
+|  | `bowler` | the bowler, when the wicket is theirs (not a run out) |
+| `over` | `bowler` | who bowled it |
+|  | `overs` | overs completed this innings |
+| `bowlerChange` | `bowler` | the new bowler |
+| `matchEnd` | `draw` | nobody won |
+|  | `winner` | the winning team; nil for a draw |
 
 ### Answers from prefix, postfix, hold and line
 
@@ -214,9 +253,11 @@ always gives the game's own behaviour.
 | `ctx.time.stop()`, `ctx.time.active()` | Normal speed now; whether your slow motion is on. |
 | `ctx.camera.shot{ at, look, fov, seconds, to }` | Only with `"camera": true`. `at` and `look` are `{ x, y, z }` in metres (the middle of the pitch at 0, `y` up; up to 250 m out, 0.3-120 m high), `fov` 5-90 degrees (default 35), `seconds` 0.5-10. `to` (any of `at`, `look`, `fov`) moves there, eased. Returns `true`, or `false` and why. Only while the ball is dead and no replay runs; the ball going live ends it that frame. |
 | `ctx.camera.stop()`, `ctx.camera.active()`, `ctx.camera.free()` | Hand the camera back now; whether your shot is on; whether one may start. |
+| `ctx.scene.afterBall(name)` | Only with `"scenes": true`. The game shows this scene as the ball ends: `bowler-fired-up`, `bowler-clap`, `bowler-fed-up`, `bowler-shake-off`, `bowler-angry-walk`, `bowler-storm-off`, `captain-clap`, `captain-angry`, `captain-gesture`, `fielder-clap`, `fielder-angry`. Returns `true`, or `false` and why. It waits while the game has something of its own to show (a wicket, an appeal, a review, a stats card), six balls at most, and is dropped at the end of an innings and in a match with scenes switched off. Asking again replaces it. |
+| `ctx.scene.waiting()`, `ctx.scene.cancel()` | The scene still to be shown, or nil; take it back. |
 | `ctx.players.get()` | Only with `"players": true`. A fresh list of everyone on the field, by id: `id`, `side` (`"batting"` or `"fielding"`), `role` (`"striker"`, `"nonStriker"`, `"bowler"`, `"keeper"` or nil), `name`, `at` `{ x, 0, z }`, `facing` `{ x, z }`. `nil` outside a match; any value but `id`, `side` and `at` may be nil. |
 | `ctx.players.find(role)`, `ctx.players.ball()` | The player with that role, or nil; `{ at = { x, y, z } }` for the ball, or nil. |
-| `ctx.match.get()` | Only with `"match": true`. A fresh table: `innings`, `overs` (completed), `balls` (legal balls this over), `runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`, and `striker`, `nonStriker` (`name`, `runs`, `balls`) and `bowler` (`name`, `overs`, `wickets`, `runs`). `nil` outside a match; any value can be `nil`. Read as the score bar reads it, at most once a frame. |
+| `ctx.match.get()` | Only with `"match": true`. A fresh table: `innings`, `overs` (completed), `balls` (legal balls this over), `runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`, `target` (the score to reach to win: the last innings only), `maxOvers` (this innings, less any lost to rain; `nil` without a limit), `ballsPerOver`, and `striker`, `nonStriker` (`name`, `runs`, `balls`) and `bowler` (`name`, `overs`, `wickets`, `runs`). `nil` outside a match; any value can be `nil`. Read as the score bar reads it, at most once a frame. |
 | `ctx.input.down(name)` | Only with `input`. Whether that key or button is held, as of the last frame of a match. |
 | `ctx.input.axis(name)` | Only with `input`. A stick's position (`ljoy-x` ... `rjoy-y`, -1 to 1) or a trigger (`l2`, `r2`: 0 or 1, never in between), as of the last frame; 0 for a name `input` does not list. |
 | `ctx.debug.set(key, value)`, `.clear(key)`, `.note(text)`, `.show(on)`, `.on()` | Only with `"debug": true`. Rows (16, key 24 and value 80 characters) and the last 5 notes in Extra Cover's debug panel (left edge, from y 300 so your own top-left drawing stays clear), under its own rows (state, errors, time). Drawn only while developer mode is on; otherwise the calls do nothing. |
@@ -281,7 +322,7 @@ each 0 to 1 (missing parts are 1). Numbers out of range are clamped.
 | Call | |
 |---|---|
 | `canvas.box(x, y, w, h, colour)` | A filled rectangle. At most 64 a frame. |
-| `canvas.text(x, y, text, opts)` | One line, at most 120 characters (control characters become spaces), at most 32 a frame. `opts`: `size` `"small"` (default) or `"medium"`, `align` `"left"` (default), `"centre"` or `"right"` within `width` (default 600, at most 1920), `colour`. |
+| `canvas.text(x, y, text, opts)` | One line, at most 120 characters (control characters become spaces), at most 32 a frame. `opts`: `size` `"small"` (default, a line 28 high), `"medium"` (38), `"large"` (44), `"xlarge"` (64) or `"huge"` (100), `align` `"left"` (default), `"centre"` or `"right"` within `width` (default 600, at most 1920), `colour`. |
 | `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is the name of one of the game's UI textures (in its `uitextures` table) or a ready picture from `ctx.pictures`. At most 16 a frame. `opts.alpha` 0-1; `opts.crop` `{ u0, v0, u1, v1 }` (each 0-1, `u0 < u1`, `v0 < v1`) draws that cell of the picture, a bad one draws nothing and returns `false` with a reason; `opts.colour` `{ r, g, b }` tints it. Returns `false` and a reason for any other `src`. An older Extra Cover returns `false`, "not switched on". |
 | `canvas.width`, `canvas.height` | 1920, 1080. |
 
@@ -323,7 +364,15 @@ shown. Outside `draw` the canvas does nothing.
 - **Clashes.** Extra Cover tells a player, before installing, when your feature
   shares something with one they have: the same button, a `prefix` (or
   `postfix`, or `hold`) on the same function, the same line, a tuned value set
-  differently, or a camera shot for the same moment. Both can still run.
+  differently, or a camera shot for the same moment. They can install both.
+- **Two features on one function.** The one installed last is asked first. When
+  its `prefix` answers `"skip"`, the game's function does not run and neither
+  do the other feature's hooks on it: no `prefix`, `postfix`, `update` or
+  `onHook` there. With `"args"` or no answer, the other one is asked next, with
+  those arguments. A `postfix` runs the other way round: the one installed last
+  has the final word. So answer `"skip"` only when you mean it, and never count
+  on a hook that another mod can skip: use `moments` or `events` to know what
+  happened.
 - Two features may change the same game field: each one's value is put back
   in order, ending at the game's own.
 - Keep match state in the module's own tables and clear it in `reset()`.
@@ -346,7 +395,7 @@ shown. Outside `draw` the canvas does nothing.
 | | |
 |---|---|
 | `f.module`, `f.ctx`, `f.log` | The module, its ctx, the lines it logged. |
-| `f.update(dt, ...)`, `f.event(name, ...)`, `f.moment(name)` (a moment in `moments`), `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. `f.reset()` also puts back what `ctx.game.set` wrote, frees pictures and clears the error count and a switch-off after errors, as Extra Cover does. When every hook calling this way (for `f.event`, with this event) has `reset: true`, the call resets first. |
+| `f.update(dt, ...)`, `f.event(name, ...)`, `f.moment(name, info)` (a moment in `moments`; `info` holds only what that moment has), `f.gameEvent(name, event, ...)`, `f.reset()` | Call it as the hooks would. `f.reset()` also puts back what `ctx.game.set` wrote, frees pictures and clears the error count and a switch-off after errors, as Extra Cover does. When every hook calling this way (for `f.event`, with this event) has `reset: true`, the call resets first. |
 | `f.match{ offline = false }` | Leave the ordinary offline match tests start in (a menu, an online, ranked or co-op match, nets…). Then, as in the game, only calls from hooks with `runsIn: "anywhere"` reach the feature (unless `feature.json` says `"runsIn": "anywhere"`), what `ctx.game.set` wrote goes back at the next call (in the game, the next frame), and a reset that comes meanwhile waits for the next call that may act. `f.match{ offline = true }` comes back. |
 | `f.holding(name, ...)` | Calls `hold` as the game would: `true` while the game is held, `false` when it goes on, the hook's `max` included (time is the `dt` you pass `f.update`). `f.hold` is for buttons. |
 | `f.prefix(name, ...)`, `f.postfix(name, results, ...)`, `f.line(name, ...)` | The answer Extra Cover would act on, or nothing. For `f.line`, pass the locals in `hooks.json` order; `"return"` counts only for a line hook with `canReturn`. |
@@ -359,6 +408,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.wait(seconds)` | Time passes and none of your hooks is called; `f.update(dt)` passes time and calls your `update`. |
 | `f.speed()` | The game's speed with your slow motion (1 is normal; with `time`). `f.ballDead(false)` sends the ball live. |
 | `f.camera()`, `f.ballDead(dead)` | What the picture shows: `{ at, look, fov }` of your shot, or nil for the game's camera (time is the `dt` you pass `f.update`); the ball dead (how tests start) or, with `false`, live. |
+| `f.ballEnds(info)` | A ball ends (with `scenes`): the scene shown for your feature then, or nil. `{ wicket = true }`, `appeal` or `review` makes it wait; `{ inningsOver = true }` drops it. |
 | `f.setPlayers(list)`, `f.setBall(at)` | Who and what `ctx.players` sees from now on (with `players`); `nil` for nobody, as out of a match. Each player needs `id`, `side` and `at`. |
 | `f.setMatch(m)` | What `ctx.match.get()` returns from now on (copied as Extra Cover copies it). |
 | `f.press(name)`, `f.hold(name, on)` | A press of one of the feature's `input` keys (calls `onInput`, with it held meanwhile); hold or let go of one for `ctx.input.down`. |

@@ -1,0 +1,18 @@
+{
+  "id": "chase-card",
+  "name": "Chase Card",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "A small card after each over and wicket: the score, the run rate, and what a chase still needs.",
+  "runsIn": "anywhere",
+  "settings": { "show": true, "seconds": 6, "side": "Left", "accent": "#FFC740" },
+  "controls": {
+    "show": { "label": "Show the card" },
+    "seconds": { "label": "Seconds on screen", "min": 2, "max": 12, "step": 1 },
+    "side": { "label": "Side of the screen", "choices": ["Left", "Right"] },
+    "accent": { "label": "Accent colour", "type": "colour" }
+  },
+  "menu": "Chase Card",
+  "match": true,
+  "overlay": true
+}

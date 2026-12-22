@@ -1,0 +1,6 @@
+{
+  "file": "sim/universe/universe.lua",
+  "anchors": [],
+  "hooks": [],
+  "moments": ["ball", "boundary", "ballDead"]
+}

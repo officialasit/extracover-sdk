@@ -1,0 +1,133 @@
+# A public release of the SDK, as a draft. Run it from the Actions tab, on main.
+#
+#   1. check    the confirmation, the branch, and that the changelog has notes
+#   2. test     the whole suite, with every released version's examples
+#   3. build    the Windows zip with LuaJIT, tested as it will be downloaded
+#   4. draft    the version commit on main, then a DRAFT release with the zip
+#               and its SHA-256
+#
+# Nobody can download anything until a person publishes the draft; publishing
+# it makes the tag. Betas are marked as pre-releases.
+#
+# If step 4 fails after the version commit is on main, run only that job again
+# ("Re-run failed jobs"): it finds the commit and makes the draft.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'beta = try it; patch / minor / major = the stable version'
+        required: true
+        type: choice
+        default: beta
+        options: [beta, patch, minor, major]
+      compatible:
+        description: "Extra Cover's CI is green with this SDK (its job: Works with the Feature SDK)"
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      date: ${{ steps.version.outputs.date }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # the tags
+          persist-credentials: false
+      - id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          COMPATIBLE: ${{ inputs.compatible }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          [ "$BRANCH" = main ] || { echo "::error::Releases are made from main only (got $BRANCH)."; exit 1; }
+          [ "$COMPATIBLE" = true ] || { echo "::error::Check Extra Cover's CI with this SDK first, then tick the box."; exit 1; }
+          DATE=$(date -u +%F)
+          VERSION=$(node scripts/release.js "$BUMP" --date "$DATE" --dry) || exit 1
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then echo "::error::v$VERSION is released already."; exit 1; fi
+          echo "date=$DATE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "### Extra Cover SDK $VERSION" >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: Tests
+    needs: check
+    uses: ./.github/workflows/test.yml
+
+  build:
+    name: Build
+    needs: [check, test]
+    uses: ./.github/workflows/build.yml
+    with:
+      bump: ${{ inputs.bump }}
+      date: ${{ needs.check.outputs.date }}
+
+  draft:
+    name: Draft release
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: ${{ runner.temp }}/release
+
+      # The same files the build made its zip from: same commit, same date.
+      - name: Put the version on main
+        env:
+          BUMP: ${{ inputs.bump }}
+          DATE: ${{ needs.check.outputs.date }}
+        run: |
+          GOT=$(node scripts/release.js "$BUMP" --date "$DATE" --notes "$RUNNER_TEMP/notes.md")
+          [ "$GOT" = "$VERSION" ] || { echo "::error::expected $VERSION, got $GOT"; exit 1; }
+          git fetch -q origin main
+          DONE=$(git log --format=%H --fixed-strings --grep="Release v$VERSION" "$GITHUB_SHA..origin/main" | tail -1)
+          if [ -z "$DONE" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package.json CHANGELOG.md test/released-parts.json
+            git commit -q -m "Release v$VERSION"
+            # refused when main moved on meanwhile: run the release again then
+            git push origin HEAD:main || { echo "::error::main has moved since this run started. Nothing was released: run Release again."; exit 1; }
+            DONE=$(git rev-parse HEAD)
+          fi
+          echo "COMMIT=$DONE" >> "$GITHUB_ENV"
+
+      - name: Make the draft
+        run: |
+          cd "$RUNNER_TEMP/release"
+          sha256sum -c ./*.sha256
+          {
+            cat "$RUNNER_TEMP/notes.md"
+            printf '\n### Download\n\nUnzip it anywhere. It needs [Node.js](https://nodejs.org) 18 or newer; LuaJIT is in it. The `.sha256` file beside it is its checksum.\n'
+          } > "$RUNNER_TEMP/body.md"
+          PRE=; case "$VERSION" in *-beta*) PRE=--prerelease ;; esac
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft $PRE --target "$COMMIT" \
+            --title "Extra Cover SDK $VERSION" --notes-file "$RUNNER_TEMP/body.md" ./*.zip ./*.sha256
+          echo "Draft made. Read it under Releases, then publish it." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,6 @@
+{
+  "file": "sim/hud/emotesdisplay_hud.lua",
+  "anchors": [],
+  "hooks": [],
+  "moments": ["over", "wicket"]
+}

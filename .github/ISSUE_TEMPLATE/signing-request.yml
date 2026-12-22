@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Run `ec-feature submit` in your feature folder: it runs your tests and fills this in. Your feature's repository can stay private: add **officialasit** as a collaborator so the source can be read and the signed build released there. This issue is public.
+        Run `ec-feature submit` in your feature folder: it runs your tests and fills this in. Your feature's repository can stay private: add **officialasit** as a collaborator so the source can be read. The signed build comes back on this issue as a public download. This issue is public.
   - type: input
     id: repository
     attributes:

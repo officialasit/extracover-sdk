@@ -214,7 +214,7 @@ try {
     ok(made.status === 0 && chk.status === 0 && /hooks\.json still names sim\/hud\/example_hud\.lua, the placeholder/.test(chk.stdout), '--hooks starts from placeholders, and check says so until they are replaced');
     ok(fs.existsSync(path.join(hk, 'types')) && fs.existsSync(path.join(hk, 'AGENTS.md')) && !fs.readFileSync(path.join(hk, 'README.md'), 'utf8').includes('{{'), 'with the same editor files and instructions');
     ok(cli('init', 'my-two', path.join(tmp, 'my-two'), '--ui', '--hooks').status !== 0 && cli('init', 'my-two', path.join(tmp, 'my-two'), '--hooks', '--from', 'steady-hands').status !== 0, 'one kind of start at a time');
-    if (findLua()) for (const d of [proj, hk]) ok(/3 passed, 0 failed/.test(cli('test', d).stdout), `the tests of ${path.basename(d)} pass as they are`);
+    if (findLua()) for (const d of [proj, hk]) ok(/[1-9]\d* passed, 0 failed/.test(cli('test', d).stdout), `the tests of ${path.basename(d)} pass as they are`);
     // imports against game/lua: a module that runs text as code
     const im = path.join(tmp, 'my-imports'); cli('init', 'my-imports', im);
     fs.writeFileSync(path.join(im, 'hooks.json'), JSON.stringify({ ...hj, imports: ['sim.good', 'sim.bad'] }));
@@ -318,12 +318,27 @@ try {
   const sayNothing = () => {};
   ok(S.send(SF, 'My thing', { gh: () => ({ ok: false, missing: true, stdout: '', stderr: '' }), checks: null, say: sayNothing }).manual.startsWith('https://github.com/officialasit/extracover-sdk/issues/new?'), 'no gh: the form link instead');
   ghCalls.length = 0;
-  const made = S.send(SF, 'My thing', { checks: CK, say: sayNothing, gh: fakeGh({
+  const told = [];
+  const made = S.send(SF, 'My thing', { checks: CK, say: (t) => told.push(t), gh: fakeGh({
     'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
-    'api repos/me/my-thing/collaborators/officialasit --silent': { ok: false }, 'api -X PUT repos/me/my-thing/collaborators/officialasit': {},
+    'api repos/me/my-thing --jq .private': { stdout: 'true\n' }, 'api repos/me/my-thing/collaborators/officialasit --silent': { ok: false }, 'api -X PUT repos/me/my-thing/collaborators/officialasit': { stdout: 'write\n' },
     'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '12\n' } }) });
   const create = ghCalls.find((a) => a[1] === 'repos/officialasit/extracover-sdk/issues');
   ok(made.url === 'https://github.com/officialasit/extracover-sdk/issues/12' && made.invited && !made.updated, 'with gh: invites the maintainer and opens the issue');
+  {
+    const taken = (repository, feature) => fakeGh({ 'api user': { stdout: 'Me-Too\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
+      'api -X GET search/issues': { stdout: JSON.stringify({ items: [{ body: S.body({ ...SF, repository, feature }, {}) }] }) }, 'api repos/me/my-thing --jq .private': { stdout: 'false\n' },
+      'api repos/officialasit/extracover-sdk/issues?state=open&creator=Me-Too': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '14\n' } });
+    const said = (gh) => { try { return S.send(SF, 'x', { checks: null, say: sayNothing, gh }).url; } catch (e) { return e.message; } };
+    ok(new RegExp(`The id "${SF.feature}" already belongs to a signed mod \\(someone/else\\)[^]*me-too-${SF.feature}`).test(said(taken('someone/else', SF.feature))), 'an id another signed mod has is said before anyone waits for a review');
+    ok(said(taken('Me/My-Thing', SF.feature)).endsWith('/14') && said(taken('someone/else', `${SF.feature}-2`)).endsWith('/14'), 'your own mod\'s next version, or an id that only looks alike, goes ahead');
+    ghCalls.splice(0, ghCalls.length, ...ghCalls.filter((a) => !a.join(' ').includes('Me-Too')));
+  }
+  ok(ghCalls.find((a) => a.includes('PUT')).includes('permission=pull') && /no read-only access for a private repository of a personal account/.test(told.join(' ')), 'submit asks for read access, and says when GitHub gave more');
+  ghCalls.length = 0;
+  const pub = S.send(SF, 'My thing', { checks: null, say: sayNothing, gh: fakeGh({ 'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
+    'api repos/me/my-thing --jq .private': { stdout: 'false\n' }, 'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '13\n' } }) });
+  ok(!pub.invited && pub.url.endsWith('/13') && !ghCalls.some((a) => a.join(' ').includes('collaborators')), 'a public repository: nobody is invited');
   ok(create.includes('title=Signing request: My thing 1.2.0') && create.includes('labels[]=signing-request') && create.includes(`body=${S.body(SF, { checks: CK })}`) && !create.some((x) => /^-F$/.test(x)), 'title, label and body as plain fields (never gh\'s -F file reading)');
   const again = S.send({ ...SF, commit: 'b'.repeat(40) }, 'My thing', { checks: null, say: sayNothing, gh: fakeGh({
     'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${'b'.repeat(40)}`]: { stdout: `${'b'.repeat(40)}\n` }, 'api repos/me/my-thing/collaborators/officialasit': {},
@@ -1085,30 +1100,86 @@ try {
         && !validate(fSchema, fSchema, JSON.parse(fs.readFileSync(path.join(pSc, 'feature.json'), 'utf8'))).length, 'init gives a feature the schemas and the editor settings that use them; its feature.json fits');
     }
 
-    // match moments: names only (lib/moments.js), onMoment with nothing from the game
+    // a released part keeps what it accepts; a new option is a part of its own
+    {
+      const G = require('../lib/generate.js'), P = require('../lib/parts/index.js'), was = G.surface();
+      ok(!G.changedParts(was).length && was.camera.limits.fovMax === 90 && was.input.PAD.includes('l3') && was.input.schema.items.pattern && !('review' in was.input), 'what a part accepts: options, limits and schema, not its words');
+      const input = P.byId('input'), but = (over, more = []) => [...P.LIST.map((p) => (p.id === 'input' ? { ...p, ...over } : p)), ...more];
+      ok(!G.changedParts(was, but({ review: 'other words' })).length, 'its words may change');
+      ok(/^input: .*part of its own/.test(G.changedParts(was, but({ PAD: [...input.PAD, 'touchpad'] })).join()), 'a new option on a released part is refused');
+      ok(!G.changedParts(was, but({ PAD: [...input.PAD, 'touchpad'] }, [{ id: 'touchpad', adds: ['input'] }])).length, 'unless a new part names it');
+      ok(/^input: .*is gone/.test(G.changedParts(was, P.LIST.filter((p) => p.id !== 'input')).join()), 'and a released part never goes');
+      if (fs.existsSync(G.RELEASED)) { const bad = G.changedParts(JSON.parse(fs.readFileSync(G.RELEASED, 'utf8')).parts); ok(!bad.length, `every part still accepts what the last release accepts (${bad.join(' | ')})`); }
+      else console.log('  (no public release yet: test/released-parts.json comes with the first)');
+    }
+
+    // a release: its version and its notes (scripts/release.js; not in the download)
+    if (fs.existsSync(path.join(ROOT_SDK, 'scripts', 'release.js'))) {
+      const { next, changelog, release } = require('../scripts/release.js');
+      const steps = [['0.3.0', 'beta', '0.4.0-beta.1'], ['0.4.0-beta.1', 'beta', '0.4.0-beta.2'], ['0.4.0-beta.2', 'minor', '0.4.0'], ['0.4.0-beta.2', 'patch', '0.4.0'], ['0.4.0', 'patch', '0.4.1'], ['0.4.1', 'minor', '0.5.0'], ['0.4.0-beta.2', 'major', '1.0.0'], ['1.0.0-beta.1', 'major', '1.0.0']];
+      const off = steps.filter(([a, b, c]) => next(a, b) !== c);
+      ok(!off.length, `the next version (${off.map(([a, b]) => `${a} ${b}: ${next(a, b)}`).join(', ')})`);
+      const at = path.join(tmp, 'pRelease');
+      for (const d of ['lib', 'template', 'package.json', 'CHANGELOG.md']) fs.cpSync(path.join(ROOT_SDK, d), path.join(at, d), { recursive: true });
+      fs.mkdirSync(path.join(at, 'test'));
+      const log = path.join(at, 'CHANGELOG.md'), was = JSON.parse(fs.readFileSync(path.join(at, 'package.json'), 'utf8')).version;
+      fs.writeFileSync(log, fs.readFileSync(log, 'utf8').replace(/\r\n/g, '\n').replace(/## \[Unreleased\]\n[\s\S]*?(?=\n## \[)/, '## [Unreleased]\n\n### Added\n\n- One thing.\n'));
+      const one = release({ root: at, bump: 'beta', date: '2026-12-31' }), text = fs.readFileSync(log, 'utf8');
+      const held = JSON.parse(fs.readFileSync(path.join(at, 'test', 'released-parts.json'), 'utf8'));
+      ok(one.version === next(was, 'beta') && one.notes === '### Added\n\n- One thing.' && text.includes(`## [Unreleased]\n\n## [${one.version}] - 2026-12-31\n\n### Added`)
+        && text.includes(`/compare/v${one.version}...HEAD`) && text.includes(`/compare/v${was}...v${one.version}`) && held.version === one.version && held.parts.camera, 'a release takes the notes, the links and what its parts accept');
+      let why = ''; try { release({ root: at, bump: 'beta', date: '2026-12-31' }); } catch (e) { why = e.message; }
+      ok(/nothing under Unreleased/.test(why), 'one with nothing to say is refused');
+      if (/-beta/.test(one.version)) {
+        const end = release({ root: at, bump: 'minor', date: '2027-01-01' });
+        ok(end.version === one.version.split('-')[0] && /One thing/.test(end.notes) && fs.readFileSync(log, 'utf8').includes(`As ${one.version}.`), 'the stable version after its betas tells what they changed');
+      }
+      ok(/undefined|Unreleased section/.test((() => { try { changelog('# x\n', '1.0.0', '0.9.0', '2026-12-31'); return ''; } catch (e) { return e.message; } })()), 'a changelog without an Unreleased section stops it');
+    }
+
+    // canvas.text sizes: the part's own list, in tests, types, preview and reference
+    {
+      const pSz = path.join(tmp, 'pSizes');
+      cli('init', 'p-sizes', pSz);
+      const { TEXT_SIZES } = require('../lib/parts/overlay.js'), names = Object.keys(TEXT_SIZES);
+      fs.writeFileSync(path.join(pSz, 'src', 'feature.lua'), `local M = {}\nfunction M.draw(canvas)\n  for _, s in ipairs({ ${names.map((n) => `"${n}"`).join(', ')}, "gigantic" }) do canvas.text(0, 0, s, { size = s }) end\nend\nreturn M\n`);
+      fs.writeFileSync(path.join(pSz, 'test', 'feature_test.lua'), `test("sizes", function()\n  local t, got = load_feature{}.draw(0).texts, {}\n  for i, x in ipairs(t) do got[i] = x.size end\n  expect_eq(table.concat(got, ","), "${names.join(',')},small")\nend)\n`);
+      const tSz = cli('test', pSz), ref = fs.readFileSync(path.join(ROOT_SDK, 'docs', 'REFERENCE.md'), 'utf8');
+      ok(/1 passed, 0 failed/.test(tSz.stdout), `every text size, and small for a size there is not (${tSz.stdout.trim().split('\n').slice(-3).join(' | ')} ${tSz.stderr})`);
+      ok(names.every((n) => ref.includes(`\`"${n}"\``) && ref.includes(String(TEXT_SIZES[n][1]))), 'the reference names every text size and its height');
+    }
+
+    // match moments: names and what each says (lib/moments.js)
     {
       const pMo = path.join(tmp, 'pMoments');
       cli('init', 'p-moments', pMo, '--hooks');
       const fjMo = JSON.parse(fs.readFileSync(path.join(pMo, 'feature.json'), 'utf8'));
       fs.writeFileSync(path.join(pMo, 'feature.json'), JSON.stringify({ ...fjMo, runsIn: 'anywhere' }));
       fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['boundary', 'wicket'] }));
-      fs.writeFileSync(path.join(pMo, 'src', 'feature.lua'), 'local M = { seen = {} }\nfunction M.onMoment(name, extra) M.seen[#M.seen + 1] = name .. ":" .. tostring(extra) end\nreturn M\n');
+      fs.writeFileSync(path.join(pMo, 'src', 'feature.lua'), 'local M = { seen = {} }\nfunction M.onMoment(name, info) M.seen[#M.seen + 1] = name .. ":" .. tostring(info.runs or info.how) end\nreturn M\n');
       fs.writeFileSync(path.join(pMo, 'test', 'feature_test.lua'), [
         'test("moments", function()',
         '  local f = load_feature{}',
-        '  f.moment("boundary") f.moment("wicket")',
-        '  expect_eq(table.concat(f.module.seen, ","), "boundary:nil,wicket:nil")',
+        '  f.moment("boundary") f.moment("boundary", { runs = 6, six = true }) f.moment("wicket", { how = "caught", batter = "A Batter" })',
+        '  expect_eq(table.concat(f.module.seen, ","), "boundary:nil,boundary:6,wicket:caught")',
+        '  local function no(name, info, why) local ok, err = pcall(f.moment, name, info) expect(not ok and tostring(err):find(why, 1, true), tostring(err)) end',
+        '  no("boundary", { sixer = true }, "never has \\"sixer\\" (it has batter, runs, six)")',
+        '  no("boundary", { runs = 5 }, "one of 4, 6")',
+        '  no("wicket", { how = "sulking" }, "one of bowled, caught")',
         '  expect(not pcall(f.moment, "ball"), "a moment hooks.json does not name is a mistake in the test")',
         'end)',
       ].join('\n'));
       const cMo = cli('check', pMo);
       ok(cMo.status === 0 && /moments: boundary, wicket\. The review checks: what it does at each moment/.test(cMo.stdout), `check accepts moments on the event file with no hooks, and notes the capability (${cMo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
       const tMo = cli('test', pMo);
-      ok(tMo.status === 0 && /1 passed, 0 failed/.test(tMo.stdout), `f.moment reaches onMoment with nothing from the game (${tMo.stdout.trim().split('\n').slice(-2).join(' | ')} ${tMo.stderr})`);
+      ok(tMo.status === 0 && /1 passed, 0 failed/.test(tMo.stdout), `f.moment reaches onMoment with what happened, and a field or value the game never sends is a mistake in the test (${tMo.stdout.trim().split('\n').slice(-2).join(' | ')} ${tMo.stderr})`);
       fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['sixer', 'wicket', 'wicket'] }));
       const bMo = cli('check', pMo);
       ok(bMo.status !== 0 && /"sixer" is not a moment/.test(bMo.stdout) && /each moment once/.test(bMo.stdout), 'check refuses an unknown moment and a repeated one');
       ok(require('../lib/moments.js').NAMES.length === 16 && require('../lib/capabilities.js').KNOWN.has('moments'), 'sixteen moments; capability moments');
+      const Mo = require('../lib/moments.js'), ref = fs.readFileSync(path.join(ROOT_SDK, 'docs', 'REFERENCE.md'), 'utf8'), typed = fs.readFileSync(path.join(ROOT_SDK, 'template', 'types', 'extracover.lua'), 'utf8');
+      const fields = Object.entries(Mo.INFO).flatMap(([m, has]) => Object.keys(has).map((k) => [m, k]));
+      ok(Object.keys(Mo.INFO).every((m) => Mo.NAMES.includes(m)) && fields.every(([, k]) => typed.includes(`---@field ${k}? `) && ref.includes(`| \`${k}\` |`)), 'everything a moment says is in the types and the reference');
     }
 
     // hold hooks: the game kept in a step, with Extra Cover's limit
@@ -1319,6 +1390,47 @@ try {
       ok(/slow motion is for offline features only/.test(cli('check', pT).stdout), 'never in a feature that runs online');
     }
 
+    // every field the types promise is one the test runner passes on
+    {
+      const run = fs.readFileSync(path.join(ROOT_SDK, 'mock', 'runner.lua'), 'utf8'), types = fs.readFileSync(path.join(ROOT_SDK, 'lib', 'basics', 'extracover.lua'), 'utf8').replace(/\r/g, '');
+      const said = [...types.split('---@class ExtraCoverMatch\n')[1].split(/\n(?!---@field)/)[0].matchAll(/@field (\w+)/g)].map((x) => x[1]);
+      const known = /MATCH_FIELDS = \{([^}]*)\}/.exec(run)[1] + /PLAYER_FIELDS = \{([\s\S]*?)\n\t\}/.exec(run)[1];
+      ok(said.length > 10 && said.every((k) => new RegExp(`\\b${k} = `).test(known)), `f.setMatch takes every field of ctx.match (${said.filter((k) => !new RegExp(`\\b${k} = `).test(known))})`);
+    }
+
+    // ctx.scene: the game's own scenes after a ball
+    {
+      const pS = path.join(tmp, 'pScene');
+      cli('init', 'p-scene', pS, '--hooks');
+      const fj = JSON.parse(fs.readFileSync(path.join(pS, 'feature.json'), 'utf8'));
+      const set = (x) => fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fj, scenes: true, ...x }));
+      set({});
+      fs.writeFileSync(path.join(pS, 'hooks.json'), JSON.stringify({ file: 'rules/endofball/endofballcameo_rulestate.lua', hooks: [], moments: ['boundary'] }));
+      fs.writeFileSync(path.join(pS, 'src', 'feature.lua'), 'local M, ctx = {}\nfunction M.setup(c) ctx = c M.scene = c.scene end\nfunction M.onMoment(_, info) if info.six then ctx.scene.afterBall("captain-angry") end end\nreturn M\n');
+      fs.writeFileSync(path.join(pS, 'test', 'feature_test.lua'), [
+        'test("a six, then the captain", function()',
+        '  local f = load_feature{} expect_eq(f.ballEnds(), nil)',
+        '  f.moment("boundary", { six = true }) expect_eq(f.module.scene.waiting(), "captain-angry") expect_eq(f.ballEnds(), "captain-angry") expect_eq(f.ballEnds(), nil)',
+        'end)',
+        'test("waits over a wicket, not for ever; an innings end, a reset, cancel drop it", function()',
+        '  local f = load_feature{} local s = f.module.scene',
+        '  s.afterBall("bowler-clap") expect_eq(f.ballEnds{ wicket = true }, nil) expect_eq(f.ballEnds(), "bowler-clap")',
+        '  s.afterBall("bowler-clap") for _ = 1, 6 do f.ballEnds{ appeal = true } end expect_eq(s.waiting(), nil)',
+        '  s.afterBall("bowler-clap") f.ballEnds{ inningsOver = true } expect_eq(f.ballEnds(), nil)',
+        '  s.afterBall("bowler-clap") f.reset() expect_eq(s.waiting(), nil) s.afterBall("bowler-clap") s.cancel() expect_eq(f.ballEnds(), nil)',
+        '  expect_eq((s.afterBall("c26_cameo_bowler_pos_01")), false) expect_eq((s.afterBall()), false)',
+        '  f.match{ offline = false } expect_eq((s.afterBall("bowler-clap")), false)',
+        'end)',
+      ].join('\n'));
+      const cS = cli('check', pS), tS = cli('test', pS);
+      ok(cS.status === 0 && /The review checks: when it asks for a scene/.test(cS.stdout), `check takes scenes and notes them (${cS.stdout.trim().split('\n').slice(-2).join(' | ')} ${cS.stderr})`);
+      ok(tS.status === 0 && /2 passed, 0 failed/.test(tS.stdout), `ctx.scene in tests follows Extra Cover's rules (${tS.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tS.stderr})`);
+      set({ runsIn: 'anywhere' });
+      ok(/scenes are for offline features only/.test(cli('check', pS).stdout), 'never in a feature that runs online');
+      const doc = fs.readFileSync(path.join(ROOT_SDK, 'docs', 'REFERENCE.md'), 'utf8');
+      ok(require('../lib/parts/index.js').byId('scenes').limits.names.every((n) => doc.includes(`\`${n}\``)), 'the reference names every scene');
+    }
+
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');
@@ -1339,6 +1451,7 @@ try {
         '  m = f.ctx.match.get()',
         '  expect_eq(m.runs, 31) expect_eq(m.wickets, nil) expect_eq(m.freeHit, false) expect_eq(m.completed, true) expect_eq(m.extra, nil)',
         '  expect_eq(#m.battingTeam, 64) expect_eq(m.bowler.overs, 2) expect_eq(m.bowler.spin, nil)',
+        '  f.setMatch{ target = 161, maxOvers = 20, ballsPerOver = 5 } m = f.ctx.match.get() expect_eq(m.target, 161) expect_eq(m.maxOvers, 20) expect_eq(m.ballsPerOver, 5)',
         'end)',
       ].join('\n'));
       const tM = cli('test', pM);

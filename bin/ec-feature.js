@@ -60,6 +60,9 @@ const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
 const Caps = require('../lib/capabilities.js');
 const Parts = require('../lib/parts/index.js');
+const { INFO: MOMENT_INFO } = require('../lib/moments.js');
+// a type from the parts ("number", or the values it can be) for the mock runner
+const momentType = (t) => (/^(?:string|number|boolean)$/.test(t) ? `{ type = "${t}" }` : `{ type = "${t[0] === '"' ? 'string' : 'number'}", values = { ${t.split('|').join(', ')} } }`);
 const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024, fixtures: 4 * 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
@@ -544,14 +547,16 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  images = { ${Object.keys(r.images || {}).sort().map((n, i) => { const raw = path.join(work, `image-${i}.rgba`); fs.writeFileSync(raw, r.images[n].rgba); return `[${luaString(n)}] = { ${r.images[n].width}, ${r.images[n].height}, ${luaString(raw)} }`; }).join(', ')} },`,
     // the parts it uses: a flag each, and the stand-ins that have a file of their own (mock/parts/)
     ...Parts.FIELDS.filter((p) => p.flag).map((p) => `  ${p.field} = ${r.recipe[p.field] === true},`),
-    `  parts = { ${Parts.usedBy(r.recipe).map((p) => ({ p, file: path.join(SDK, 'mock', 'parts', `${p.id}.lua`) })).filter((x) => fs.existsSync(x.file)).map(({ p, file }) => `{ file = ${luaString(file)}, limits = { ${Object.entries(p.limits || {}).map(([k, v]) => `${k} = ${v}`).join(', ')} } }`).join(', ')} },`,
+    `  parts = { ${Parts.usedBy(r.recipe).map((p) => ({ p, file: path.join(SDK, 'mock', 'parts', `${p.id}.lua`) })).filter((x) => fs.existsSync(x.file)).map(({ p, file }) => `{ file = ${luaString(file)}, limits = { ${Object.entries(p.limits || {}).map(([k, v]) => `${k} = ${Array.isArray(v) ? `{ ${v.map(luaString).join(', ')} }` : v}`).join(', ')} } }`).join(', ')} },`,
     `  writes = { ${(r.recipe.writes || []).map((w) => luaString(w)).join(', ')} },`,
     `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
     `  settings = { ${Object.entries(r.recipe.settings || {}).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,
     `  were = { ${Object.entries(Parts.WERE.callbacks).map(([now, old]) => `${now} = ${luaString(old)}`).join(', ')} },`,
     `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
     `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
+    `  textSizes = { ${Object.keys(Parts.byId('overlay').TEXT_SIZES).map((k) => `${k} = true`).join(', ')} },`,
     `  moments = { ${(r.recipe.moments || []).map((k) => luaString(k)).join(', ')} },`,
+    `  momentInfo = { ${(r.recipe.moments || []).map((m) => `${m} = { ${Object.entries(MOMENT_INFO[m] || {}).map(([k, [type]]) => `${k} = ${momentType(type)}`).join(', ')} }`).join(', ')} },`,
     `  menu = ${r.recipe.menu ? 'true' : 'false'},`,
     `  imagesWanted = ${r.recipe.overlayImages ? 'true' : 'false'},`,
     // the controls, as Extra Cover checks a live change (f.setSettings)
@@ -1338,13 +1343,13 @@ const commands = {
       const sent = Submit.send(f, r.manifest.name || r.recipe.id, { gh: tool('gh'), checks, say });
       if (sent.manual) {
         say(`Not sent: ${sent.why}. Send it from your browser instead:`);
-        say(`  1. Add ${Submit.MAINTAINER} as a collaborator on ${f.repository} (Settings → Collaborators).`);
+        say(`  1. If ${f.repository} is private, add ${Submit.MAINTAINER} as a collaborator, to read it (Settings → Collaborators).`);
         say('  2. Open this address; the form is filled in. Press Create.');
         say(`     ${sent.manual}`);
         return;
       }
       say(sent.updated ? `Added commit ${f.commit.slice(0, 7)} to your open request: ${sent.url}` : `Signing request opened: ${sent.url}`);
-      say('You will get the review there. The signed .c26pack comes back as a release in your repository; you publish it on GameBanana.');
+      say('You will get the review there. The signed .c26pack comes back there too, as a download; you publish it on GameBanana.');
     } catch (err) {
       if (err instanceof Submit.SubmitError) die(`Not submitted: ${err.message}`);
       throw err;

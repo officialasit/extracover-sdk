@@ -76,7 +76,7 @@
     },
     "match": {
       "type": "boolean",
-      "description": "Gives ctx.match.get(): the score and players."
+      "description": "Gives ctx.match.get(): the score, the target and the players."
     },
     "players": {
       "type": "boolean",
@@ -89,6 +89,10 @@
     "time": {
       "type": "boolean",
       "description": "Gives ctx.time.slow(factor, seconds) while the ball is dead. Offline features only."
+    },
+    "scenes": {
+      "type": "boolean",
+      "description": "Gives ctx.scene.afterBall(name): one of the game's own scenes as the ball ends. Offline features only."
     },
     "input": {
       "type": "array",

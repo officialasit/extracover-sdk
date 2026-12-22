@@ -15,6 +15,7 @@
 ---@field players? { get: (fun(): ExtraCoverPlayer[]|nil), find: (fun(role: "striker"|"nonStriker"|"bowler"|"keeper"): ExtraCoverPlayer|nil), ball: (fun(): { at: number[] }|nil) }  Only with "players": true: plain copies of who is on the field and where (nil outside a match).
 ---@field camera? { shot: fun(shot: { at: number[], look: number[], fov?: number, seconds: number, to?: { at?: number[], look?: number[], fov?: number } }): (boolean, string?), stop: fun(), active: (fun(): boolean), free: (fun(): boolean) }  Only with "camera": true: a short shot while the ball is dead. Metres, the middle of the pitch at 0, y up.
 ---@field time? { slow: fun(factor: number, seconds: number): (boolean, string?), stop: fun(), active: fun(): boolean }  Only with "time": true: slow motion while the ball is dead. Extra Cover always puts the speed back.
+---@field scene? { afterBall: fun(name: "bowler-fired-up"|"bowler-clap"|"bowler-fed-up"|"bowler-shake-off"|"bowler-angry-walk"|"bowler-storm-off"|"captain-clap"|"captain-angry"|"captain-gesture"|"fielder-clap"|"fielder-angry"): (boolean, string?), waiting: (fun(): string?), cancel: fun() }  Only with "scenes": true: one of the game's own scenes as this ball (or the next free one) ends.
 ---@field input? { down: fun(name: string): boolean, axis: fun(name: string): number }  Only with "input" in feature.json: whether one of its keys or buttons is held, and a stick's position or a trigger's pressure (-1 to 1, as of the last frame of a match).
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
 ---@field pictures? ExtraCoverPictures  Only with "pictures": true in feature.json.
@@ -98,6 +99,34 @@ use = use
 ---@field striker? { name?: string, runs?: integer, balls?: integer }
 ---@field nonStriker? { name?: string, runs?: integer, balls?: integer }
 ---@field bowler? { name?: string, overs?: integer, wickets?: integer, runs?: integer }
+---@field target? integer  The score to reach to win, in the last innings only: as the score bar works it out.
+---@field maxOvers? integer  Overs in this innings, less any lost to rain; nil in a match without a limit (a Test).
+---@field ballsPerOver? integer
+
+---What happened at a match moment: plain values, never a game object. Which
+---fields a moment has is in docs/REFERENCE.md; any of them can be nil.
+---@class ExtraCoverMoment
+---@field innings? number  innings: the innings that starts (1, 2, ...).
+---@field battingTeam? string  innings: the team that bats.
+---@field batter? string  ball, boundary: the batter on strike. shot: the batter. wicket: who is out.
+---@field bowler? string  ball, release, noBall, wide: the bowler. wicket: the bowler, when the wicket is theirs (not a run out). over: who bowled it. bowlerChange: the new bowler.
+---@field speed? number  release: km/h, as the score bar shows it.
+---@field kind? "pace"|"spin"  release: pace or spin.
+---@field delivery? "standard"|"outSwing"|"inSwing"|"offCutter"|"legCutter"|"offBreak"|"legBreak"|"doosra"|"googly"|"armBall"|"slider"|"topSpin"  release: what the bowler chose to bowl.
+---@field length? "short"|"good"|"full"|"veryFull"  release: the length the bowler aimed for.
+---@field slower? boolean  release: a slower ball.
+---@field effort? boolean  release: an effort ball.
+---@field contact? boolean  shot: the bat met the ball; false for a play and a miss.
+---@field timing? "earlyMiss"|"early"|"ideal"|"good"|"ok"|"late"|"lateMiss"  shot: the game's own word for the timing.
+---@field edge? "inside"|"outside"  shot: which edge took it; nil for none.
+---@field thinEdge? boolean  shot: a thin edge.
+---@field fullToss? boolean  shot: the ball did not bounce first.
+---@field runs? 4|6  boundary: four or six.
+---@field six? boolean  boundary: a six.
+---@field how? "bowled"|"caught"|"lbw"|"stumped"|"runOut"|"retired"|"retiredHurt"  wicket: how the batter got out.
+---@field overs? number  over: overs completed this innings.
+---@field draw? boolean  matchEnd: nobody won.
+---@field winner? string  matchEnd: the winning team; nil for a draw.
 
 ---Extra Cover's debug panel (developer mode only; the calls do nothing for players).
 ---@class ExtraCoverDebug
@@ -144,8 +173,8 @@ use = use
 ---From each game event in hooks.json "events": its name (e.g. "BowlingStartEvent"),
 ---then what the game sends (the event, then its own extras). Read what you need
 ---and keep only numbers and text: never keep the event or a player after returning.
----Each match moment hooks.json "moments" names: nothing from the game comes with it.
----@field onMoment? fun(name: "toss"|"innings"|"ball"|"release"|"shot"|"noBall"|"wide"|"appeal"|"boundary"|"wicket"|"ballDead"|"over"|"newBatter"|"bowlerChange"|"replay"|"matchEnd")
+---Each match moment hooks.json "moments" names, and what happened as plain values (always a table).
+---@field onMoment? fun(name: "toss"|"innings"|"ball"|"release"|"shot"|"noBall"|"wide"|"appeal"|"boundary"|"wicket"|"ballDead"|"over"|"newBatter"|"bowlerChange"|"replay"|"matchEnd", info: ExtraCoverMoment)
 ---@field onGameEvent? fun(name: string, event: any, ...: any)
 ---Before a hook marked "reset" (a new match): forget everything about the last one.
 ---@field reset? fun()
@@ -185,5 +214,5 @@ use = use
 ---@field width number   1920
 ---@field height number  1080
 ---@field box fun(x: number, y: number, w: number, h: number, colour?: number[]): boolean  A filled rectangle.
----@field text fun(x: number, y: number, text: any, opts?: { size?: "small"|"medium", align?: "left"|"centre"|"right", width?: number, colour?: number[] }): boolean  One line (120 characters), vertically centred on y + half its height.
+---@field text fun(x: number, y: number, text: any, opts?: { size?: "small"|"medium"|"large"|"xlarge"|"huge", align?: "left"|"centre"|"right", width?: number, colour?: number[] }): boolean  One line (120 characters), vertically centred on y + half its height.
 ---@field image fun(src: string|ExtraCoverPicture, x: number, y: number, w: number, h: number, opts?: { alpha?: number, crop?: number[], colour?: number[] }): boolean, string?  A game UI texture by name, or a ready picture of yours, at w x h (16 a frame); crop { u0, v0, u1, v1 } (0-1) draws one cell of it, colour { r, g, b } tints it. Returns false on an Extra Cover from before images were switched on.

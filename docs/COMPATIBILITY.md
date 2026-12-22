@@ -35,6 +35,7 @@ instead of loading it.
 | Line hooks (`lines`) | Stable | a game value changed mid-function |
 | Game events (`events`, `onGameEvent`) | Stable | |
 | Overlay (`draw`, `canvas.box`, `canvas.text`) | Stable | |
+| `canvas.text` sizes `large`, `xlarge`, `huge` | Experimental | `large` drawn in game by another mod |
 | `canvas.image` (`overlayImages`) | Stable | a game UI texture |
 | `ctx.match` | Stable | compared ball by ball with the score bar |
 | `input`: pad buttons | Stable | L3; keyboard keys not yet seen |
@@ -44,10 +45,12 @@ instead of loading it.
 | Own sounds (`sounds`) | Stable | heard |
 | UI edits (`ui.json`), `props`, `ctx.ui` | Stable | a line of text on a pre-match screen |
 | Match moments (`moments`, `onMoment`) | Stable | 13 of the 16; `toss`, `innings` and `matchEnd` not yet seen |
+| What a moment says (`info`), `target`, `maxOvers` and `ballsPerOver` in `ctx.match` | Experimental | |
 | `hold` hooks | Stable | a walk-off kept waiting two seconds |
 | `ctx.camera` | Stable | a four-second shot, and one that gave way to the next ball |
 | `ctx.time` | Stable | two seconds at 40%, then back to normal by itself |
 | `menu` (a page in the pause menu) | Stable | a number and a switch, taken at once and saved |
+| `ctx.scene` (`scenes`) | Experimental | the bowler's scenes, by a mod that hooks the same step itself |
 | `ctx.players` | Experimental | read as ExtraCam's cameras read the players in game |
 | `input`: keyboard keys | Experimental | |
 | `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
