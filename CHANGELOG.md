@@ -7,6 +7,17 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A moment says what happened:** `onMoment(name, info)`. `info` holds plain
+  values: four or six, how the batter got out and who, the timing and the edge,
+  the bowler's speed (as the score bar shows it), delivery and length. Features
+  that take only the name work as before. In tests,
+  `f.moment("boundary", { six = true, runs = 6 })`.
+- **`ctx.match.get()` has the `target`, `maxOvers` and `ballsPerOver`.**
+- **`shot` is described as it is:** every ball the batter plays at, a play and
+  a miss included. `info.contact` says whether the bat met it.
+
 ### Fixed
 
 - **`init` makes a feature that works in the game as it is:** it says it is

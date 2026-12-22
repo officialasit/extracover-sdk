@@ -44,6 +44,7 @@ instead of loading it.
 | Own sounds (`sounds`) | Stable | heard |
 | UI edits (`ui.json`), `props`, `ctx.ui` | Stable | a line of text on a pre-match screen |
 | Match moments (`moments`, `onMoment`) | Stable | 13 of the 16; `toss`, `innings` and `matchEnd` not yet seen |
+| What a moment says (`info`), `target`, `maxOvers` and `ballsPerOver` in `ctx.match` | Experimental | |
 | `hold` hooks | Stable | a walk-off kept waiting two seconds |
 | `ctx.camera` | Stable | a four-second shot, and one that gave way to the next ball |
 | `ctx.time` | Stable | two seconds at 40%, then back to normal by itself |

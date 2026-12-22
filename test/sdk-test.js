@@ -214,7 +214,7 @@ try {
     ok(made.status === 0 && chk.status === 0 && /hooks\.json still names sim\/hud\/example_hud\.lua, the placeholder/.test(chk.stdout), '--hooks starts from placeholders, and check says so until they are replaced');
     ok(fs.existsSync(path.join(hk, 'types')) && fs.existsSync(path.join(hk, 'AGENTS.md')) && !fs.readFileSync(path.join(hk, 'README.md'), 'utf8').includes('{{'), 'with the same editor files and instructions');
     ok(cli('init', 'my-two', path.join(tmp, 'my-two'), '--ui', '--hooks').status !== 0 && cli('init', 'my-two', path.join(tmp, 'my-two'), '--hooks', '--from', 'steady-hands').status !== 0, 'one kind of start at a time');
-    if (findLua()) for (const d of [proj, hk]) ok(/3 passed, 0 failed/.test(cli('test', d).stdout), `the tests of ${path.basename(d)} pass as they are`);
+    if (findLua()) for (const d of [proj, hk]) ok(/[1-9]\d* passed, 0 failed/.test(cli('test', d).stdout), `the tests of ${path.basename(d)} pass as they are`);
     // imports against game/lua: a module that runs text as code
     const im = path.join(tmp, 'my-imports'); cli('init', 'my-imports', im);
     fs.writeFileSync(path.join(im, 'hooks.json'), JSON.stringify({ ...hj, imports: ['sim.good', 'sim.bad'] }));
@@ -1085,30 +1085,37 @@ try {
         && !validate(fSchema, fSchema, JSON.parse(fs.readFileSync(path.join(pSc, 'feature.json'), 'utf8'))).length, 'init gives a feature the schemas and the editor settings that use them; its feature.json fits');
     }
 
-    // match moments: names only (lib/moments.js), onMoment with nothing from the game
+    // match moments: names and what each says (lib/moments.js)
     {
       const pMo = path.join(tmp, 'pMoments');
       cli('init', 'p-moments', pMo, '--hooks');
       const fjMo = JSON.parse(fs.readFileSync(path.join(pMo, 'feature.json'), 'utf8'));
       fs.writeFileSync(path.join(pMo, 'feature.json'), JSON.stringify({ ...fjMo, runsIn: 'anywhere' }));
       fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['boundary', 'wicket'] }));
-      fs.writeFileSync(path.join(pMo, 'src', 'feature.lua'), 'local M = { seen = {} }\nfunction M.onMoment(name, extra) M.seen[#M.seen + 1] = name .. ":" .. tostring(extra) end\nreturn M\n');
+      fs.writeFileSync(path.join(pMo, 'src', 'feature.lua'), 'local M = { seen = {} }\nfunction M.onMoment(name, info) M.seen[#M.seen + 1] = name .. ":" .. tostring(info.runs or info.how) end\nreturn M\n');
       fs.writeFileSync(path.join(pMo, 'test', 'feature_test.lua'), [
         'test("moments", function()',
         '  local f = load_feature{}',
-        '  f.moment("boundary") f.moment("wicket")',
-        '  expect_eq(table.concat(f.module.seen, ","), "boundary:nil,wicket:nil")',
+        '  f.moment("boundary") f.moment("boundary", { runs = 6, six = true }) f.moment("wicket", { how = "caught", batter = "A Batter" })',
+        '  expect_eq(table.concat(f.module.seen, ","), "boundary:nil,boundary:6,wicket:caught")',
+        '  local function no(name, info, why) local ok, err = pcall(f.moment, name, info) expect(not ok and tostring(err):find(why, 1, true), tostring(err)) end',
+        '  no("boundary", { sixer = true }, "never has \\"sixer\\" (it has batter, runs, six)")',
+        '  no("boundary", { runs = 5 }, "one of 4, 6")',
+        '  no("wicket", { how = "sulking" }, "one of bowled, caught")',
         '  expect(not pcall(f.moment, "ball"), "a moment hooks.json does not name is a mistake in the test")',
         'end)',
       ].join('\n'));
       const cMo = cli('check', pMo);
       ok(cMo.status === 0 && /moments: boundary, wicket\. The review checks: what it does at each moment/.test(cMo.stdout), `check accepts moments on the event file with no hooks, and notes the capability (${cMo.stdout.trim().split('\n').slice(-2).join(' | ')})`);
       const tMo = cli('test', pMo);
-      ok(tMo.status === 0 && /1 passed, 0 failed/.test(tMo.stdout), `f.moment reaches onMoment with nothing from the game (${tMo.stdout.trim().split('\n').slice(-2).join(' | ')} ${tMo.stderr})`);
+      ok(tMo.status === 0 && /1 passed, 0 failed/.test(tMo.stdout), `f.moment reaches onMoment with what happened, and a field or value the game never sends is a mistake in the test (${tMo.stdout.trim().split('\n').slice(-2).join(' | ')} ${tMo.stderr})`);
       fs.writeFileSync(path.join(pMo, 'hooks.json'), JSON.stringify({ file: 'listeners/vibration/vibration_listener.lua', hooks: [], moments: ['sixer', 'wicket', 'wicket'] }));
       const bMo = cli('check', pMo);
       ok(bMo.status !== 0 && /"sixer" is not a moment/.test(bMo.stdout) && /each moment once/.test(bMo.stdout), 'check refuses an unknown moment and a repeated one');
       ok(require('../lib/moments.js').NAMES.length === 16 && require('../lib/capabilities.js').KNOWN.has('moments'), 'sixteen moments; capability moments');
+      const Mo = require('../lib/moments.js'), ref = fs.readFileSync(path.join(ROOT_SDK, 'docs', 'REFERENCE.md'), 'utf8'), typed = fs.readFileSync(path.join(ROOT_SDK, 'template', 'types', 'extracover.lua'), 'utf8');
+      const fields = Object.entries(Mo.INFO).flatMap(([m, has]) => Object.keys(has).map((k) => [m, k]));
+      ok(Object.keys(Mo.INFO).every((m) => Mo.NAMES.includes(m)) && fields.every(([, k]) => typed.includes(`---@field ${k}? `) && ref.includes(`| \`${k}\` |`)), 'everything a moment says is in the types and the reference');
     }
 
     // hold hooks: the game kept in a step, with Extra Cover's limit

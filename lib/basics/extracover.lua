@@ -86,6 +86,14 @@ use = use
 ---@field striker? { name?: string, runs?: integer, balls?: integer }
 ---@field nonStriker? { name?: string, runs?: integer, balls?: integer }
 ---@field bowler? { name?: string, overs?: integer, wickets?: integer, runs?: integer }
+---@field target? integer  The score to reach to win, in the last innings only: as the score bar works it out.
+---@field maxOvers? integer  Overs in this innings, less any lost to rain; nil in a match without a limit (a Test).
+---@field ballsPerOver? integer
+
+---What happened at a match moment: plain values, never a game object. Which
+---fields a moment has is in docs/REFERENCE.md; any of them can be nil.
+---@class ExtraCoverMoment
+{{MOMENT_FIELDS}}
 
 ---Extra Cover's debug panel (developer mode only; the calls do nothing for players).
 ---@class ExtraCoverDebug
@@ -132,8 +140,8 @@ use = use
 ---From each game event in hooks.json "events": its name (e.g. "BowlingStartEvent"),
 ---then what the game sends (the event, then its own extras). Read what you need
 ---and keep only numbers and text: never keep the event or a player after returning.
----Each match moment hooks.json "moments" names: nothing from the game comes with it.
----@field onMoment? fun(name: "toss"|"innings"|"ball"|"release"|"shot"|"noBall"|"wide"|"appeal"|"boundary"|"wicket"|"ballDead"|"over"|"newBatter"|"bowlerChange"|"replay"|"matchEnd")
+---Each match moment hooks.json "moments" names, and what happened as plain values (always a table).
+---@field onMoment? fun(name: "toss"|"innings"|"ball"|"release"|"shot"|"noBall"|"wide"|"appeal"|"boundary"|"wicket"|"ballDead"|"over"|"newBatter"|"bowlerChange"|"replay"|"matchEnd", info: ExtraCoverMoment)
 ---@field onGameEvent? fun(name: string, event: any, ...: any)
 ---Before a hook marked "reset" (a new match): forget everything about the last one.
 ---@field reset? fun()

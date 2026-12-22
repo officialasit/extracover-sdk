@@ -6,7 +6,7 @@
 -- Extra Cover calls these:
 --   setup(ctx)        once, when the game loads the feature
 --   reset()           before a new match: forget everything about the last one
---   onMoment(name)    at each match moment listed in hooks.json
+--   onMoment(name, info)  at each match moment listed in hooks.json, with what happened
 --   draw(canvas, dt)  every frame of a match ("overlay": true in feature.json)
 -- ctx.settings holds feature.json's settings, as the player set them in Extra
 -- Cover; ctx.log(text) writes to the feature's own log. io, os, ffi, debug,
@@ -38,15 +38,15 @@ local function show(text)
 	log(text)
 end
 
-function M.onMoment(name)
+function M.onMoment(name, info)
 	if name == "ball" then
 		if match.greeted then return end
 		match.greeted = true
 		show("{{name}} is running")
 	elseif name == "boundary" then
-		show("Boundary!")
+		show(info.six and "SIX!" or "FOUR!")
 	elseif name == "wicket" then
-		show("Wicket!")
+		show(info.batter and (info.batter .. " is out!") or "Wicket!")
 	end
 end
 

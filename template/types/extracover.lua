@@ -98,6 +98,34 @@ use = use
 ---@field striker? { name?: string, runs?: integer, balls?: integer }
 ---@field nonStriker? { name?: string, runs?: integer, balls?: integer }
 ---@field bowler? { name?: string, overs?: integer, wickets?: integer, runs?: integer }
+---@field target? integer  The score to reach to win, in the last innings only: as the score bar works it out.
+---@field maxOvers? integer  Overs in this innings, less any lost to rain; nil in a match without a limit (a Test).
+---@field ballsPerOver? integer
+
+---What happened at a match moment: plain values, never a game object. Which
+---fields a moment has is in docs/REFERENCE.md; any of them can be nil.
+---@class ExtraCoverMoment
+---@field innings? number  innings: the innings that starts (1, 2, ...).
+---@field battingTeam? string  innings: the team that bats.
+---@field batter? string  ball, boundary: the batter on strike. shot: the batter. wicket: who is out.
+---@field bowler? string  ball, release, noBall, wide: the bowler. wicket: the bowler, when the wicket is theirs (not a run out). over: who bowled it. bowlerChange: the new bowler.
+---@field speed? number  release: km/h, as the score bar shows it.
+---@field kind? "pace"|"spin"  release: pace or spin.
+---@field delivery? "standard"|"outSwing"|"inSwing"|"offCutter"|"legCutter"|"offBreak"|"legBreak"|"doosra"|"googly"|"armBall"|"slider"|"topSpin"  release: what the bowler chose to bowl.
+---@field length? "short"|"good"|"full"|"veryFull"  release: the length the bowler aimed for.
+---@field slower? boolean  release: a slower ball.
+---@field effort? boolean  release: an effort ball.
+---@field contact? boolean  shot: the bat met the ball; false for a play and a miss.
+---@field timing? "earlyMiss"|"early"|"ideal"|"good"|"ok"|"late"|"lateMiss"  shot: the game's own word for the timing.
+---@field edge? "inside"|"outside"  shot: which edge took it; nil for none.
+---@field thinEdge? boolean  shot: a thin edge.
+---@field fullToss? boolean  shot: the ball did not bounce first.
+---@field runs? 4|6  boundary: four or six.
+---@field six? boolean  boundary: a six.
+---@field how? "bowled"|"caught"|"lbw"|"stumped"|"runOut"|"retired"|"retiredHurt"  wicket: how the batter got out.
+---@field overs? number  over: overs completed this innings.
+---@field draw? boolean  matchEnd: nobody won.
+---@field winner? string  matchEnd: the winning team; nil for a draw.
 
 ---Extra Cover's debug panel (developer mode only; the calls do nothing for players).
 ---@class ExtraCoverDebug
@@ -144,8 +172,8 @@ use = use
 ---From each game event in hooks.json "events": its name (e.g. "BowlingStartEvent"),
 ---then what the game sends (the event, then its own extras). Read what you need
 ---and keep only numbers and text: never keep the event or a player after returning.
----Each match moment hooks.json "moments" names: nothing from the game comes with it.
----@field onMoment? fun(name: "toss"|"innings"|"ball"|"release"|"shot"|"noBall"|"wide"|"appeal"|"boundary"|"wicket"|"ballDead"|"over"|"newBatter"|"bowlerChange"|"replay"|"matchEnd")
+---Each match moment hooks.json "moments" names, and what happened as plain values (always a table).
+---@field onMoment? fun(name: "toss"|"innings"|"ball"|"release"|"shot"|"noBall"|"wide"|"appeal"|"boundary"|"wicket"|"ballDead"|"over"|"newBatter"|"bowlerChange"|"replay"|"matchEnd", info: ExtraCoverMoment)
 ---@field onGameEvent? fun(name: string, event: any, ...: any)
 ---Before a hook marked "reset" (a new match): forget everything about the last one.
 ---@field reset? fun()

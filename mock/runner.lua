@@ -804,13 +804,29 @@ local function load_feature(opts)
 	function f.reset() doReset() end
 	-- a game event, as Extra Cover passes it: the event's name, then what the game sends
 	function f.gameEvent(name, ...) call("onGameEvent", name, ...) end
-	-- f.moment(name): a match moment hooks.json names (moments), as Extra Cover
-	-- delivers it: onMoment(name), nothing from the game with it
+	-- f.moment(name, info): a match moment hooks.json names (moments), as Extra
+	-- Cover delivers it: onMoment(name, info), info a fresh table of plain values.
+	-- A field that moment never has, or of another type, is a mistake in the test.
 	local momentNames = {}
 	for _, m in ipairs(cfg.moments or {}) do momentNames[m] = true end
-	function f.moment(name)
+	function f.moment(name, info)
 		if not momentNames[name] then error("f.moment: hooks.json \"moments\" does not name " .. tostring(name), 2) end
-		return call("onMoment", name)
+		if info ~= nil and type(info) ~= "table" then error("f.moment(name, { field = value })", 2) end
+		local has, given = cfg.momentInfo[name] or {}, {}
+		for k, v in pairs(info or {}) do
+			local want = has[k]
+			if not want then
+				local list = {}
+				for x in pairs(has) do list[#list + 1] = x end
+				table.sort(list)
+				error("f.moment: \"" .. name .. "\" never has \"" .. tostring(k) .. "\" (" .. (#list > 0 and "it has " .. table.concat(list, ", ") or "it brings an empty table") .. ")", 2)
+			end
+			local fits = type(v) == want.type
+			if fits and want.values then fits = false for _, x in ipairs(want.values) do if x == v then fits = true end end end
+			if not fits then error("f.moment: " .. name .. "." .. k .. " is " .. (want.values and "one of " .. table.concat(want.values, ", ") or "a " .. want.type) .. ", not " .. tostring(v), 2) end
+			given[k] = v
+		end
+		return call("onMoment", name, given)
 	end
 	-- prefix / postfix, as Extra Cover reads their answers: a verb it accepts
 	-- and the values after it, or nil for "the game's own way". An error or a
@@ -1029,7 +1045,11 @@ local function replay(list, upto)
 				f.reset()
 			elseif r.call == "event" then f.event(r.name, unpack(args, 1, n))
 			elseif r.call == "gameEvent" then f.gameEvent(r.name, unpack(args, 1, n))
-			elseif r.call == "moment" then f.moment(r.name)
+			elseif r.call == "moment" then
+				-- a trace may be from a newer Extra Cover, which says more
+				local known, has = {}, cfg.momentInfo[r.name] or {}
+				for k, v in pairs(type(args[1]) == "table" and args[1] or {}) do if has[k] then known[k] = v end end
+				f.moment(r.name, known)
 			elseif r.call == "input" then f.press(r.name)
 			elseif r.call == "release" then f.release(r.name)
 			elseif r.call == "prefix" or r.call == "postfix" or r.call == "line" or r.call == "hold" then
@@ -1135,7 +1155,15 @@ if cfg.lifecycle then
 	if cfg.moments and #cfg.moments > 0 then
 		phase("every match moment it listens for", function()
 			setMatch(innings(1, 3))
-			for _, m in ipairs(cfg.moments) do f.moment(m) frames(5) end
+			-- with all it can say, then with nothing (any value can be nil)
+			for _, m in ipairs(cfg.moments) do
+				local full = {}
+				for k, want in pairs(cfg.momentInfo[m] or {}) do
+					if want.values then full[k] = want.values[1] elseif want.type == "boolean" then full[k] = true elseif want.type == "number" then full[k] = 1 else full[k] = "A Player" end
+				end
+				f.moment(m, full) frames(5)
+				f.moment(m) frames(5)
+			end
 		end)
 	end
 	-- every value each control allows: its ends and middle, each choice, empty
@@ -1299,7 +1327,7 @@ if cfg.preview then
 		local listens = {}
 		for _, m in ipairs(cfg.moments or {}) do listens[m] = true end
 		local BAT, BOWL = "Home XI", "Away XI"
-		local m = { innings = 1, overs = 0, balls = 0, runs = 0, wickets = 0, freeHit = false, completed = false, battingTeam = BAT, fieldingTeam = BOWL }
+		local m = { innings = 1, overs = 0, balls = 0, runs = 0, wickets = 0, freeHit = false, completed = false, battingTeam = BAT, fieldingTeam = BOWL, maxOvers = 1, ballsPerOver = 6 }
 		local A, B, C, D = { name = "A Batter", runs = 0, balls = 0 }, { name = "B Batter", runs = 0, balls = 0 }, { name = "C Batter", runs = 0, balls = 0 }, { name = "D Bowler", overs = 0, wickets = 0, runs = 0 }
 		local dead = true
 		local said, heard, faulted = 0, 0, 0
@@ -1320,8 +1348,21 @@ if cfg.preview then
 				if f.speed and f.speed() ~= 1 then did(string.format("the game at %d%% speed", math.floor(f.speed() * 100 + 0.5))) end
 			end
 		end
-		local function now(...) for _, name in ipairs{ ... } do if listens[name] then f.moment(name) end play(0.2) end end
+		-- what each moment says, from the score as it stands
+		local happened = {}
+		local function info(name)
+			local bat, bowl = A.name, D.name
+			local t = ({ innings = { innings = m.innings, battingTeam = m.battingTeam }, ball = { batter = bat, bowler = bowl },
+				release = { bowler = bowl, speed = 138.4, kind = "pace", delivery = "outSwing", length = "good", slower = false, effort = false },
+				shot = { contact = true, timing = "ideal", thinEdge = false, fullToss = false, batter = bat }, wide = { bowler = bowl },
+				boundary = { batter = bat }, wicket = { how = "caught", batter = bat, bowler = bowl }, over = { bowler = bowl, overs = m.overs },
+				bowlerChange = { bowler = m.bowler and m.bowler.name }, matchEnd = { draw = false, winner = m.battingTeam } })[name] or {}
+			for k, v in pairs(happened[name] or {}) do t[k] = v end
+			return t
+		end
+		local function now(...) for _, name in ipairs{ ... } do if listens[name] then f.moment(name, info(name)) end play(0.2) end end
 		local function ball(runs, extra)
+			happened = { shot = runs == 0 and { timing = "early" } or nil, boundary = { runs = runs == 6 and 6 or 4, six = runs == 6 } }
 			live(false) now("ball", "release")
 			if extra then m.runs = m.runs + 1 D.runs = D.runs + 1 else
 				m.runs, A.runs, A.balls, D.runs, m.balls = m.runs + runs, A.runs + runs, A.balls + 1, D.runs + runs, m.balls + 1
@@ -1348,16 +1389,16 @@ if cfg.preview then
 		step("a four", function() ball(4) now("shot", "boundary") stop() end)
 		step("a six", function() ball(6) now("shot", "boundary") stop() end)
 		step("a wide", function() ball(0, true) now("wide") stop() end)
-		step("a wicket", function() ball(0) m.wickets, D.wickets = 1, 1 now("shot", "appeal", "wicket") stop() end)
+		step("a wicket", function() ball(0) happened.shot = { timing = "late", edge = "outside", thinEdge = true } m.wickets, D.wickets = 1, 1 now("shot", "appeal", "wicket") stop() end)
 		step("a new batter", function() A = C m.striker = A score() now("replay", "newBatter") end)
 		step("a single, and the over ends", function()
 			ball(1) now("shot") stop() m.striker, m.nonStriker, A = B, C, B score()
 			ball(0) now("shot") stop()
-			m.overs, m.balls, D.overs = 1, 0, 1 m.bowler = { name = "E Bowler", overs = 0, wickets = 0, runs = 0 } score() now("over", "bowlerChange")
+			m.overs, m.balls, D.overs = 1, 0, 1 score() now("over") m.bowler = { name = "E Bowler", overs = 0, wickets = 0, runs = 0 } score() now("bowlerChange")
 		end)
 		step("the second innings starts", function()
 			A, B, D = { name = "F Batter", runs = 0, balls = 0 }, { name = "G Batter", runs = 0, balls = 0 }, { name = "H Bowler", overs = 0, wickets = 0, runs = 0 }
-			m = { innings = 2, overs = 0, balls = 0, runs = 0, wickets = 0, freeHit = false, completed = false, battingTeam = BOWL, fieldingTeam = BAT, striker = A, nonStriker = B, bowler = D }
+			m = { innings = 2, overs = 0, balls = 0, runs = 0, wickets = 0, freeHit = false, completed = false, battingTeam = BOWL, fieldingTeam = BAT, striker = A, nonStriker = B, bowler = D, maxOvers = 1, ballsPerOver = 6, target = m.runs + 1 }
 			score() now("innings")
 		end)
 		step("the winning six", function()

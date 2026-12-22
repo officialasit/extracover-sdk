@@ -60,6 +60,9 @@ const SDK = path.resolve(__dirname, '..');
 const VERSION = require('../package.json').version;
 const Caps = require('../lib/capabilities.js');
 const Parts = require('../lib/parts/index.js');
+const { INFO: MOMENT_INFO } = require('../lib/moments.js');
+// a type from the parts ("number", or the values it can be) for the mock runner
+const momentType = (t) => (/^(?:string|number|boolean)$/.test(t) ? `{ type = "${t}" }` : `{ type = "${t[0] === '"' ? 'string' : 'number'}", values = { ${t.split('|').join(', ')} } }`);
 const LIMITS = { json: 64 * 1024, ui: 1024 * 1024, source: 1024 * 1024, test: 1024 * 1024, cover: 768 * 1024, xaml: 4 * 1024 * 1024, data: 1024 * 1024, fixtures: 4 * 1024 * 1024 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const TEST_TIMEOUT_MS = 60 * 1000;
@@ -552,6 +555,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
     `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
     `  moments = { ${(r.recipe.moments || []).map((k) => luaString(k)).join(', ')} },`,
+    `  momentInfo = { ${(r.recipe.moments || []).map((m) => `${m} = { ${Object.entries(MOMENT_INFO[m] || {}).map(([k, [type]]) => `${k} = ${momentType(type)}`).join(', ')} }`).join(', ')} },`,
     `  menu = ${r.recipe.menu ? 'true' : 'false'},`,
     `  imagesWanted = ${r.recipe.overlayImages ? 'true' : 'false'},`,
     // the controls, as Extra Cover checks a live change (f.setSettings)
