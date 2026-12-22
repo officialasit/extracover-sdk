@@ -2,7 +2,7 @@
 'use strict';
 
 // ec-feature: build an Extra Cover feature on your own machine.
-//   ec-feature init <id> [folder] [--from <example>]  start a feature from the template, or from an example
+//   ec-feature init <id> [folder] [--from <example>]  start a feature from the template (it works as it is), or from an example
 //   ec-feature add <module> [folder] copy a module of the SDK's library into src/ (--list)
 //   ec-feature check [folder]       check feature.json, hooks.json, src/ and data/
 //   ec-feature test  [folder] [--replay-only]  run test/*_test.lua against the mocks and replay traces/ (needs LuaJIT)
@@ -291,10 +291,13 @@ function checkUi(edits, dir, props = []) {
   return true;
 }
 
+const PLACEHOLDER = 'sim/hud/example_hud.lua';
 // hooks.json against game/lua (ec-feature game pull), as Extra Cover checks it
 // at install: anchors as often as stated, each target defined once.
 function checkHooks(r) {
   const root = path.join(r.dir, 'game', 'lua');
+  // the file init --hooks starts from is not in any game
+  if ([r.recipe, ...(r.recipe.alsoFiles || [])].some((p) => p.file === PLACEHOLDER)) say(`Note: hooks.json still names ${PLACEHOLDER}, the placeholder from ec-feature init --hooks. It is not in the game, so Extra Cover cannot install this: put your own game file and functions there (ec-feature docs hooks).`);
   if (!fs.existsSync(root)) { say('Note: hooks not checked against your game. Run ec-feature game pull to check them.'); return false; }
   const parts = [r.recipe, ...(r.recipe.alsoFiles || [])];
   const problems = [];
@@ -310,6 +313,14 @@ function checkHooks(r) {
     problems.push(...Stock.checkPart(part, text));
     checked.push(part.file);
     if (part.lines) problems.push(...checkLines(r, part, text, firstLine, placedSay));
+  }
+  // imports: what the module itself does (its name was checked already)
+  for (const m of r.recipe.imports || []) {
+    let text;
+    try { text = utf8(readInside(root, `${m.split('.').join('/')}.lua`, 8 * 1024 * 1024), m); }
+    catch { say(`Note: import ${m} not checked: it is not in game/lua (ec-feature game pull).`); continue; }
+    const bad = Parts.byId('imports').checkText(m, text);
+    if (bad) problems.push(bad);
   }
   // tune: each value's path against the game's data file (tunecheck.lua runs
   // the file in a stand-in game, as the signing review does)
@@ -645,14 +656,17 @@ const commands = {
   init(...args) {
     // --ui: a feature made only of UI edits (feature.json and ui.json, no Lua)
     let uiOnly = flag(args, '--ui');
+    // --hooks: from one of the game's own functions, whose name is yours to fill in
+    const hooked = flag(args, '--hooks');
     // --from <example>: the template's files with one of the SDK's examples in them
     const from = option(args, '--from');
     const [id, folder] = args;
-    if (!id || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('Usage: ec-feature init <id> [folder] [--ui | --from <example>]   (id: 2-40 of a-z, 0-9 and -)');
+    if (!id || !/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) die('Usage: ec-feature init <id> [folder] [--ui | --hooks | --from <example>]   (id: 2-40 of a-z, 0-9 and -)');
+    if (hooked && uiOnly) die('--ui or --hooks, not both.');
     const exRoot = path.join(SDK, 'examples');
     const examples = fs.readdirSync(exRoot).filter((e) => fs.existsSync(path.join(exRoot, e, 'feature.json')));
     if (from !== null && from !== undefined) {
-      if (uiOnly) die('--ui or --from, not both.');
+      if (uiOnly || hooked) die(`${uiOnly ? '--ui' : '--hooks'} or --from, not both.`);
       if (!examples.includes(from)) die(`No example "${from}". There are: ${examples.join(', ')} (ec-feature docs examples says what each shows).`);
       uiOnly = !fs.existsSync(path.join(exRoot, from, 'hooks.json'));
     }
@@ -674,6 +688,7 @@ const commands = {
       }
     };
     walk(template, dest);
+    if (hooked) walk(path.join(SDK, 'template-hooks'), dest);
     say(`Created ${dest}`);
     if (from) {
       const src = path.join(exRoot, from);
@@ -691,14 +706,15 @@ const commands = {
       // feature.json without the settings a Lua feature has
       const fj = path.join(dest, 'feature.json');
       const f = JSON.parse(fs.readFileSync(fj, 'utf8'));
-      delete f.settings;
+      for (const k of ['settings', 'controls', 'overlay']) delete f[k];
       fs.writeFileSync(fj, `${JSON.stringify(f, null, 2)}\n`);
       fs.writeFileSync(path.join(dest, 'ui.json'), '{ "edits": [] }\n');
       say('A feature made only of UI edits. Next: ec-feature game pull --xaml-only, copy the game\'s XAML file from game/xaml, edit the copy, then');
       say('  ec-feature ui-diff views/<path>.xaml game/xaml/views/<path>.xaml <your edited copy>, and ec-feature check.');
       return;
     }
-    say('Next: edit hooks.json (your game file and functions), src/feature.lua and test/, then run ec-feature check and ec-feature test.');
+    if (hooked) say('Next: put your game file and functions in hooks.json (its ExampleHud names are placeholders: ec-feature docs hooks), then edit src/feature.lua and test/, and run ec-feature check and ec-feature test.');
+    else say('It works as it is: a line on screen on the first ball and at every boundary and wicket. Try it with ec-feature check, ec-feature test and ec-feature dev, then change src/feature.lua.');
     say('Working with a coding agent (Claude, Codex, Cursor...)? Start it in this folder: AGENTS.md tells it how to design and build the feature.');
   },
 
@@ -1431,7 +1447,7 @@ function doctor(folder) {
 
 function help() {
   say(`ec-feature ${VERSION}: build an Extra Cover feature on your own machine.`);
-  say('  init <id> [folder]   start a feature from the template (--ui: made only of UI edits; --from <example>: from a working example)');
+  say('  init <id> [folder]   start a feature from the template (--hooks: run from a game function you name; --ui: made only of UI edits; --from <example>: from a working example)');
   say('  add <module> [folder] copy a module of the SDK\'s library into src/ (--list: what there is)');
   say('  doctor [folder]      is this computer ready? LuaJIT, Extra Cover, the game, git and gh');
   say('  check [folder]       check feature.json, hooks.json, src/ and data/ (--json: one JSON object)');

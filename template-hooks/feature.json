@@ -1,0 +1,8 @@
+{
+  "id": "{{id}}",
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "author": "Your name",
+  "description": "What your feature does, in a sentence or two.",
+  "settings": { "enabled": true, "strength": 0.8 }
+}

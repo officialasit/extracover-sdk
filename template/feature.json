@@ -4,5 +4,7 @@
   "version": "0.1.0",
   "author": "Your name",
   "description": "What your feature does, in a sentence or two.",
-  "settings": { "enabled": true, "strength": 0.8 }
+  "overlay": true,
+  "settings": { "seconds": 3 },
+  "controls": { "seconds": { "label": "Show for (seconds)", "min": 1, "max": 10, "step": 1 } }
 }

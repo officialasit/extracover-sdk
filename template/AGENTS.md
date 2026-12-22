@@ -22,7 +22,9 @@ the person who makes it.
 
 1. `ec-feature init <id>` (or work in the existing feature folder). When one
    of the examples is close to what the person wants (`ec-feature docs examples`),
-   `ec-feature init <id> --from <example>` starts from it, tests included.
+   `ec-feature init <id> --from <example>` starts from it, tests included. Plain `init` gives a small feature that works
+   as it is; `init <id> --hooks` starts from a game function, with placeholder
+   names in hooks.json that you must replace with real ones.
 2. **Design before code** (`ec-feature docs design`). Work out with the
    person what the player sees and when, find those moments in their game
    files (step 3), and pick the lightest capabilities that do it (table
@@ -59,8 +61,8 @@ says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
 
 | The feature needs to | Use | Example |
 |---|---|---|
-| Run as the game runs | an `update` hook | the template |
-| Know when something happens (a call it can hook) | an `event` hook, `reset` on the match start | the template |
+| Run as the game runs | an `update` hook | `init --hooks` |
+| Know when something happens (a call it can hook) | an `event` hook, `reset` on the match start | `init --hooks` |
 | React to a match moment | `moments` in hooks.json, `onMoment` (nothing from the game to keep); `events`/`onGameEvent` only when you need what the game passes | boundary-tally |
 | Change a function's arguments or skip it | a `prefix` hook | steady-hands |
 | Keep the game in a step for a few seconds | a `hold` hook with `max` (never a `prefix` that keeps answering `"skip"`); `f.holding` in tests | docs/FORMAT.md |

@@ -9,10 +9,18 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Fixed
 
+- **`init` makes a feature that works in the game as it is:** it says it is
+  running on the first ball, then shows a line at every boundary and wicket. It
+  used to hook a made-up game file, so it passed `check`, `test` and `build` and
+  then could not be installed. That start is now `init --hooks`, and `check` says
+  while its placeholder is still there.
 - `doctor` checks the installed Extra Cover version and feature host. `dev` keeps the built pack and stops before opening an incompatible app. Older extraction tools still work with `game pull`.
 
 ### Changed
 
+- **`imports` refuses the game's debug and editor modules**, and the ones that
+  run text as code or write files. Reached through another game module they read
+  as `nil`. With `game/lua` there, `check` also reads each module you import.
 - **`check` says when code of yours never runs:** a function of your module that
   nothing in feature.json or hooks.json calls, such as `update` with no
   `update` hook. The tests call it, so they pass; the game never does.
