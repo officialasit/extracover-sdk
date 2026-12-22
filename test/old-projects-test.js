@@ -12,7 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const { findLua } = require('../lib/lua.js');
 const step = findLua() ? 'test' : 'check';   // without LuaJIT: the rules, not the features' own tests
 const git = (...a) => spawnSync('git', ['-C', ROOT, ...a], { encoding: 'utf8' });
-const tags = (git('tag', '--list', 'v*').stdout || '').split(/\s+/).filter((t) => /^v\d+\.\d+\.\d+$/.test(t)).sort();
+const tags = (git('tag', '--list', 'v*').stdout || '').split(/\s+/).filter((t) => /^v\d+\.\d+\.\d+(-beta\.\d+)?$/.test(t)).sort();
 if (!tags.length) {
   console.log('SKIP: no release tags in this clone (git fetch --tags)');
   process.exit(process.env.CI ? 1 : 0);   // CI fetches them: a skip there is a failure

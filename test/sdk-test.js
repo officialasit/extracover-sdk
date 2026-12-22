@@ -1113,6 +1113,30 @@ try {
       else console.log('  (no public release yet: test/released-parts.json comes with the first)');
     }
 
+    // a release: its version and its notes (scripts/release.js; not in the download)
+    if (fs.existsSync(path.join(ROOT_SDK, 'scripts', 'release.js'))) {
+      const { next, changelog, release } = require('../scripts/release.js');
+      const steps = [['0.3.0', 'beta', '0.4.0-beta.1'], ['0.4.0-beta.1', 'beta', '0.4.0-beta.2'], ['0.4.0-beta.2', 'minor', '0.4.0'], ['0.4.0-beta.2', 'patch', '0.4.0'], ['0.4.0', 'patch', '0.4.1'], ['0.4.1', 'minor', '0.5.0'], ['0.4.0-beta.2', 'major', '1.0.0'], ['1.0.0-beta.1', 'major', '1.0.0']];
+      const off = steps.filter(([a, b, c]) => next(a, b) !== c);
+      ok(!off.length, `the next version (${off.map(([a, b]) => `${a} ${b}: ${next(a, b)}`).join(', ')})`);
+      const at = path.join(tmp, 'pRelease');
+      for (const d of ['lib', 'template', 'package.json', 'CHANGELOG.md']) fs.cpSync(path.join(ROOT_SDK, d), path.join(at, d), { recursive: true });
+      fs.mkdirSync(path.join(at, 'test'));
+      const log = path.join(at, 'CHANGELOG.md'), was = JSON.parse(fs.readFileSync(path.join(at, 'package.json'), 'utf8')).version;
+      fs.writeFileSync(log, fs.readFileSync(log, 'utf8').replace(/\r\n/g, '\n').replace(/## \[Unreleased\]\n[\s\S]*?(?=\n## \[)/, '## [Unreleased]\n\n### Added\n\n- One thing.\n'));
+      const one = release({ root: at, bump: 'beta', date: '2026-12-31' }), text = fs.readFileSync(log, 'utf8');
+      const held = JSON.parse(fs.readFileSync(path.join(at, 'test', 'released-parts.json'), 'utf8'));
+      ok(one.version === next(was, 'beta') && one.notes === '### Added\n\n- One thing.' && text.includes(`## [Unreleased]\n\n## [${one.version}] - 2026-12-31\n\n### Added`)
+        && text.includes(`/compare/v${one.version}...HEAD`) && text.includes(`/compare/v${was}...v${one.version}`) && held.version === one.version && held.parts.camera, 'a release takes the notes, the links and what its parts accept');
+      let why = ''; try { release({ root: at, bump: 'beta', date: '2026-12-31' }); } catch (e) { why = e.message; }
+      ok(/nothing under Unreleased/.test(why), 'one with nothing to say is refused');
+      if (/-beta/.test(one.version)) {
+        const end = release({ root: at, bump: 'minor', date: '2027-01-01' });
+        ok(end.version === one.version.split('-')[0] && /One thing/.test(end.notes) && fs.readFileSync(log, 'utf8').includes(`As ${one.version}.`), 'the stable version after its betas tells what they changed');
+      }
+      ok(/undefined|Unreleased section/.test((() => { try { changelog('# x\n', '1.0.0', '0.9.0', '2026-12-31'); return ''; } catch (e) { return e.message; } })()), 'a changelog without an Unreleased section stops it');
+    }
+
     // canvas.text sizes: the part's own list, in tests, types, preview and reference
     {
       const pSz = path.join(tmp, 'pSizes');
