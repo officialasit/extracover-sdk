@@ -897,7 +897,7 @@ local function load_feature(opts)
 		frame.boxes[#frame.boxes + 1] = { x = n(x, -1920, 3840, 0), y = n(y, -1080, 2160, 0), w = n(w, 0, 3840, 0), h = n(h, 0, 2160, 0), colour = rgba(colour) }
 		return true
 	end
-	local SIZES, ALIGNS = { small = true, medium = true }, { left = "left", centre = "centre", center = "centre", right = "right" }
+	local SIZES, ALIGNS = cfg.textSizes, { left = "left", centre = "centre", center = "centre", right = "right" }
 	function canvas.text(x, y, text, opts)
 		if not frame or #frame.texts >= 32 then return false end
 		if type(opts) ~= "table" then opts = {} end

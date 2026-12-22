@@ -15,6 +15,8 @@ All notable changes to the Extra Cover SDK. The format follows
   that take only the name work as before. In tests,
   `f.moment("boundary", { six = true, runs = 6 })`.
 - **`ctx.match.get()` has the `target`, `maxOvers` and `ballsPerOver`.**
+- **Bigger text on screen:** `canvas.text` takes `size = "large"`, `"xlarge"`
+  and `"huge"` beside `small` and `medium`.
 - **`shot` is described as it is:** every ball the batter plays at, a play and
   a miss included. `info.contact` says whether the bat met it.
 

@@ -35,6 +35,7 @@ instead of loading it.
 | Line hooks (`lines`) | Stable | a game value changed mid-function |
 | Game events (`events`, `onGameEvent`) | Stable | |
 | Overlay (`draw`, `canvas.box`, `canvas.text`) | Stable | |
+| `canvas.text` sizes `large`, `xlarge`, `huge` | Experimental | `large` drawn in game by another mod |
 | `canvas.image` (`overlayImages`) | Stable | a game UI texture |
 | `ctx.match` | Stable | compared ball by ball with the score bar |
 | `input`: pad buttons | Stable | L3; keyboard keys not yet seen |

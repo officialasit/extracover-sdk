@@ -42,7 +42,8 @@ end
 
 Positions are 1920 x 1080 screen pixels from the top left, whatever the
 player's resolution. Up to 64 boxes and 32 lines of text a frame, a line at
-most 120 characters, sizes `small` and `medium`. It is drawn with the game's
+most 120 characters, in five sizes: `small` and `medium` for lines of text,
+`large`, `xlarge` and `huge` for a title or one big number. It is drawn with the game's
 own widgets, in the match HUD. Keep it small, clear of the score
 bar and the middle of the screen, and cheap (it runs every frame); never
 keep `canvas`. A feature that only draws needs no hooks: set `file` to

@@ -554,6 +554,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  were = { ${Object.entries(Parts.WERE.callbacks).map(([now, old]) => `${now} = ${luaString(old)}`).join(', ')} },`,
     `  blocked = { ${BLOCKED.map((b) => luaString(b)).join(', ')} },`,
     `  input = { ${(r.recipe.input || []).map((k) => luaString(k)).join(', ')} },`,
+    `  textSizes = { ${Object.keys(Parts.byId('overlay').TEXT_SIZES).map((k) => `${k} = true`).join(', ')} },`,
     `  moments = { ${(r.recipe.moments || []).map((k) => luaString(k)).join(', ')} },`,
     `  momentInfo = { ${(r.recipe.moments || []).map((m) => `${m} = { ${Object.entries(MOMENT_INFO[m] || {}).map(([k, [type]]) => `${k} = ${momentType(type)}`).join(', ')} }`).join(', ')} },`,
     `  menu = ${r.recipe.menu ? 'true' : 'false'},`,

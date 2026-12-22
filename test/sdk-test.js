@@ -1085,6 +1085,18 @@ try {
         && !validate(fSchema, fSchema, JSON.parse(fs.readFileSync(path.join(pSc, 'feature.json'), 'utf8'))).length, 'init gives a feature the schemas and the editor settings that use them; its feature.json fits');
     }
 
+    // canvas.text sizes: the part's own list, in tests, types, preview and reference
+    {
+      const pSz = path.join(tmp, 'pSizes');
+      cli('init', 'p-sizes', pSz);
+      const { TEXT_SIZES } = require('../lib/parts/overlay.js'), names = Object.keys(TEXT_SIZES);
+      fs.writeFileSync(path.join(pSz, 'src', 'feature.lua'), `local M = {}\nfunction M.draw(canvas)\n  for _, s in ipairs({ ${names.map((n) => `"${n}"`).join(', ')}, "gigantic" }) do canvas.text(0, 0, s, { size = s }) end\nend\nreturn M\n`);
+      fs.writeFileSync(path.join(pSz, 'test', 'feature_test.lua'), `test("sizes", function()\n  local t, got = load_feature{}.draw(0).texts, {}\n  for i, x in ipairs(t) do got[i] = x.size end\n  expect_eq(table.concat(got, ","), "${names.join(',')},small")\nend)\n`);
+      const tSz = cli('test', pSz), ref = fs.readFileSync(path.join(ROOT_SDK, 'docs', 'REFERENCE.md'), 'utf8');
+      ok(/1 passed, 0 failed/.test(tSz.stdout), `every text size, and small for a size there is not (${tSz.stdout.trim().split('\n').slice(-3).join(' | ')} ${tSz.stderr})`);
+      ok(names.every((n) => ref.includes(`\`"${n}"\``) && ref.includes(String(TEXT_SIZES[n][1]))), 'the reference names every text size and its height');
+    }
+
     // match moments: names and what each says (lib/moments.js)
     {
       const pMo = path.join(tmp, 'pMoments');

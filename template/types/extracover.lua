@@ -213,5 +213,5 @@ use = use
 ---@field width number   1920
 ---@field height number  1080
 ---@field box fun(x: number, y: number, w: number, h: number, colour?: number[]): boolean  A filled rectangle.
----@field text fun(x: number, y: number, text: any, opts?: { size?: "small"|"medium", align?: "left"|"centre"|"right", width?: number, colour?: number[] }): boolean  One line (120 characters), vertically centred on y + half its height.
+---@field text fun(x: number, y: number, text: any, opts?: { size?: "small"|"medium"|"large"|"xlarge"|"huge", align?: "left"|"centre"|"right", width?: number, colour?: number[] }): boolean  One line (120 characters), vertically centred on y + half its height.
 ---@field image fun(src: string|ExtraCoverPicture, x: number, y: number, w: number, h: number, opts?: { alpha?: number, crop?: number[], colour?: number[] }): boolean, string?  A game UI texture by name, or a ready picture of yours, at w x h (16 a frame); crop { u0, v0, u1, v1 } (0-1) draws one cell of it, colour { r, g, b } tints it. Returns false on an Extra Cover from before images were switched on.
