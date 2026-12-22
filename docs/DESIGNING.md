@@ -190,6 +190,10 @@ Common ideas and the shape that fits them. Each example passes `check` and
 | Restyle or move part of a screen | `ui.json` edits only, written by `ec-feature ui-diff`; no Lua | [pitch-report-accent](../examples/pitch-report-accent/) |
 | Tune a game object (crowd, field) | `writes` + `ctx.game.set`, put back at reset | [chant-control](../examples/chant-control/) |
 | One rule across several game systems | `alsoFiles` in hooks.json, one shared state | [over-pace](../examples/over-pace/) |
+| Have a player react to what happened | `moments` → `scenes`, `ctx.scene.afterBall`; not after every ball | [bowlers-mood](../examples/bowlers-mood/) |
+| Show your own picture or badge | a PNG in `data/`, `ctx.data.image` → `ctx.pictures.fromPixels` → `canvas.image` | [fifty-badge](../examples/fifty-badge/) |
+| Change how the crowd or the light looks | `tune` in hooks.json, no code | [full-house](../examples/full-house/) |
+| Celebrate a moment with a camera shot | `moments` + `players` + `camera` + `time` | [six-celebration](../examples/six-celebration/) |
 | A key that turns something on and off | `input`, `onInput(name)` | [Keys and buttons](FORMAT.md#keys-and-buttons) |
 | Bigger code, data tables | `src/<name>.lua` + `use`, `data/` + `ctx.data` | [pitch-tips](../examples/pitch-tips/) |
 

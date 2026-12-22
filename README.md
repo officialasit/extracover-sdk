@@ -40,6 +40,10 @@ safely beside every other mod.
 
 ## What you can build
 
+What has been seen working in a real match, and what has not yet, is in
+[Compatibility](docs/COMPATIBILITY.md#how-proven-each-part-is); `ec-feature check`
+names the experimental parts a feature uses.
+
 | Capability | How | Example |
 |---|---|---|
 | Run as the game runs, or when a function is called | `update` and `event` hooks | [template](template/) |
@@ -50,25 +54,28 @@ safely beside every other mod.
 | Settings players can change in Extra Cover, even while the game runs (slider, switch, list, text, colour) | `controls` in `feature.json` | [steady-hands](examples/steady-hands/) |
 | Remember things between sessions | `"store": true`, `ctx.store` | [boundary-tally](examples/boundary-tally/) |
 | Draw on screen: boxes and text, every frame | `"overlay": true`, `draw(canvas, dt)` | [corner-tally](examples/corner-tally/) |
-| Put those settings in the game's own pause menu too | `"menu": "Title"` beside `controls` | [format](docs/FORMAT.md#a-page-in-the-pause-menu) |
-| Slow the game down for a moment between balls | `"time": true`, `ctx.time.slow(factor, seconds)` | [format](docs/FORMAT.md#slow-motion) |
+| Put those settings in the game's own pause menu too | `"menu": "Title"` beside `controls` | [chase-card](examples/chase-card/) |
+| Slow the game down for a moment between balls | `"time": true`, `ctx.time.slow(factor, seconds)` | [six-celebration](examples/six-celebration/) |
 | Show a camera shot of your own between balls | `"camera": true`, `ctx.camera.shot{...}` | [six-celebration](examples/six-celebration/) |
-| Show one of the game's own player reactions after a ball | `"scenes": true`, `ctx.scene.afterBall(name)` | [format](docs/FORMAT.md#a-scene-after-the-ball) |
-| See who is on the field, where they stand, and where the ball is | `"players": true`, `ctx.players.get()`, `find("bowler")`, `ball()` | [format](docs/FORMAT.md#who-is-on-the-field) |
+| Show one of the game's own player reactions after a ball | `"scenes": true`, `ctx.scene.afterBall(name)` | [bowlers-mood](examples/bowlers-mood/) |
+| See who is on the field, where they stand, and where the ball is | `"players": true`, `ctx.players.get()`, `find("bowler")`, `ball()` | [six-celebration](examples/six-celebration/) |
 | Read the score and the players | `"match": true`, `ctx.match.get()` | [chase-card](examples/chase-card/) |
-| React to a key or controller button | `"input": ["k"]`, `onInput(name)`, `ctx.input.down(name)` | [format](docs/FORMAT.md#keys-and-buttons) |
-| Show a debug panel while you work (developer mode only) | `"debug": true`, `ctx.debug.set(key, value)` | [reference](docs/REFERENCE.md#ctx) |
+| React to a key or controller button | `"input": ["k"]`, `onInput(name)`, `ctx.input.down(name)` | [quick-wheel](examples/quick-wheel/) |
+| Show a debug panel while you work (developer mode only) | `"debug": true`, `ctx.debug.set(key, value)` | [chant-control](examples/chant-control/) |
 | Test on what the game really passes | `ctx.debug.inspect(value, label)`, then `ec-feature fixture` | [format](docs/FORMAT.md#from-the-game-into-your-tests-inspect-and-fixture) |
 | Turn a match you played into a test | `ec-feature trace`; `test` replays it | [format](docs/FORMAT.md#traces-replay-a-match-in-your-tests) |
-| Play your own sounds (WAV, in matches) | `"sounds"` in feature.json, `ctx.sound.play(name)` | [reference](docs/REFERENCE.md#ctx) |
+| Play your own sounds (WAV, in matches) | `"sounds"` in feature.json, `ctx.sound.play(name)` | [boundary-bells](examples/boundary-bells/) |
 | Play, stop and check the game's own sounds | `"gameSounds": true`, `ctx.sound.play(name)`, `stop`, `isPlaying` | [pitch-wind-note](examples/pitch-wind-note/) |
 | Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json`; [Changing a game screen](docs/CHANGING_SCREENS.md) walks through it | [intro-tagline](examples/intro-tagline/) |
 | Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff`; with no Lua at all if that is all it does | [pitch-report-accent](examples/pitch-report-accent/) |
 | Split code into modules, ship data files | `src/<name>.lua` + `use("name")`, `data/` + `ctx.data` | [pitch-tips](examples/pitch-tips/) |
 | Keep files on the player's PC | `"files": true`, `ctx.files` (a folder of its own) | [pitch-tips](examples/pitch-tips/) |
-| Make pictures from pixels, read a texture's pixels | `"pictures": true`, `ctx.pictures` | [reference](docs/REFERENCE.md#ctxpictures) |
-| Set a field on a game object, put back automatically | `writes` in `hooks.json`, `ctx.game.set` | [reference](docs/REFERENCE.md#ctx) |
-| Act in the middle of a game function or a local function | `lines` in `hooks.json`, `line(name, ...)` | [format](docs/FORMAT.md#line-hooks) |
+| Show your own picture (PNG) or one of the game's on screen | `"overlayImages"` and `"pictures"`, `ctx.data.image`, `canvas.image` | [fifty-badge](examples/fifty-badge/) |
+| Read a texture's pixels, make pictures from pixels | `"pictures": true`, `ctx.pictures` | [reference](docs/REFERENCE.md#ctxpictures) |
+| Set a field on a game object, put back automatically | `writes` in `hooks.json`, `ctx.game.set` | [chant-control](examples/chant-control/) |
+| Change values in the game's data about how it looks (crowd, light) | `tune` in `hooks.json` | [full-house](examples/full-house/) |
+| Use a game module the files you hook do not load | `imports` in `hooks.json` | [reference](docs/REFERENCE.md) |
+| Act in the middle of a game function or a local function | `lines` in `hooks.json`, `line(name, ...)` | [extra-reviews](examples/extra-reviews/) |
 
 Not possible: more than 60 seconds of your own sounds, changing the game's native engine
 code, editing the game's own lines (a line hook calls the feature at a line instead), or reaching files outside the feature's own
@@ -162,7 +169,9 @@ first, then change `src/feature.lua`.
 Tip: `npm link` inside `extracover-sdk` puts `ec-feature` on your `PATH`, so
 the commands become `ec-feature check`, `ec-feature test` and so on.
 
-`build` writes `dist/my-feature-0.1.0.c26pack`. To try it in your game, first run `ec-feature doctor` and look for the Extra Cover version followed by `(feature host)`. The public 0.6.0 release lacks Developer mode. Use a feature-enabled beta for these steps.
+`build` writes `dist/my-feature-0.1.0.c26pack`. To try it in your game, first run
+`ec-feature doctor`: it says `(feature host)` after your Extra Cover's version when
+that version can run features. Extra Cover 0.6.0 and older cannot: update it first.
 
 1. In Extra Cover, open **Settings → Troubleshooting → Developer mode** and
    turn it on (Windows asks you to confirm).
@@ -217,7 +226,7 @@ signs a build made from it. Signed packs install for everyone, from GameBanana.
 | Command | What it does |
 |---|---|
 | `ec-feature init <id> [folder]` | Start a feature that works as it is, or with `--from <example>` from one of the [examples](examples/) under your own id. `--hooks`: one that runs from a game function you name. |
-| `ec-feature add <module> [folder]` | Copy a module of the SDK's [library](library/) (timers, saved data with versions, messages between parts) into `src/`. `--list` says what there is. |
+| `ec-feature add <module> [folder]` | Copy a module of the SDK's [library](library/) (timers, saved data with versions, messages between parts, short on-screen messages) into `src/`. `--list` says what there is. |
 | `ec-feature doctor [folder]` | Is this computer ready: Node.js, LuaJIT (and whether it is the game's version), Extra Cover, the game, developer mode, git, gh, and `game/` in a feature folder. Each missing piece comes with its fix. |
 | `ec-feature check [folder]` | Check `feature.json`, `hooks.json` and `src/feature.lua` against the rules, and that the code compiles. `--json` prints one JSON object (problems with file and line) for editors and scripts. |
 | `ec-feature test [folder]` | `check`, then run `test/*_test.lua` against the mocks, and replay every trace in `traces/`. `--replay-only` replays the traces alone, as the signing review does. |
@@ -321,20 +330,28 @@ environment included. Available: `test`, `expect`, `expect_eq`, `expect_near`,
 2. Ask for a signed build with `ec-feature submit`, as in
    [Ask for a signed build](#ask-for-a-signed-build) above. Questions about a
    review go to the [Extra Cover Discord](https://discord.gg/zfvrW5uDj9).
-3. The signed `.c26pack` arrives as a release in your repository. Upload it to
-   GameBanana under the **Extra Cover Mods** category, with yourself as author.
+3. Download the signed `.c26pack` from the link on your closed request, and
+   upload it to GameBanana under the **Extra Cover Mods** category, with
+   yourself as author. `ec-feature listing` writes the page's text.
 
-Nothing else is ever pushed to your repository.
+Nothing is ever pushed to your repository.
 
 ## Project layout
 
 ```
 my-feature/
-├── feature.json        id, name, version, author, description, settings,
-│                       controls, runsIn, store
-├── hooks.json          the game files, functions and events it runs from
-├── src/feature.lua     the feature
-├── test/*_test.lua     tests
+├── feature.json        id, name, version, author, description, settings and
+│                       controls, and what it uses (store, overlay, match, ...)
+├── hooks.json          the game files, functions and moments it runs from
+├── ui.json             optional: edits to the game's own screens
+├── src/feature.lua     the feature, and any modules beside it
+├── data/               optional: tables, pictures and sounds it brings
+├── test/*_test.lua     tests; test/preview.lua has the preview's scenes
+├── traces/             optional: matches you played, replayed by test
+├── DESIGN.md           the plan you agreed before the code
+├── AGENTS.md           instructions for a coding agent (CLAUDE.md loads it)
+├── types/              autocomplete for the API
+├── game/               your own game's files, from game pull (git-ignored)
 ├── cover.png           optional cover art (768 KB at most)
 └── dist/               built packs (git-ignored)
 ```

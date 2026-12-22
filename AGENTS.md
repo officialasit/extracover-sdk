@@ -80,13 +80,13 @@ says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
 | Play one of the game's own sounds | `"gameSounds": true`, `ctx.sound.play(name)` | pitch-wind-note |
 | Play sounds of its own, or replace one of the game's | `sounds` in feature.json (WAVs in `data/`), `ctx.sound.play(name)`; a `prefix` answering `"skip"` on the function that plays the game's | boundary-bells |
-| Your settings in the game's pause menu | `"menu": "Title"` beside `controls`: Extra Cover builds the page; `onSettings` can then come mid-match; tests use `f.menu` | docs/FORMAT.md |
-| Slow motion between balls | `"time": true`, `ctx.time.slow(factor, seconds)` (offline only; Extra Cover puts the speed back); tests use `f.speed` / `f.ballDead` | docs/FORMAT.md |
-| Show a camera shot between balls | `"camera": true`, `ctx.camera.shot{...}` (only while the ball is dead); tests use `f.camera` / `f.ballDead` | docs/FORMAT.md |
-| Show one of the game's own player reactions after a ball | `"scenes": true`, `ctx.scene.afterBall("captain-clap")` (names from the list in docs/REFERENCE.md; offline only); tests use `f.ballEnds` | docs/FORMAT.md |
-| See who is on the field, where they stand, and the ball | `"players": true`, `ctx.players.get()`, `.find(role)`, `.ball()` (any may be nil); tests use `f.setPlayers` / `f.setBall` | docs/FORMAT.md |
-| Read the score and players | `"match": true`, `ctx.match.get()` (any field may be nil); tests use `f.setMatch` | docs/FORMAT.md |
-| React to keys, controller buttons, the D-pad and sticks | `"input"` in feature.json (up to 12 names), `onInput(name)`, `onInputRelease(name)`, `ctx.input.down(name)`, `ctx.input.axis(name)`; tests use `f.press` / `f.release` / `f.hold` / `f.axis` | docs/FORMAT.md |
+| Your settings in the game's pause menu | `"menu": "Title"` beside `controls`: Extra Cover builds the page; `onSettings` can then come mid-match; tests use `f.menu` | chase-card |
+| Slow motion between balls | `"time": true`, `ctx.time.slow(factor, seconds)` (offline only; Extra Cover puts the speed back); tests use `f.speed` / `f.ballDead` | six-celebration |
+| Show a camera shot between balls | `"camera": true`, `ctx.camera.shot{...}` (only while the ball is dead); tests use `f.camera` / `f.ballDead` | six-celebration |
+| Show one of the game's own player reactions after a ball | `"scenes": true`, `ctx.scene.afterBall("captain-clap")` (names from the list in docs/REFERENCE.md; offline only); tests use `f.ballEnds` | bowlers-mood |
+| See who is on the field, where they stand, and the ball | `"players": true`, `ctx.players.get()`, `.find(role)`, `.ball()` (any may be nil); tests use `f.setPlayers` / `f.setBall` | six-celebration |
+| Read the score and players | `"match": true`, `ctx.match.get()` (any field may be nil); tests use `f.setMatch` | chase-card |
+| React to keys, controller buttons, the D-pad and sticks | `"input"` in feature.json (up to 12 names), `onInput(name)`, `onInputRelease(name)`, `ctx.input.down(name)`, `ctx.input.axis(name)`; tests use `f.press` / `f.release` / `f.hold` / `f.axis` | quick-wheel |
 | See what it is doing while you play | `"debug": true`, `ctx.debug` rows and notes (developer mode only) | chant-control |
 | Test on what the game really passes | `ctx.debug.inspect(value, label)` while playing, then `ec-feature fixture`; tests read `fixtures` | docs/FORMAT.md |
 | Keep a match the person played as a test | `ec-feature trace` after they play in developer mode; `test` replays `traces/` | docs/FORMAT.md |
@@ -94,10 +94,12 @@ says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
 | Act online, ranked or co-op | `"runsIn": "anywhere"`, only if it cannot change play | boundary-tally |
 | Change the game's interface (XAML) | `ui.json` edits from `ec-feature ui-diff` (never a whole game file); no hooks.json or src/ if that is all | pitch-report-accent |
 | Split the code into modules | `src/<name>.lua`, loaded with `use("name")`; each compiles on its own | pitch-tips |
-| Timers, versioned saved data, messages between parts | `ec-feature add timers` / `saved` / `bus` (the SDK's library, copied into `src/`) | library/ |
+| Timers, versioned saved data, messages between parts, short on-screen messages and a pad wheel | `ec-feature add timers` / `saved` / `bus` / `ui` (the SDK's library, copied into `src/`) | library/ |
 | Ship data with the feature (tables, text) | files in `data/`, read with `ctx.data.read(name)` | pitch-tips |
 | Keep files on the player's PC (records, caches, files the player edits) | `"files": true`, `ctx.files` (its own folder only) | pitch-tips |
-| Make a picture from pixels, or read a texture's pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | docs/REFERENCE.md |
+| Show its own picture (a PNG) on screen | the PNG in `data/`; `"pictures"`, `"overlay"` and `"overlayImages"`: `ctx.data.image` → `ctx.pictures.fromPixels(engine, w, h, rgba)` → `canvas.image(handle, ...)` | fifty-badge |
+| Read a texture's pixels, or make a picture from pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | docs/REFERENCE.md |
+| Change values in the game's data about how it looks (crowd, light) | `tune` in hooks.json (looks only: it applies online too); `check` proves each path against `game/lua` | full-house |
 | Set a field on a game object | `writes` in hooks.json + `ctx.game.set(obj, field, value)`; put back at reset | chant-control |
 | Use a game module the hooked files do not import | `imports` in hooks.json (never call `import` yourself) | docs/REFERENCE.md |
 

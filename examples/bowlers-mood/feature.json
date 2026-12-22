@@ -1,0 +1,13 @@
+{
+  "id": "bowlers-mood",
+  "name": "Bowler's Mood",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "The bowler and the captain react to what just happened: hit for six, hit again, or past the edge. Offline matches only.",
+  "runsIn": "offline",
+  "settings": { "gap": 2 },
+  "controls": {
+    "gap": { "label": "Quiet balls between reactions", "help": "A six is always answered", "min": 0, "max": 6, "step": 1 }
+  },
+  "scenes": true
+}

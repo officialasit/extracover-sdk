@@ -1,0 +1,16 @@
+{
+  "id": "fifty-badge",
+  "name": "Fifty Badge",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "A gold badge slides in when a batter reaches fifty or a hundred. It only shows, so it runs in every mode.",
+  "runsIn": "anywhere",
+  "settings": { "seconds": 4 },
+  "controls": {
+    "seconds": { "label": "How long", "help": "Seconds the badge stays", "min": 2, "max": 8, "step": 0.5 }
+  },
+  "overlay": true,
+  "overlayImages": true,
+  "pictures": true,
+  "match": true
+}

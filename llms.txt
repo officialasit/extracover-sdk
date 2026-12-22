@@ -34,9 +34,14 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [chant-control](examples/chant-control/): game fields with ctx.game.set, an optional hook, the debug panel, a list setting
 - [boundary-bells](examples/boundary-bells/): sounds of its own, replacing the game's bat sound, an optional hook
 - [quick-wheel](examples/quick-wheel/): hold a button for a four-way wheel, pick with the right stick (the D-pad, sticks and releases)
+- [six-celebration](examples/six-celebration/): moments with their info, players, a camera shot, slow motion
+- [chase-card](examples/chase-card/): the score and target, drawing, a page in the pause menu
+- [bowlers-mood](examples/bowlers-mood/): the game's own player reactions after a ball (scenes), from moments
+- [fifty-badge](examples/fifty-badge/): its own picture (a PNG in data/) on the screen
+- [full-house](examples/full-house/): values in a game data file (tune)
 - [template](template/): what `ec-feature init` creates, a small feature that works as it is
 - [template-hooks](template-hooks/): what `ec-feature init --hooks` puts in it instead, to run from a game function you name
-- [library](library/): reviewed modules `ec-feature add` copies into a feature (timers, versioned saved data, messages between parts)
+- [library](library/): reviewed modules `ec-feature add` copies into a feature (timers, versioned saved data, messages between parts, on-screen messages and a pad wheel)
 
 ## Optional
 

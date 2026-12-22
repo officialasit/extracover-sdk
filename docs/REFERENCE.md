@@ -268,7 +268,7 @@ always gives the game's own behaviour.
 | `ctx.game.set(obj, field, value)` | Only with `writes`. Sets one of the listed fields on a game object. Values: nil, true/false, finite numbers, text up to 4096, or a plain table of those up to 2 levels and 64 entries (copied). Put back at the feature's reset, when it switches off, and when an offline-only feature leaves an ordinary offline match, unless the game changed it since. Returns `true`, or `false` and a reason. |
 | `ctx.files` | Only with `"files": true`. Below. |
 | `ctx.data.read(name)`, `ctx.data.list()` | Only with a `data/` folder. A data file's bytes (or nil and a reason); the sorted names. |
-| `ctx.data.image(name)` | A `.png` in `data/` as pixels: `width, height, rgba` (4 bytes a pixel, top row first), ready for `ctx.pictures.fromPixels`; or nil and why. Extra Cover decodes it at install: 8-bit (grey, grey + alpha, RGB, RGBA or palette), not interlaced, up to 512x512 each and 524288 pixels in all. `check` refuses one it cannot read. |
+| `ctx.data.image(name)` | A `.png` in `data/` as pixels. Returns three values, `local w, h, rgba = ctx.data.image("badge.png")` (4 bytes a pixel, top row first), ready for `ctx.pictures.fromPixels(engine, w, h, rgba)`; or nil and why. Extra Cover decodes it at install: 8-bit (grey, grey + alpha, RGB, RGBA or palette), not interlaced, up to 512x512 each and 524288 pixels in all. `check` refuses one it cannot read. |
 | `ctx.pictures` | Only with `"pictures": true`. Below. |
 | `ctx.ui.set(vm, name, value)` | Only with `props`. Sets one of your `props` on a view model of that class; the value becomes its type (text: 256 characters, control characters as spaces; int: whole, 32-bit; number: finite; image: a picture the game made, or nil). Returns `true`, or `false` and a reason. |
 
@@ -307,7 +307,7 @@ Pictures for `image` props, and pixels from textures. Each call returns a handle
 
 | Call | |
 |---|---|
-| `fromPixels(engine, w, h, pixels)` | `pixels`: `w * h * 4` bytes, RGBA. Sides 1-2048, at most 1048576 pixels. Ready: `.picture` (for an `image` prop), `.width`, `.height`. |
+| `fromPixels(engine, w, h, pixels)` | `pixels`: `w * h * 4` bytes, RGBA. Sides 1-2048, at most 1048576 pixels. Ready: `.picture` (for an `image` prop only; `canvas.image` takes the handle), `.width`, `.height`. |
 | `readPixels(engine, texture)` | A texture the game made, or one of the feature's own handles. Ready: `.pixels` (4 bytes a pixel, as the texture stores them), `.width`, `.height`. |
 | `release(handle)` | Frees its picture now. |
 | `step()` | Advances working pictures (hooks do this too). |
@@ -323,7 +323,7 @@ each 0 to 1 (missing parts are 1). Numbers out of range are clamped.
 |---|---|
 | `canvas.box(x, y, w, h, colour)` | A filled rectangle. At most 64 a frame. |
 | `canvas.text(x, y, text, opts)` | One line, at most 120 characters (control characters become spaces), at most 32 a frame. `opts`: `size` `"small"` (default, a line 28 high), `"medium"` (38), `"large"` (44), `"xlarge"` (64) or `"huge"` (100), `align` `"left"` (default), `"centre"` or `"right"` within `width` (default 600, at most 1920), `colour`. |
-| `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is the name of one of the game's UI textures (in its `uitextures` table) or a ready picture from `ctx.pictures`. At most 16 a frame. `opts.alpha` 0-1; `opts.crop` `{ u0, v0, u1, v1 }` (each 0-1, `u0 < u1`, `v0 < v1`) draws that cell of the picture, a bad one draws nothing and returns `false` with a reason; `opts.colour` `{ r, g, b }` tints it. Returns `false` and a reason for any other `src`. An older Extra Cover returns `false`, "not switched on". |
+| `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is the name of one of the game's UI textures (in its `uitextures` table) or a picture from `ctx.pictures`: the handle itself, not its `.picture`, once its `state` is `"ready"`. At most 16 a frame. `opts.alpha` 0-1; `opts.crop` `{ u0, v0, u1, v1 }` (each 0-1, `u0 < u1`, `v0 < v1`) draws that cell of the picture, a bad one draws nothing and returns `false` with a reason; `opts.colour` `{ r, g, b }` tints it. Returns `false` and a reason for any other `src`. An older Extra Cover returns `false`, "not switched on". |
 | `canvas.width`, `canvas.height` | 1920, 1080. |
 
 Each call returns `false` past the cap. What is not drawn in a frame is not
@@ -439,5 +439,9 @@ and a folder of its own (`pitch-tips`); a game sound and a value in a game
 screen (`pitch-wind-note`); UI edits only (`pitch-report-accent`); a line
 hook (`extra-reviews`); game fields, an optional hook and the debug panel
 (`chant-control`); sounds of its own and replacing a game sound
-(`boundary-bells`). What each message means:
+(`boundary-bells`); moments, a camera shot and slow motion
+(`six-celebration`); the score, and a page in the pause menu (`chase-card`);
+player reactions (`bowlers-mood`); its own picture (`fifty-badge`); values in a
+game data file (`full-house`); a menu on the pad (`quick-wheel`); a line on a
+game screen (`intro-tagline`). What each message means:
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
