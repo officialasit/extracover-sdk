@@ -547,7 +547,7 @@ function mockConfig(r, work, { names = [], fixtures = false, traces = [], previe
     `  images = { ${Object.keys(r.images || {}).sort().map((n, i) => { const raw = path.join(work, `image-${i}.rgba`); fs.writeFileSync(raw, r.images[n].rgba); return `[${luaString(n)}] = { ${r.images[n].width}, ${r.images[n].height}, ${luaString(raw)} }`; }).join(', ')} },`,
     // the parts it uses: a flag each, and the stand-ins that have a file of their own (mock/parts/)
     ...Parts.FIELDS.filter((p) => p.flag).map((p) => `  ${p.field} = ${r.recipe[p.field] === true},`),
-    `  parts = { ${Parts.usedBy(r.recipe).map((p) => ({ p, file: path.join(SDK, 'mock', 'parts', `${p.id}.lua`) })).filter((x) => fs.existsSync(x.file)).map(({ p, file }) => `{ file = ${luaString(file)}, limits = { ${Object.entries(p.limits || {}).map(([k, v]) => `${k} = ${v}`).join(', ')} } }`).join(', ')} },`,
+    `  parts = { ${Parts.usedBy(r.recipe).map((p) => ({ p, file: path.join(SDK, 'mock', 'parts', `${p.id}.lua`) })).filter((x) => fs.existsSync(x.file)).map(({ p, file }) => `{ file = ${luaString(file)}, limits = { ${Object.entries(p.limits || {}).map(([k, v]) => `${k} = ${Array.isArray(v) ? `{ ${v.map(luaString).join(', ')} }` : v}`).join(', ')} } }`).join(', ')} },`,
     `  writes = { ${(r.recipe.writes || []).map((w) => luaString(w)).join(', ')} },`,
     `  id = ${luaString(r.recipe.id)}, version = ${luaString(r.recipe.version)},`,
     `  settings = { ${Object.entries(r.recipe.settings || {}).map(([k, v]) => `${k} = ${luaValue(v)}`).join(', ')} },`,

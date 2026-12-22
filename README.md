@@ -53,6 +53,7 @@ safely beside every other mod.
 | Put those settings in the game's own pause menu too | `"menu": "Title"` beside `controls` | [format](docs/FORMAT.md#a-page-in-the-pause-menu) |
 | Slow the game down for a moment between balls | `"time": true`, `ctx.time.slow(factor, seconds)` | [format](docs/FORMAT.md#slow-motion) |
 | Show a camera shot of your own between balls | `"camera": true`, `ctx.camera.shot{...}` | [format](docs/FORMAT.md#a-camera-shot) |
+| Show one of the game's own player reactions after a ball | `"scenes": true`, `ctx.scene.afterBall(name)` | [format](docs/FORMAT.md#a-scene-after-the-ball) |
 | See who is on the field, where they stand, and where the ball is | `"players": true`, `ctx.players.get()`, `find("bowler")`, `ball()` | [format](docs/FORMAT.md#who-is-on-the-field) |
 | Read the score and the players | `"match": true`, `ctx.match.get()` | [format](docs/FORMAT.md#the-score-and-the-players) |
 | React to a key or controller button | `"input": ["k"]`, `onInput(name)`, `ctx.input.down(name)` | [format](docs/FORMAT.md#keys-and-buttons) |

@@ -1366,6 +1366,39 @@ try {
       ok(/slow motion is for offline features only/.test(cli('check', pT).stdout), 'never in a feature that runs online');
     }
 
+    // ctx.scene: the game's own scenes after a ball
+    {
+      const pS = path.join(tmp, 'pScene');
+      cli('init', 'p-scene', pS, '--hooks');
+      const fj = JSON.parse(fs.readFileSync(path.join(pS, 'feature.json'), 'utf8'));
+      const set = (x) => fs.writeFileSync(path.join(pS, 'feature.json'), JSON.stringify({ ...fj, scenes: true, ...x }));
+      set({});
+      fs.writeFileSync(path.join(pS, 'hooks.json'), JSON.stringify({ file: 'rules/endofball/endofballcameo_rulestate.lua', hooks: [], moments: ['boundary'] }));
+      fs.writeFileSync(path.join(pS, 'src', 'feature.lua'), 'local M, ctx = {}\nfunction M.setup(c) ctx = c M.scene = c.scene end\nfunction M.onMoment(_, info) if info.six then ctx.scene.afterBall("captain-angry") end end\nreturn M\n');
+      fs.writeFileSync(path.join(pS, 'test', 'feature_test.lua'), [
+        'test("a six, then the captain", function()',
+        '  local f = load_feature{} expect_eq(f.ballEnds(), nil)',
+        '  f.moment("boundary", { six = true }) expect_eq(f.module.scene.waiting(), "captain-angry") expect_eq(f.ballEnds(), "captain-angry") expect_eq(f.ballEnds(), nil)',
+        'end)',
+        'test("waits over a wicket, not for ever; an innings end, a reset, cancel drop it", function()',
+        '  local f = load_feature{} local s = f.module.scene',
+        '  s.afterBall("bowler-clap") expect_eq(f.ballEnds{ wicket = true }, nil) expect_eq(f.ballEnds(), "bowler-clap")',
+        '  s.afterBall("bowler-clap") for _ = 1, 6 do f.ballEnds{ appeal = true } end expect_eq(s.waiting(), nil)',
+        '  s.afterBall("bowler-clap") f.ballEnds{ inningsOver = true } expect_eq(f.ballEnds(), nil)',
+        '  s.afterBall("bowler-clap") f.reset() expect_eq(s.waiting(), nil) s.afterBall("bowler-clap") s.cancel() expect_eq(f.ballEnds(), nil)',
+        '  expect_eq((s.afterBall("c26_cameo_bowler_pos_01")), false) expect_eq((s.afterBall()), false)',
+        '  f.match{ offline = false } expect_eq((s.afterBall("bowler-clap")), false)',
+        'end)',
+      ].join('\n'));
+      const cS = cli('check', pS), tS = cli('test', pS);
+      ok(cS.status === 0 && /The review checks: when it asks for a scene/.test(cS.stdout), `check takes scenes and notes them (${cS.stdout.trim().split('\n').slice(-2).join(' | ')} ${cS.stderr})`);
+      ok(tS.status === 0 && /2 passed, 0 failed/.test(tS.stdout), `ctx.scene in tests follows Extra Cover's rules (${tS.stdout.trim().split('\n').filter((l) => /FAIL|passed/.test(l)).join(' | ')} ${tS.stderr})`);
+      set({ runsIn: 'anywhere' });
+      ok(/scenes are for offline features only/.test(cli('check', pS).stdout), 'never in a feature that runs online');
+      const doc = fs.readFileSync(path.join(ROOT_SDK, 'docs', 'REFERENCE.md'), 'utf8');
+      ok(require('../lib/parts/index.js').byId('scenes').limits.names.every((n) => doc.includes(`\`${n}\``)), 'the reference names every scene');
+    }
+
     // ctx.match: a plain copy of the score and players
     {
       const pM = path.join(tmp, 'pM');

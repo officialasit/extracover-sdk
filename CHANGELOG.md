@@ -14,6 +14,9 @@ All notable changes to the Extra Cover SDK. The format follows
   the bowler's speed (as the score bar shows it), delivery and length. Features
   that take only the name work as before. In tests,
   `f.moment("boundary", { six = true, runs = 6 })`.
+- **`ctx.scene`** (`"scenes": true`): one of the game's own player reactions
+  after a ball, by name: `ctx.scene.afterBall("captain-clap")`. In tests,
+  `f.ballEnds()`.
 - **`submit` asks for less:** read access, and none for a public repository.
   Your signed build comes back as a download linked from your signing request,
   so nobody needs to write to your repository.

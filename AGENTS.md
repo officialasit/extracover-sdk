@@ -75,6 +75,7 @@ says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
 | Your settings in the game's pause menu | `"menu": "Title"` beside `controls`: Extra Cover builds the page; `onSettings` can then come mid-match; tests use `f.menu` | docs/FORMAT.md |
 | Slow motion between balls | `"time": true`, `ctx.time.slow(factor, seconds)` (offline only; Extra Cover puts the speed back); tests use `f.speed` / `f.ballDead` | docs/FORMAT.md |
 | Show a camera shot between balls | `"camera": true`, `ctx.camera.shot{...}` (only while the ball is dead); tests use `f.camera` / `f.ballDead` | docs/FORMAT.md |
+| Show one of the game's own player reactions after a ball | `"scenes": true`, `ctx.scene.afterBall("captain-clap")` (names from the list in docs/REFERENCE.md; offline only); tests use `f.ballEnds` | docs/FORMAT.md |
 | See who is on the field, where they stand, and the ball | `"players": true`, `ctx.players.get()`, `.find(role)`, `.ball()` (any may be nil); tests use `f.setPlayers` / `f.setBall` | docs/FORMAT.md |
 | Read the score and players | `"match": true`, `ctx.match.get()` (any field may be nil); tests use `f.setMatch` | docs/FORMAT.md |
 | React to keys, controller buttons, the D-pad and sticks | `"input"` in feature.json (up to 12 names), `onInput(name)`, `onInputRelease(name)`, `ctx.input.down(name)`, `ctx.input.axis(name)`; tests use `f.press` / `f.release` / `f.hold` / `f.axis` | docs/FORMAT.md |

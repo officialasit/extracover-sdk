@@ -50,6 +50,7 @@ instead of loading it.
 | `ctx.camera` | Stable | a four-second shot, and one that gave way to the next ball |
 | `ctx.time` | Stable | two seconds at 40%, then back to normal by itself |
 | `menu` (a page in the pause menu) | Stable | a number and a switch, taken at once and saved |
+| `ctx.scene` (`scenes`) | Experimental | the bowler's scenes, by a mod that hooks the same step itself |
 | `ctx.players` | Experimental | read as ExtraCam's cameras read the players in game |
 | `input`: keyboard keys | Experimental | |
 | `sound` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |

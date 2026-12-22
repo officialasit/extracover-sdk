@@ -224,6 +224,26 @@ ball goes live, at a replay, a new match, an error or a switch-off. It answers
 features only: online, game time is shared with the other player. In tests,
 `f.speed()`.
 
+### A scene after the ball
+
+After some balls the game cuts to a player: the bowler claps, the captain waves
+a fielder over. With `"scenes": true` your feature chooses who and what:
+
+```lua
+function M.onMoment(name, info)
+  if name == "boundary" and info.six then ctx.scene.afterBall("captain-angry") end
+end
+```
+
+Ask any time during the ball; the scene comes as that ball ends, in place of
+what the game would have shown. When the game has something of its own to show
+(a wicket, an appeal, a review, a stats card) yours waits for the next free
+ball, six at most. `afterBall` answers `true`, or `false` and why, and
+`ctx.scene.waiting()` says what is still to come. The names are a fixed list
+([reference](REFERENCE.md#ctx)), each a scene the game plays at this moment
+itself, so a wrong name is refused and cannot upset the game. Offline features
+only. In tests, `f.ballEnds()` answers the scene that was shown.
+
 ### Keys and buttons
 
 A feature can react to up to 12 keys, controller buttons and sticks, named

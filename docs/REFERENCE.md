@@ -55,6 +55,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `debug` | boolean | `true` gives `ctx.debug`, a panel Extra Cover draws while developer mode is on. |
 | `time` | boolean | `true` gives `ctx.time`: slow motion while the ball is dead. Not with `runsIn: "anywhere"`. |
 | `camera` | boolean | `true` gives `ctx.camera`: a short camera shot while the ball is dead. |
+| `scenes` | boolean | `true` gives `ctx.scene`: one of the game's own player scenes as a ball ends. Not with `runsIn: "anywhere"`. |
 | `players` | boolean | `true` gives `ctx.players`: who is on the field, where they stand, and the ball. |
 | `match` | boolean | `true` gives `ctx.match.get()`, a plain copy of the score, the target and the players. |
 | `input` | list | 1-12 keys, buttons or sticks the feature reads during matches: keyboard `a`-`z`, `0`-`9`, `F1`-`F12`; pad `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad-up`, `dpad-down`, `dpad-left`, `dpad-right` (never `start`, the game's pause); sticks `ljoy-x`, `ljoy-y`, `rjoy-x`, `rjoy-y` (values only, no presses). `l2` and `r2` are presses and a pressure. Gives `onInput(name)`, `onInputRelease(name)`, `ctx.input.down(name)` and `ctx.input.axis(name)`. |
@@ -252,6 +253,8 @@ always gives the game's own behaviour.
 | `ctx.time.stop()`, `ctx.time.active()` | Normal speed now; whether your slow motion is on. |
 | `ctx.camera.shot{ at, look, fov, seconds, to }` | Only with `"camera": true`. `at` and `look` are `{ x, y, z }` in metres (the middle of the pitch at 0, `y` up; up to 250 m out, 0.3-120 m high), `fov` 5-90 degrees (default 35), `seconds` 0.5-10. `to` (any of `at`, `look`, `fov`) moves there, eased. Returns `true`, or `false` and why. Only while the ball is dead and no replay runs; the ball going live ends it that frame. |
 | `ctx.camera.stop()`, `ctx.camera.active()`, `ctx.camera.free()` | Hand the camera back now; whether your shot is on; whether one may start. |
+| `ctx.scene.afterBall(name)` | Only with `"scenes": true`. The game shows this scene as the ball ends: `bowler-fired-up`, `bowler-clap`, `bowler-fed-up`, `bowler-shake-off`, `bowler-angry-walk`, `bowler-storm-off`, `captain-clap`, `captain-angry`, `captain-gesture`, `fielder-clap`, `fielder-angry`. Returns `true`, or `false` and why. It waits while the game has something of its own to show (a wicket, an appeal, a review, a stats card), six balls at most, and is dropped at the end of an innings and in a match with scenes switched off. Asking again replaces it. |
+| `ctx.scene.waiting()`, `ctx.scene.cancel()` | The scene still to be shown, or nil; take it back. |
 | `ctx.players.get()` | Only with `"players": true`. A fresh list of everyone on the field, by id: `id`, `side` (`"batting"` or `"fielding"`), `role` (`"striker"`, `"nonStriker"`, `"bowler"`, `"keeper"` or nil), `name`, `at` `{ x, 0, z }`, `facing` `{ x, z }`. `nil` outside a match; any value but `id`, `side` and `at` may be nil. |
 | `ctx.players.find(role)`, `ctx.players.ball()` | The player with that role, or nil; `{ at = { x, y, z } }` for the ball, or nil. |
 | `ctx.match.get()` | Only with `"match": true`. A fresh table: `innings`, `overs` (completed), `balls` (legal balls this over), `runs`, `wickets`, `freeHit`, `completed`, `battingTeam`, `fieldingTeam`, `target` (the score to reach to win: the last innings only), `maxOvers` (this innings, less any lost to rain; `nil` without a limit), `ballsPerOver`, and `striker`, `nonStriker` (`name`, `runs`, `balls`) and `bowler` (`name`, `overs`, `wickets`, `runs`). `nil` outside a match; any value can be `nil`. Read as the score bar reads it, at most once a frame. |
@@ -405,6 +408,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.wait(seconds)` | Time passes and none of your hooks is called; `f.update(dt)` passes time and calls your `update`. |
 | `f.speed()` | The game's speed with your slow motion (1 is normal; with `time`). `f.ballDead(false)` sends the ball live. |
 | `f.camera()`, `f.ballDead(dead)` | What the picture shows: `{ at, look, fov }` of your shot, or nil for the game's camera (time is the `dt` you pass `f.update`); the ball dead (how tests start) or, with `false`, live. |
+| `f.ballEnds(info)` | A ball ends (with `scenes`): the scene shown for your feature then, or nil. `{ wicket = true }`, `appeal` or `review` makes it wait; `{ inningsOver = true }` drops it. |
 | `f.setPlayers(list)`, `f.setBall(at)` | Who and what `ctx.players` sees from now on (with `players`); `nil` for nobody, as out of a match. Each player needs `id`, `side` and `at`. |
 | `f.setMatch(m)` | What `ctx.match.get()` returns from now on (copied as Extra Cover copies it). |
 | `f.press(name)`, `f.hold(name, on)` | A press of one of the feature's `input` keys (calls `onInput`, with it held meanwhile); hold or let go of one for `ctx.input.down`. |
