@@ -61,6 +61,12 @@ the person who makes it.
 7. When something the person saw is wrong, write a failing test for it
    first, then fix it. After a match that went right, `ec-feature trace`
    keeps it as a test that `ec-feature test` replays.
+8. Before the person asks for a signed build, offer `ec-feature review`
+   (optional): it writes `review.json`. Answer each question from the code
+   itself, with the lines that show it in `where`; say plainly what you are not
+   sure of in `unsure`, and what the description leaves out. Facts only, never a
+   verdict. Then `ec-feature review --check`, and let the person read it. Never
+   run `ec-feature submit` without their yes.
 
 ## Which capability
 
