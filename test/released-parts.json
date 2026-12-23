@@ -1,0 +1,767 @@
+{
+ "version": "0.4.0-beta.1",
+ "parts": {
+  "changes-play": {},
+  "holds": {
+   "limits": {
+    "min": 0.5,
+    "max": 60
+   }
+  },
+  "lines": {},
+  "writes": {
+   "field": "writes",
+   "from": "hooks",
+   "schema": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 16,
+    "uniqueItems": true,
+    "items": {
+     "type": "string",
+     "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,47}$"
+    }
+   },
+   "types": {
+    "game": "ExtraCoverGame  Only with \"writes\" in hooks.json."
+   }
+  },
+  "imports": {
+   "field": "imports",
+   "from": "hooks",
+   "IMPORT_RE": "/^[a-z0-9_-]+(\\.[a-z0-9_-]+){1,6}$/",
+   "SHORT_RE": "/^[a-z_][a-z0-9_]{0,47}$/",
+   "REFUSED_PREFIX": [
+    "core.foundation."
+   ],
+   "REFUSED_WORDS": [
+    "debug",
+    "editor",
+    "testbed",
+    "uitest",
+    "devtools"
+   ],
+   "REFUSED_MODULES": [
+    "core.foundation.import",
+    "core.foundation.persistence",
+    "core.foundation.writetable",
+    "app.dynasty.dynasty_match_summary",
+    "app.firstboot.firstbootstate_ftue",
+    "app.frontend.frontend_pre_signin_settings_state",
+    "app.frontend.frontend_state",
+    "app.frontend.frontendonceonly_state",
+    "app.frontend.frontendsetup_state",
+    "app.gameplay.gameplay_state",
+    "app.match.matchin",
+    "app.transition.transition_state",
+    "simlisteners.statistics.statistics_manager"
+   ],
+   "schema": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 16,
+    "uniqueItems": true,
+    "items": {
+     "type": "string",
+     "pattern": "^[a-z0-9_-]+(\\.[a-z0-9_-]+){1,6}$"
+    }
+   }
+  },
+  "anywhere": {},
+  "outside-matches": {},
+  "tune": {
+   "field": "tune",
+   "from": "hooks",
+   "PATH_RE": "/^[A-Za-z_][A-Za-z0-9_]{0,47}(\\.[A-Za-z_][A-Za-z0-9_]{0,47}|\\[[1-9][0-9]{0,3}\\])*$/",
+   "PLACES": [
+    "intermediatelua/visualconfig/",
+    "intermediatelua/lighting/",
+    "design/matchsettingstile_config.lua"
+   ],
+   "schema": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 16,
+    "items": {
+     "type": "object",
+     "required": [
+      "file",
+      "values"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "file": {
+       "type": "string"
+      },
+      "values": {
+       "type": "object",
+       "minProperties": 1
+      }
+     }
+    }
+   }
+  },
+  "events": {
+   "field": "events",
+   "from": "hooks",
+   "file": "listeners/vibration/vibration_listener.lua",
+   "EVENT_RE": "/^[A-Z][A-Za-z0-9]{0,58}Event$/",
+   "schema": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 32,
+    "uniqueItems": true,
+    "items": {
+     "type": "string",
+     "pattern": "^[A-Z][A-Za-z0-9]{0,58}Event$"
+    }
+   }
+  },
+  "moments": {
+   "field": "moments",
+   "from": "hooks",
+   "file": "listeners/vibration/vibration_listener.lua",
+   "MOMENTS": {
+    "toss": "the toss is decided",
+    "innings": "an innings starts",
+    "ball": "a ball starts (the bowler at the mark)",
+    "release": "the bowler lets the ball go",
+    "shot": "the batter plays at the ball, and hits it or misses",
+    "noBall": "a no-ball",
+    "wide": "a wide",
+    "appeal": "an appeal",
+    "boundary": "the ball crosses the rope (four or six)",
+    "wicket": "a wicket falls",
+    "ballDead": "the ball is dead",
+    "over": "an over is completed",
+    "newBatter": "a new batter comes in",
+    "bowlerChange": "the bowler changes",
+    "replay": "the game queues a replay",
+    "matchEnd": "the match ends"
+   },
+   "NAMES": [
+    "toss",
+    "innings",
+    "ball",
+    "release",
+    "shot",
+    "noBall",
+    "wide",
+    "appeal",
+    "boundary",
+    "wicket",
+    "ballDead",
+    "over",
+    "newBatter",
+    "bowlerChange",
+    "replay",
+    "matchEnd"
+   ],
+   "INFO": {
+    "innings": {
+     "innings": [
+      "number",
+      "the innings that starts (1, 2, ...)"
+     ],
+     "battingTeam": [
+      "string",
+      "the team that bats"
+     ]
+    },
+    "ball": {
+     "batter": [
+      "string",
+      "the batter on strike"
+     ],
+     "bowler": [
+      "string",
+      "the bowler"
+     ]
+    },
+    "release": {
+     "bowler": [
+      "string",
+      "the bowler"
+     ],
+     "speed": [
+      "number",
+      "km/h, as the score bar shows it"
+     ],
+     "kind": [
+      "\"pace\"|\"spin\"",
+      "pace or spin"
+     ],
+     "delivery": [
+      "\"standard\"|\"outSwing\"|\"inSwing\"|\"offCutter\"|\"legCutter\"|\"offBreak\"|\"legBreak\"|\"doosra\"|\"googly\"|\"armBall\"|\"slider\"|\"topSpin\"",
+      "what the bowler chose to bowl"
+     ],
+     "length": [
+      "\"short\"|\"good\"|\"full\"|\"veryFull\"",
+      "the length the bowler aimed for"
+     ],
+     "slower": [
+      "boolean",
+      "a slower ball"
+     ],
+     "effort": [
+      "boolean",
+      "an effort ball"
+     ]
+    },
+    "shot": {
+     "contact": [
+      "boolean",
+      "the bat met the ball; false for a play and a miss"
+     ],
+     "timing": [
+      "\"earlyMiss\"|\"early\"|\"ideal\"|\"good\"|\"ok\"|\"late\"|\"lateMiss\"",
+      "the game's own word for the timing"
+     ],
+     "edge": [
+      "\"inside\"|\"outside\"",
+      "which edge took it; nil for none"
+     ],
+     "thinEdge": [
+      "boolean",
+      "a thin edge"
+     ],
+     "fullToss": [
+      "boolean",
+      "the ball did not bounce first"
+     ],
+     "batter": [
+      "string",
+      "the batter"
+     ]
+    },
+    "noBall": {
+     "bowler": [
+      "string",
+      "the bowler"
+     ]
+    },
+    "wide": {
+     "bowler": [
+      "string",
+      "the bowler"
+     ]
+    },
+    "boundary": {
+     "runs": [
+      "4|6",
+      "four or six"
+     ],
+     "six": [
+      "boolean",
+      "a six"
+     ],
+     "batter": [
+      "string",
+      "the batter on strike"
+     ]
+    },
+    "wicket": {
+     "how": [
+      "\"bowled\"|\"caught\"|\"lbw\"|\"stumped\"|\"runOut\"|\"retired\"|\"retiredHurt\"",
+      "how the batter got out"
+     ],
+     "batter": [
+      "string",
+      "who is out"
+     ],
+     "bowler": [
+      "string",
+      "the bowler, when the wicket is theirs (not a run out)"
+     ]
+    },
+    "over": {
+     "bowler": [
+      "string",
+      "who bowled it"
+     ],
+     "overs": [
+      "number",
+      "overs completed this innings"
+     ]
+    },
+    "bowlerChange": {
+     "bowler": [
+      "string",
+      "the new bowler"
+     ]
+    },
+    "matchEnd": {
+     "draw": [
+      "boolean",
+      "nobody won"
+     ],
+     "winner": [
+      "string",
+      "the winning team; nil for a draw"
+     ]
+    }
+   },
+   "schema": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 16,
+    "uniqueItems": true,
+    "items": {
+     "enum": [
+      "toss",
+      "innings",
+      "ball",
+      "release",
+      "shot",
+      "noBall",
+      "wide",
+      "appeal",
+      "boundary",
+      "wicket",
+      "ballDead",
+      "over",
+      "newBatter",
+      "bowlerChange",
+      "replay",
+      "matchEnd"
+     ]
+    }
+   }
+  },
+  "overlay": {
+   "TEXT_SIZES": {
+    "small": [
+     "Row_S",
+     28
+    ],
+    "medium": [
+     "Row_M",
+     38
+    ],
+    "large": [
+     "Display_M",
+     44
+    ],
+    "xlarge": [
+     "Display_L",
+     64
+    ],
+    "huge": [
+     "Display_XL",
+     100
+    ]
+   },
+   "field": "overlay",
+   "from": "feature",
+   "flag": true,
+   "file": "sim/hud/emotesdisplay_hud.lua"
+  },
+  "images": {
+   "field": "overlayImages",
+   "from": "feature",
+   "flag": true
+  },
+  "match": {
+   "field": "match",
+   "from": "feature",
+   "flag": true,
+   "file": "sim/hud/emotesdisplay_hud.lua",
+   "types": {
+    "match": "{ get: fun(): ExtraCoverMatch|nil }  Only with \"match\": true: a plain copy of the score and players (nil outside a match)."
+   }
+  },
+  "players": {
+   "field": "players",
+   "from": "feature",
+   "flag": true,
+   "file": "sim/hud/emotesdisplay_hud.lua",
+   "types": {
+    "players": "{ get: (fun(): ExtraCoverPlayer[]|nil), find: (fun(role: \"striker\"|\"nonStriker\"|\"bowler\"|\"keeper\"): ExtraCoverPlayer|nil), ball: (fun(): { at: number[] }|nil) }  Only with \"players\": true: plain copies of who is on the field and where (nil outside a match)."
+   }
+  },
+  "camera": {
+   "field": "camera",
+   "from": "feature",
+   "flag": true,
+   "file": "sim/universe/universe.lua",
+   "limits": {
+    "side": 250,
+    "low": 0.3,
+    "high": 120,
+    "fovMin": 5,
+    "fovMax": 90,
+    "secondsMin": 0.5,
+    "secondsMax": 10
+   },
+   "types": {
+    "camera": "{ shot: fun(shot: { at: number[], look: number[], fov?: number, seconds: number, to?: { at?: number[], look?: number[], fov?: number } }): (boolean, string?), stop: fun(), active: (fun(): boolean), free: (fun(): boolean) }  Only with \"camera\": true: a short shot while the ball is dead. Metres, the middle of the pitch at 0, y up."
+   }
+  },
+  "time": {
+   "field": "time",
+   "from": "feature",
+   "flag": true,
+   "file": "sim/universe/universe.lua",
+   "limits": {
+    "factorMin": 0.1,
+    "factorMax": 0.9,
+    "secondsMin": 0.2,
+    "secondsMax": 5
+   },
+   "types": {
+    "time": "{ slow: fun(factor: number, seconds: number): (boolean, string?), stop: fun(), active: fun(): boolean }  Only with \"time\": true: slow motion while the ball is dead. Extra Cover always puts the speed back."
+   }
+  },
+  "scenes": {
+   "field": "scenes",
+   "from": "feature",
+   "flag": true,
+   "FILES": {
+    "turn": "rules/generalgameplay/rulestates/fieldingcameo_rulestate.lua",
+    "play": "rules/endofball/endofballcameo_rulestate.lua"
+   },
+   "limits": {
+    "balls": 6,
+    "names": [
+     "bowler-fired-up",
+     "bowler-clap",
+     "bowler-fed-up",
+     "bowler-shake-off",
+     "bowler-angry-walk",
+     "bowler-storm-off",
+     "captain-clap",
+     "captain-angry",
+     "captain-gesture",
+     "fielder-clap",
+     "fielder-angry"
+    ]
+   },
+   "types": {
+    "scene": "{ afterBall: fun(name: \"bowler-fired-up\"|\"bowler-clap\"|\"bowler-fed-up\"|\"bowler-shake-off\"|\"bowler-angry-walk\"|\"bowler-storm-off\"|\"captain-clap\"|\"captain-angry\"|\"captain-gesture\"|\"fielder-clap\"|\"fielder-angry\"): (boolean, string?), waiting: (fun(): string?), cancel: fun() }  Only with \"scenes\": true: one of the game's own scenes as this ball (or the next free one) ends."
+   }
+  },
+  "input": {
+   "field": "input",
+   "from": "feature",
+   "file": "sim/hud/emotesdisplay_hud.lua",
+   "PAD": [
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "l1",
+    "r1",
+    "l2",
+    "r2",
+    "l3",
+    "r3",
+    "dpad-up",
+    "dpad-down",
+    "dpad-left",
+    "dpad-right"
+   ],
+   "AXES": [
+    "ljoy-x",
+    "ljoy-y",
+    "rjoy-x",
+    "rjoy-y"
+   ],
+   "VALUES": [
+    "ljoy-x",
+    "ljoy-y",
+    "rjoy-x",
+    "rjoy-y",
+    "l2",
+    "r2"
+   ],
+   "NAMES": [
+    "a",
+    "b",
+    "c",
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "j",
+    "k",
+    "l",
+    "m",
+    "n",
+    "o",
+    "p",
+    "q",
+    "r",
+    "s",
+    "t",
+    "u",
+    "v",
+    "w",
+    "x",
+    "y",
+    "z",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8",
+    "F9",
+    "F10",
+    "F11",
+    "F12",
+    "cross",
+    "circle",
+    "square",
+    "triangle",
+    "l1",
+    "r1",
+    "l2",
+    "r2",
+    "l3",
+    "r3",
+    "dpad-up",
+    "dpad-down",
+    "dpad-left",
+    "dpad-right",
+    "ljoy-x",
+    "ljoy-y",
+    "rjoy-x",
+    "rjoy-y"
+   ],
+   "schema": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 12,
+    "uniqueItems": true,
+    "items": {
+     "type": "string",
+     "pattern": "^([a-z0-9]|F([1-9]|1[0-2])|cross|circle|square|triangle|l1|r1|l2|r2|l3|r3|dpad-(up|down|left|right)|[lr]joy-[xy])$"
+    }
+   },
+   "types": {
+    "input": "{ down: fun(name: string): boolean, axis: fun(name: string): number }  Only with \"input\" in feature.json: whether one of its keys or buttons is held, and a stick's position or a trigger's pressure (-1 to 1, as of the last frame of a match)."
+   }
+  },
+  "pad": {},
+  "ui": {
+   "field": "ui",
+   "from": "ui"
+  },
+  "props": {
+   "field": "props",
+   "from": "hooks",
+   "NAME_RE": "/^Ec[A-Z][A-Za-z0-9_]{0,29}$/",
+   "TYPES": [
+    "string",
+    "bool",
+    "number",
+    "int",
+    "image"
+   ],
+   "schema": {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 8,
+    "items": {
+     "type": "object",
+     "required": [
+      "file",
+      "class",
+      "add"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "file": {
+       "$ref": "#/definitions/file"
+      },
+      "class": {
+       "type": "string",
+       "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+      },
+      "add": {
+       "type": "object",
+       "minProperties": 1,
+       "maxProperties": 128,
+       "propertyNames": {
+        "pattern": "^Ec[A-Z][A-Za-z0-9_]{0,29}$"
+       },
+       "additionalProperties": {
+        "enum": [
+         "string",
+         "bool",
+         "number",
+         "int",
+         "image"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "types": {
+    "ui": "ExtraCoverUi  Only with \"props\" in hooks.json."
+   }
+  },
+  "pictures": {
+   "field": "pictures",
+   "from": "feature",
+   "flag": true,
+   "types": {
+    "pictures": "ExtraCoverPictures  Only with \"pictures\": true in feature.json."
+   }
+  },
+  "sound": {
+   "field": "gameSounds",
+   "from": "feature",
+   "flag": true,
+   "file": "app/sound/sound_mixin.lua",
+   "types": {
+    "sound": "ExtraCoverSound  With \"gameSounds\": true (the game's sounds) or \"sounds\" (your own) in feature.json."
+   }
+  },
+  "controls": {
+   "field": "controls",
+   "from": "feature",
+   "schema": {
+    "type": "object",
+    "minProperties": 1,
+    "maxProperties": 16,
+    "additionalProperties": {
+     "type": "object",
+     "required": [
+      "label"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "label": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 40
+      },
+      "help": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 160
+      },
+      "min": {
+       "type": "number"
+      },
+      "max": {
+       "type": "number"
+      },
+      "step": {
+       "type": "number",
+       "exclusiveMinimum": 0
+      },
+      "choices": {
+       "type": "array",
+       "minItems": 2,
+       "maxItems": 12,
+       "items": {
+        "type": "string"
+       }
+      },
+      "type": {
+       "enum": [
+        "text",
+        "colour"
+       ]
+      },
+      "maxLength": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 64
+      }
+     }
+    }
+   }
+  },
+  "menu": {
+   "field": "menu",
+   "from": "feature",
+   "file": "app/gameplay/gameplaypaused_uistate_hub_settings_general.lua",
+   "TITLE_MAX": 24,
+   "KINDS": [
+    "number",
+    "toggle",
+    "choice"
+   ],
+   "schema": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 24
+   }
+  },
+  "text-controls": {},
+  "store": {
+   "field": "store",
+   "from": "feature",
+   "flag": true,
+   "types": {
+    "store": "ExtraCoverStore  Only with \"store\": true in feature.json."
+   }
+  },
+  "files": {
+   "field": "files",
+   "from": "feature",
+   "flag": true,
+   "types": {
+    "files": "ExtraCoverFiles  Only with \"files\": true in feature.json."
+   }
+  },
+  "data": {
+   "field": "data",
+   "from": "data",
+   "SHAPE": "/^[a-z0-9][a-z0-9_-]{0,47}(\\.[a-z0-9]{1,8})?$/",
+   "types": {
+    "data": "ExtraCoverData  Only with a data/ folder."
+   }
+  },
+  "own-sounds": {
+   "field": "sounds",
+   "from": "feature",
+   "file": "simlisteners/sound/sound_system.lua",
+   "NAME_RE": "/^[a-z][a-z0-9_]{0,23}$/",
+   "schema": {
+    "type": "object",
+    "minProperties": 1,
+    "maxProperties": 32,
+    "propertyNames": {
+     "pattern": "^[a-z][a-z0-9_]{0,23}$"
+    },
+    "additionalProperties": {
+     "type": "string",
+     "pattern": "\\.wav$"
+    }
+   }
+  },
+  "debug": {
+   "field": "debug",
+   "from": "feature",
+   "flag": true,
+   "file": "sim/hud/emotesdisplay_hud.lua",
+   "types": {
+    "debug": "ExtraCoverDebug  Only with \"debug\": true in feature.json: a panel shown in developer mode."
+   }
+  },
+  "fast": {
+   "field": "fast",
+   "from": "feature",
+   "flag": true
+  }
+ }
+}

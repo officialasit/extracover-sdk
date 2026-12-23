@@ -7,6 +7,8 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+## [0.4.0-beta.1] - 2026-12-23
+
 ### Added
 
 - **Signing is private.** `submit` opens the request in your own private
@@ -566,7 +568,8 @@ Cover".
 - A template, a mock test runner and `docs/FORMAT.md`.
 - Unsigned developer packs carrying Lua source, for Extra Cover's developer mode.
 
-[Unreleased]: https://github.com/officialasit/extracover-sdk/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/officialasit/extracover-sdk/compare/v0.4.0-beta.1...HEAD
+[0.4.0-beta.1]: https://github.com/officialasit/extracover-sdk/compare/v0.3.0...v0.4.0-beta.1
 [0.3.0]: https://github.com/officialasit/extracover-sdk/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/officialasit/extracover-sdk/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/officialasit/extracover-sdk/releases/tag/v0.1.0
