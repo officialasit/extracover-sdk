@@ -12,6 +12,7 @@ const { compose } = require('../lib/format.js');
 const { lint } = require('../lib/lint.js');
 const { zip, crc32 } = require('../lib/zip.js');
 const { findLua, bundled } = require('../lib/lua.js');
+const { mapProblems } = require('./game-map.js');
 
 const CLI = path.join(__dirname, '..', 'bin', 'ec-feature.js');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ec-sdk-test-'));
@@ -194,6 +195,10 @@ try {
     ok(list.status === 0 && list.stdout.includes(path.join(ROOT_SDK, 'docs', 'DESIGNING.md')) && /\bhooks\b/.test(list.stdout), 'docs lists every page and where it is');
     ok(cli('docs', 'design').stdout.includes('# Designing a feature') && cli('docs', 'FINDING_HOOKS.md', '--path').stdout.trim() === path.join(ROOT_SDK, 'docs', 'FINDING_HOOKS.md'), 'docs prints a page by its name or its file\'s name');
     ok(cli('docs', 'nope').status !== 0, 'docs refuses a page that is not there');
+    const cam = cli('docs', 'cameras');
+    ok(cam.status === 0 && /^\s+Cameras\r?\n\s+ec-feature docs game-map, line \d+: /m.test(cam.stdout) && cam.stdout.indexOf('Cameras') < cam.stdout.indexOf('ec-feature docs reference'), `docs lists the parts about a topic, a heading that holds it first (${cam.stdout.slice(0, 200)})`);
+    ok(/Captaincy, powerplays/.test(cli('docs', 'declaration', 'computer').stdout), 'a longer form of a word finds the shorter one');
+    ok(/Controller and pause menu/.test(cli('docs', 'pause', 'menu').stdout) && cli('docs', 'camera', '--path').status !== 0, 'a topic can be several words, and --path is for a page');
   }
   ok(cli('init', 'radar-ping', proj).status !== 0, 'init refuses a folder that is not empty');
   ok(cli('init', 'Bad Id').status !== 0, 'init refuses a bad id');
@@ -1809,7 +1814,13 @@ try {
         const rc = cli('check', at);
         ok(rc.status === 0 && /Hooks fit your game's files/.test(rc.stdout), `example ${name} fits the real game (${(rc.stdout + rc.stderr).trim().split('\n').slice(-3).join(' | ')})`);
       }
-    } else console.log('  (EC_GAME_LUA not set: examples not checked against the real game)');
+      const wrong = mapProblems(fs.readFileSync(path.join(__dirname, '..', 'docs', 'GAME_MAP.md'), 'utf8'), realLua);
+      ok(!wrong.length, `every file, function and event in GAME_MAP.md is in the real game (${wrong.join('; ')})`);
+    } else console.log('  (EC_GAME_LUA not set: examples and the game map not checked against the real game)');
+    // a new feature's author is a placeholder: check says so, an example says nothing
+    const placeholder = path.join(tmp, 'no-author');
+    cli('init', 'no-author', placeholder);
+    ok(/still has "Your name" as the author/.test(cli('check', placeholder).stdout) && !/Your name/.test(cli('check', path.join(EX, 'extra-reviews')).stdout), 'check says when the author is still "Your name"');
     // check --json: one object, problems with file and line; doctor says what is ready
     const cj = cli('check', '--json', path.join(EX, 'extra-reviews'));
     const cjo = JSON.parse(cj.stdout);

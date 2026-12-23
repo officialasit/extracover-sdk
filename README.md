@@ -138,6 +138,7 @@ No project yet? Copy [skills/extracover-sdk](skills/extracover-sdk/SKILL.md) int
 | Look up a command, or update the SDK | [Commands](docs/COMMANDS.md) |
 | Look up a field, a call or a limit | [Reference](docs/REFERENCE.md) |
 | Find the game function to hook | [Finding hook points](docs/FINDING_HOOKS.md) |
+| See which game files handle what | [Game map](docs/GAME_MAP.md) |
 | Bring over a mod you already have | [Can it be ported?](docs/CAN_IT_PORT.md) |
 | Fix a message you do not understand | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 
