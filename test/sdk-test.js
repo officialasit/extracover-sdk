@@ -1817,8 +1817,10 @@ try {
       const wrong = mapProblems(fs.readFileSync(path.join(__dirname, '..', 'docs', 'GAME_MAP.md'), 'utf8'), realLua);
       ok(!wrong.length, `every file, function and event in GAME_MAP.md is in the real game (${wrong.join('; ')})`);
     } else console.log('  (EC_GAME_LUA not set: examples and the game map not checked against the real game)');
-    // the template's author is a placeholder: check says so, an example says nothing
-    ok(/still has "Your name" as the author/.test(cli('check', path.join(__dirname, '..', 'template')).stdout) && !/Your name/.test(cli('check', path.join(EX, 'extra-reviews')).stdout), 'check says when the author is still "Your name"');
+    // a new feature's author is a placeholder: check says so, an example says nothing
+    const placeholder = path.join(tmp, 'no-author');
+    cli('init', 'no-author', placeholder);
+    ok(/still has "Your name" as the author/.test(cli('check', placeholder).stdout) && !/Your name/.test(cli('check', path.join(EX, 'extra-reviews')).stdout), 'check says when the author is still "Your name"');
     // check --json: one object, problems with file and line; doctor says what is ready
     const cj = cli('check', '--json', path.join(EX, 'extra-reviews'));
     const cjo = JSON.parse(cj.stdout);
