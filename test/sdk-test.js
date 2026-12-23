@@ -2045,9 +2045,9 @@ try {
   const { LIMITS } = require('../lib/format.js');
   const unstated = Object.entries(LIMITS).filter(([, v]) => !ref.includes(String(v)));
   ok(!unstated.length, `REFERENCE.md states every format limit (${unstated.map(([k, v]) => `${k}=${v}`).join(', ')})`);
-  // Every capability of the format is in the agent instructions, the README and the reference.
-  for (const word of ['prefix', 'postfix', 'events', 'onGameEvent', 'more', 'controls', 'store', 'runsIn', 'overlay', 'draw(canvas, dt)']) {
-    ok([agents, ref, fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8')].every((t) => t.includes(word)), `"${word}" is documented for people and agents`);
+  // Every capability of the format is in the agent instructions, the list of what you can build and the reference.
+  for (const word of ['prefix', 'postfix', 'events', 'onGameEvent', 'alsoFiles', 'controls', 'store', 'runsIn', 'overlay', 'draw(canvas, dt)']) {
+    ok([agents, ref, fs.readFileSync(path.join(ROOT, 'docs', 'CAPABILITIES.md'), 'utf8')].every((t) => t.includes(word)), `"${word}" is documented for people and agents`);
   }
   // The Windows download's LuaJIT is looked for beside bin/, by absolute path.
   ok(path.isAbsolute(bundled()) && path.dirname(path.dirname(bundled())) === path.resolve(__dirname, '..') && path.basename(path.dirname(bundled())) === 'luajit', 'the bundled LuaJIT is <sdk>/luajit, by absolute path');
