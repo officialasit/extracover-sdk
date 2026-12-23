@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.webp">
-  <img alt="Extra Cover: feature SDK for Cricket 26" src="assets/banner-light.webp">
-</picture>
+<img alt="Extra Cover SDK: a few lines of Lua beside what they show in the game, the word SIX and the batter's name over a cricket ground" src="assets/poster.webp">
 
 <div align="center">
 
@@ -17,10 +14,6 @@
 **[Quick start](#quick-start)** · **[Tutorial](docs/TUTORIAL.md)** · **[What you can build](docs/CAPABILITIES.md)** · **[Examples](examples/)** · **[Reference](docs/REFERENCE.md)**
 
 </div>
-
-![A cricket ground at dusk with the word SIX and a batter's name drawn over it](assets/preview-six.webp)
-
-*A whole feature: 17 lines of Lua, drawn by `ec-feature preview` over a picture of a ground.*
 
 [Extra Cover](https://github.com/officialasit/extracover-releases) is a one-click mod manager for Cricket 26. A **feature** is a
 small piece of Lua that Extra Cover runs inside the game: a card after each
