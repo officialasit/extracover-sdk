@@ -22,7 +22,7 @@ Think as the player first and the programmer last.
 
 ## 2. Agree the plan
 
-Set up the tools (below), then read `ec-feature docs design` and `ec-feature docs reference`. Check the idea against what a feature cannot do (`ec-feature docs porting`). Find the real moments in their own game files; never guess a name.
+Set up the tools (below), then read `ec-feature docs design` and `ec-feature docs reference`. Check the idea against what a feature cannot do (`ec-feature docs porting`). Find the real moments in their own game files (`ec-feature docs game-map` says which to open first); never guess a name.
 
 Write the design brief as `DESIGN.md` in the feature folder and show a short version: what the player sees, when, the smallest version, settings, what is left out, what it needs permission for, and what is still a guess. **Get a clear yes.** When the plan changes later, change the brief and say so.
 

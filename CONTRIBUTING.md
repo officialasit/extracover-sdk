@@ -48,7 +48,8 @@ Before a pull request:
 git clone https://github.com/officialasit/extracover-sdk.git
 cd extracover-sdk
 npm test          # set EC_LUAJIT if LuaJIT is not on PATH; EC_GAME_LUA (your
-                  # decompiled game Lua) also checks every example against the game
+                  # decompiled game Lua) also checks every example, and
+                  # every name in docs/GAME_MAP.md, against the game
 ```
 
 `AGENTS.md` and `template/AGENTS.md` (the copy each feature folder gets)

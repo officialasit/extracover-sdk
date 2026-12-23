@@ -2,7 +2,7 @@
 
 > Build, test and package Lua "features" for Extra Cover, the Cricket 26 mod manager. A feature is one Lua module plus two JSON files (feature.json, hooks.json); Extra Cover runs it inside the game from hooks on named game functions and from the game's own match events. Every example uses the game's real files and functions. Zero dependencies: Node.js 18+ and LuaJIT (`ec-feature doctor` checks both).
 
-Start with the one-page reference; read AGENTS.md before writing code for someone, and design the feature (docs/DESIGNING.md) before writing it. In a feature folder, `ec-feature docs` lists these pages and where they are on disk, and `ec-feature docs <page>` prints one.
+Start with the one-page reference; read AGENTS.md before writing code for someone, and design the feature (docs/DESIGNING.md) before writing it. In a feature folder, `ec-feature docs` lists these pages and where they are on disk, `ec-feature docs <page>` prints one, and `ec-feature docs <topic>` (camera, crowd) lists the parts about a topic.
 
 ## Docs
 
@@ -12,9 +12,11 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [Designing a feature](docs/DESIGNING.md): the design brief, the lightest capability for each need, recipes for common ideas
 - [Format](docs/FORMAT.md): the same rules, explained
 - [Finding hook points](docs/FINDING_HOOKS.md): choosing game files, functions, events and anchors
+- [Game map](docs/GAME_MAP.md): which game files and functions to open first, by topic (batting, crowd, replays, the score bar)
 - [Changing a game screen](docs/CHANGING_SCREENS.md): ec-feature screens, props, a hook and ui.json, step by step
 - [Previewing what a feature draws](docs/PREVIEW.md): ec-feature preview, a page and a PNG of draw(canvas) without the game, with notes; scenes in test/preview.lua
 - [Traces](docs/FORMAT.md#traces-replay-a-match-in-your-tests): ec-feature trace saves what reached the feature in a match you played; ec-feature test replays it
+- [Can my mod be ported?](docs/CAN_IT_PORT.md): a self-check for a mod that already exists: what can come over, what is missing
 - [Porting a mod](docs/PORTING.md): turning a hand-installed mod into a feature; patterns for holding a game step and changing one request
 - [Game updates](docs/GAME_UPDATES.md): what survives an update and how to write for it
 - [Commands](docs/COMMANDS.md): every ec-feature command, and updating the SDK

@@ -38,10 +38,12 @@ the person who makes it.
    assumptions marked, and still get that one yes. A bug fix or a small change
    they described exactly needs no interview. Ask before using
    `prefix`/`postfix`, line hooks, `runsIn: "anywhere"` or `store`: each
-   gets a closer signing review.
+   gets a closer signing review. When they bring a mod that already exists, go
+   through `ec-feature docs can-it-port` first: it says what can come over.
 3. Get **their** game files with `ec-feature game pull` (Extra Cover and the
    game on their PC; it fills `game/lua` and `game/xaml`, never committed).
-   Find the functions to hook there (`ec-feature docs hooks`); `ec-feature find <name>` says
+   Find the functions to hook there: `ec-feature docs game-map` says which files
+   to open first for a topic, `ec-feature docs hooks` how to choose. `ec-feature find <name>` says
    where a function is defined, called and registered, or who sends an event; `ec-feature screens`
    says which screen shows which view model and what it can bind (for `props` and ui.json). Copy anchor lines
    exactly; `check` then verifies every anchor and target against `game/lua`.
@@ -71,7 +73,8 @@ the person who makes it.
 ## Which capability
 
 Examples are folders in the SDK's `examples/` (`ec-feature docs examples`
-says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`.
+says where); a page named `docs/<NAME>.md` is also `ec-feature docs <page>`,
+and `ec-feature docs <topic>` (camera, crowd) lists the parts about a topic.
 
 | The feature needs to | Use | Example |
 |---|---|---|
