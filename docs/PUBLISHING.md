@@ -74,7 +74,7 @@ request as a table.
 ## Put it on GameBanana
 
 1. Download the signed `.c26pack` from the release in your repository (the link
-   is on your closed request). `ec-feature listing` writes the page's text for you.
+   is on your closed request).
 2. Upload it under the **Extra Cover Mods** category, with yourself as author.
    In another category, Extra Cover does not find it.
 3. Paste the page's text from `ec-feature listing`.
