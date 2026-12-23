@@ -8,6 +8,7 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 
 - [Reference](docs/REFERENCE.md): every field, call, answer and limit on one page
 - [Agent instructions](AGENTS.md): workflow, which capability to use, hard rules (every feature folder has a copy)
+- [What you can build](docs/CAPABILITIES.md): each capability, how to use it and an example; what is not possible
 - [Designing a feature](docs/DESIGNING.md): the design brief, the lightest capability for each need, recipes for common ideas
 - [Format](docs/FORMAT.md): the same rules, explained
 - [Finding hook points](docs/FINDING_HOOKS.md): choosing game files, functions, events and anchors
@@ -16,6 +17,8 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [Traces](docs/FORMAT.md#traces-replay-a-match-in-your-tests): ec-feature trace saves what reached the feature in a match you played; ec-feature test replays it
 - [Porting a mod](docs/PORTING.md): turning a hand-installed mod into a feature; patterns for holding a game step and changing one request
 - [Game updates](docs/GAME_UPDATES.md): what survives an update and how to write for it
+- [Commands](docs/COMMANDS.md): every ec-feature command, and updating the SDK
+- [Publishing](docs/PUBLISHING.md): asking for a signed build, and GameBanana
 - [Tutorial](docs/TUTORIAL.md): a first feature, end to end
 - [Compatibility](docs/COMPATIBILITY.md): versions and what counts as breaking
 - [Troubleshooting](docs/TROUBLESHOOTING.md): what each `check`, `test` and install message means and the fix
