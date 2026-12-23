@@ -70,11 +70,13 @@ Events: `StartOfBallEvent`, `EndOfBallEvent`, `BallIsDeadEvent`,
 
 ## Score and statistics
 
-**First:** `ctx.match.get()` has the score, target, batters and bowler.
+**First:** `ctx.match.get()` has the score, target, batters and bowler. It has no
+lead and no totals of earlier innings.
 
 | To find | File | Look at |
 |---|---|---|
 | Runs being added | `rules/generalgameplay/rulestates/endofball_rulestate.lua` | `EndOfBallRuleState.advanceRuleState` |
+| A side's runs over the whole match, so the lead | `ai/tactics/followonhelper.lua` | `getShouldForceFollowOn` reads both totals: do it the same way |
 | Any player, innings or team figure | `simlisteners/statistics/statistics_manager.lua` | `StatisticsManager.getPlayerInningsStatistic`, `StatisticsManager.getTeamStatistic`, `StatisticsManager.getLastShot`, `StatisticsManager.getLastBowl` |
 | Fifties and hundreds | `simlisteners/scoring/battermilestone_listener.lua` | `BatterMilestoneListener.OnTentativeScoreIncrementEvent` |
 | | `rules/batting/battermilestone_rulestate.lua` | `BatterMilestoneRuleState.onEnterSolid` |
@@ -181,15 +183,24 @@ pack made in Pack Studio, not a feature. Hook these for one decision of your own
 
 | To find | File | Look at |
 |---|---|---|
-| Declaring, and enforcing the follow-on | `ai/tactics/declarehelper.lua` | `getShouldDeclare` |
+| Whether the computer declares, or enforces the follow-on | `ai/tactics/declarehelper.lua` | `getShouldDeclare` |
 | | `ai/tactics/followonhelper.lua` | `getShouldForceFollowOn` |
 | Powerplays | `ai/powerplay/powerplayhelper.lua` | `batsmenShouldStartPowerPlay`, `isPowerplayActiveOrQueued` |
 | The computer's plans during a match | `ai/tactics/tactics_ai.lua` | `TacticsAi.update` |
 
-Events: `PowerplayActivatedEvent`, `FieldingRestrictionsActivatedEvent`. The
-numbers behind the play are in `design/cricket/` (`batting_config.lua`,
-`bowling_config.lua`, `fielding_config.lua`, `ai_config.lua`...). They are for
-reading: `tune` does not reach them, so hook the function that uses the number.
+Events: `PowerplayActivatedEvent`, `FieldingRestrictionsActivatedEvent`,
+`DeclarationEvent`. The game asks `getShouldDeclare` only for a side with no
+player on it, at the end of a ball, and sends no `DeclarationEvent` there: that
+event comes from the bowling step. For the computer's declaration, use the
+function.
+
+Many of the numbers behind the play are in `design/cricket/`
+(`batting_config.lua`, `bowling_config.lua`, `fielding_config.lua`,
+`ai_config.lua`...). They are for reading: `tune` does not reach them, so hook
+the function that uses the number. Others are in files imported as
+`script-config....`, which `ec-feature game pull` does not bring: you cannot look
+their values up. See what the function answers in a match instead
+(`ctx.debug.inspect`).
 
 ## Stamina, confidence and skills
 

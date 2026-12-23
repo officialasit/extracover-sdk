@@ -197,6 +197,7 @@ try {
     ok(cli('docs', 'nope').status !== 0, 'docs refuses a page that is not there');
     const cam = cli('docs', 'cameras');
     ok(cam.status === 0 && /^\s+Cameras\r?\n\s+ec-feature docs game-map, line \d+: /m.test(cam.stdout) && cam.stdout.indexOf('Cameras') < cam.stdout.indexOf('ec-feature docs reference'), `docs lists the parts about a topic, a heading that holds it first (${cam.stdout.slice(0, 200)})`);
+    ok(/Captaincy, powerplays/.test(cli('docs', 'declaration', 'computer').stdout), 'a longer form of a word finds the shorter one');
     ok(/Controller and pause menu/.test(cli('docs', 'pause', 'menu').stdout) && cli('docs', 'camera', '--path').status !== 0, 'a topic can be several words, and --path is for a page');
   }
   ok(cli('init', 'radar-ping', proj).status !== 0, 'init refuses a folder that is not empty');
@@ -1816,6 +1817,8 @@ try {
       const wrong = mapProblems(fs.readFileSync(path.join(__dirname, '..', 'docs', 'GAME_MAP.md'), 'utf8'), realLua);
       ok(!wrong.length, `every file, function and event in GAME_MAP.md is in the real game (${wrong.join('; ')})`);
     } else console.log('  (EC_GAME_LUA not set: examples and the game map not checked against the real game)');
+    // the template's author is a placeholder: check says so, an example says nothing
+    ok(/still has "Your name" as the author/.test(cli('check', path.join(__dirname, '..', 'template')).stdout) && !/Your name/.test(cli('check', path.join(EX, 'extra-reviews')).stdout), 'check says when the author is still "Your name"');
     // check --json: one object, problems with file and line; doctor says what is ready
     const cj = cli('check', '--json', path.join(EX, 'extra-reviews'));
     const cjo = JSON.parse(cj.stdout);

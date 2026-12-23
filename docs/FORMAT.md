@@ -30,8 +30,8 @@ code, [examples/](../examples/).
 ### Drawing on screen
 
 With `"overlay": true`, Extra Cover calls `draw(canvas, dt)` every frame of a
-match. Draw what the current frame should show; anything you do not draw in a
-frame is not shown:
+match. It needs no hook of its own, whatever file your hooks are in. Draw what the
+current frame should show; anything you do not draw in a frame is not shown:
 
 ```lua
 function M.draw(canvas, dt)
@@ -470,6 +470,11 @@ is called (only when something changed). Read `ctx.settings` when you use a
 value rather than copying it once in `setup`, or copy it again in
 `onSettings`. Tests: `f.setSettings{ key = value }`, then `f.reset()`.
 
+A feature learns that a match starts from a hook with `reset: true`, or from
+`events` or `moments`. **With none of them it never sees the change until the
+game is restarted**: add `"moments": ["innings"]` (no `onMoment` is needed), or
+a `reset` hook on something that runs as a match starts.
+
 ### A page in the pause menu
 
 `"menu": "Steady Hands"` puts your settings in the game as well: a row with
@@ -630,7 +635,7 @@ A hook:
 
 | Field | Rule |
 |---|---|
-| `target` | The game function, as `Name.function` (up to four parts, e.g. `Name.part.function`). It must be defined exactly once in the file, as `function Name.fn(`, `function Name:fn(` or `Name.fn = function(`. |
+| `target` | The game function, as `Name.function` (up to four parts, e.g. `Name.part.function`). It must be defined exactly once in the file, as `function Name.fn(`, `function Name:fn(` or `Name.fn = function(`. A function of the file itself (`function getShouldDeclare(` at the start of a line, no `local`) is its bare name. |
 | `when` | `"before"` or `"after"` the game's own function runs. The game function runs and its return values are kept, unless a `prefix` or `postfix` hook changes that. |
 | `call` | `"update"`: calls `update(dt, ...)`. `"event"`: calls `onHook(event, ...)`. `"prefix"` (with `when: "before"`): calls `prefix(event, ...)`, which may change the call. `"postfix"` (with `when: "after"`): calls `postfix(event, results, ...)`, which may change the results. See *Changing what the game does* below. |
 | `event` | For `event`, `prefix` and `postfix` hooks: a name of letters and digits, passed to your function so one function can serve several hooks. |

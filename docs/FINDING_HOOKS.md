@@ -82,6 +82,7 @@ A target must be **defined exactly once** in its file, in one of these forms:
 function Name.fn(...)
 function Name:fn(...)
 Name.fn = function(...)
+function fn(...)             -- at the start of a line: the target is "fn"
 ```
 
 Up to four parts are allowed (`Name.part.fn`). These **cannot** be hooked:
@@ -123,6 +124,9 @@ another one.
 The quickest proof is a feature that only logs from `setup` and one `update`
 hook: if nothing appears in `%TEMP%\extracover-feature-<id>.log` after a match,
 pick another file.
+
+Files imported as `script-config....` are not in `game/lua`: `ec-feature game
+pull` does not bring them, so their values cannot be looked up or hooked.
 
 ## 5. Choose the hook kind
 
