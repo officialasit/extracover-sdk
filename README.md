@@ -123,8 +123,8 @@ No project yet? Copy [skills/extracover-sdk](skills/extracover-sdk/SKILL.md) int
 
 ## Publish it
 
-1. Push your feature to a GitHub repository. Private is fine.
-2. Run `ec-feature submit`. The review and the signed build come back on GitHub.
+1. Push your feature to a private GitHub repository.
+2. Run `ec-feature submit`. The review and the signed build come back there, where only you see them.
 3. Upload the signed build to GameBanana, under **Extra Cover Mods**.
 
 [Publishing a feature](docs/PUBLISHING.md) has each step, and what others can see.

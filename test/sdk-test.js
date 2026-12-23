@@ -293,12 +293,8 @@ try {
   ok(S.readFields(FORM).folder === '' && S.readFields(FORM).commit === SF.commit, 'and so does the issue form\'s');
   ok(S.sameRequest(B, SF) && S.sameRequest(FORM, SF) && !S.sameRequest(B, { ...SF, feature: 'other' }) && S.sameRequest(S.body({ ...SF, commit: 'b'.repeat(40) }, { update: true }), SF), 'a new commit of the same feature is the same request');
   const form = new URL(S.formUrl({ ...SF, folder: 'feat' }, 'My thing'));
-  ok(form.origin === 'https://github.com' && form.pathname === '/officialasit/extracover-sdk/issues/new' && form.searchParams.get('template') === 'signing-request.yml'
-    && form.searchParams.get('commit') === SF.commit && form.searchParams.get('folder') === 'feat' && form.searchParams.get('title') === 'Signing request: My thing 1.2.0', 'without gh: the issue form, filled in');
-  // The issue form is in the repository, not in the SDK zip (whose tests run without it).
-  const tplPath = path.join(__dirname, '..', '.github', 'ISSUE_TEMPLATE', 'signing-request.yml');
-  const tpl = fs.existsSync(tplPath) ? fs.readFileSync(tplPath, 'utf8').replace(/\r\n/g, '\n') : null;
-  if (tpl) ok(S.FIELDS.every(([id, label]) => tpl.includes(`id: ${id}\n    attributes:\n      label: ${label}\n`)) && tpl.includes('labels: [signing-request]'), 'the issue form has the same fields and labels its issues');
+  ok(form.origin === 'https://github.com' && form.pathname === '/me/my-thing/issues/new' && form.searchParams.get('title') === 'Signing request: My thing 1.2.0'
+    && S.readFields(form.searchParams.get('body')).commit === SF.commit && S.readFields(form.searchParams.get('body')).folder === 'feat', 'without gh: a new issue in your own repository, filled in');
 
   // locate(): a real git repository in a temp folder.
   const hasGit = spawnSync('git', ['--version']).status === 0;
@@ -332,46 +328,79 @@ try {
     ok(/Commit your changes/.test(refusal(() => S.locate(feat, git, rel))), 'a change not committed: not submitted');
   }
 
-  // send(): gh stand-in.
+  // send(): gh stand-in. Everything happens in the feature's own repository.
   const ghCalls = [];
   const fakeGh = (answers) => (args) => { ghCalls.push(args); const k = Object.keys(answers).find((p) => args.join(' ').startsWith(p)); const v = k ? answers[k] : { ok: false, stderr: 'HTTP 404' }; return { ok: true, stdout: '', stderr: '', ...v }; };
   const sayNothing = () => {};
-  ok(S.send(SF, 'My thing', { gh: () => ({ ok: false, missing: true, stdout: '', stderr: '' }), checks: null, say: sayNothing }).manual.startsWith('https://github.com/officialasit/extracover-sdk/issues/new?'), 'no gh: the form link instead');
-  ghCalls.length = 0;
+  const PERM = 'api repos/me/my-thing/collaborators/officialasit/permission', PUT = 'api -X PUT repos/me/my-thing/collaborators/officialasit', NEW = 'api repos/me/my-thing/issues -f';
+  const hub = (info = {}, more = {}) => fakeGh({ ...more, 'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
+    [PERM]: more[PERM] || { ok: false }, 'api repos/me/my-thing/invitations': more['api repos/me/my-thing/invitations'] || { stdout: '' }, [PUT]: more[PUT] || {},
+    'api repos/me/my-thing/issues?state=open&creator=me': more.open || { stdout: '[]' }, [NEW]: { stdout: '12\n' },
+    'api repos/me/my-thing': { stdout: JSON.stringify({ full_name: 'me/my-thing', private: true, has_issues: true, archived: false, ...info }) } });
+  const sent = (gh, o = {}) => { ghCalls.length = 0; try { return S.send(o.f || SF, 'My thing', { checks: null, say: sayNothing, gh, ...o }); } catch (e) { return { refused: e instanceof S.SubmitError ? e.message : `other: ${e.stack}` }; } };
+  const wrote = () => ghCalls.filter((a) => a.includes('-X') || a.includes('-f')).map((a) => a.join(' '));
+  ok(sent(() => ({ ok: false, missing: true, stdout: '', stderr: '' })).manual.startsWith('https://github.com/me/my-thing/issues/new?'), 'no gh: the link to your own repository instead');
+
   const told = [];
-  const made = S.send(SF, 'My thing', { checks: CK, say: (t) => told.push(t), gh: fakeGh({
-    'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
-    'api repos/me/my-thing --jq .private': { stdout: 'true\n' }, 'api repos/me/my-thing/collaborators/officialasit --silent': { ok: false }, 'api -X PUT repos/me/my-thing/collaborators/officialasit': { stdout: 'write\n' },
-    'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '12\n' } }) });
-  const create = ghCalls.find((a) => a[1] === 'repos/officialasit/extracover-sdk/issues');
-  ok(made.url === 'https://github.com/officialasit/extracover-sdk/issues/12' && made.invited && !made.updated, 'with gh: invites the maintainer and opens the issue');
+  const made = sent(hub(), { checks: CK, say: (t) => told.push(t) });
+  ok(made.url === 'https://github.com/me/my-thing/issues/12' && made.invited && !made.updated, 'with gh: invites the maintainer and opens the request in your own repository');
+  ok(wrote().some((c) => c.startsWith(PUT) && c.includes('permission=push')) && /also allows writing; nothing else is ever changed/.test(told.join(' ')), 'the invitation is for a release to come back, and says what it allows');
+  const create = ghCalls.find((a) => a[1] === 'repos/me/my-thing/issues');
+  ok(create.includes('title=Signing request: My thing 1.2.0') && create.includes(`body=${S.body(SF, { checks: CK })}`) && !create.some((x) => /^(-F|labels.*)$/.test(x)), 'title and body as plain fields (never gh\'s -F file reading)');
+  ok(!ghCalls.some((a) => a.join(' ').includes('extracover-sdk')), 'nothing about your mod reaches the public SDK repository');
+
+  const pub = sent(hub({ private: false }));
+  ok(/me\/my-thing is public: anyone could take your signed build/.test(pub.refused) && /--public/.test(pub.refused) && !wrote().length, 'a public repository stops it, before anything is written');
+  ok(sent(hub({ private: false }), { allowPublic: true }).url.endsWith('/12'), '--public goes on anyway');
+  ok(/Issues are switched off/.test(sent(hub({ has_issues: false })).refused) && !wrote().length && /archived/.test(sent(hub({ archived: true })).refused) && !wrote().length, 'issues switched off, or an archived repository: said, with where to change it');
+  ok(/does not show me\/my-thing to me/.test(sent(fakeGh({ 'api user': { stdout: 'me\n' } })).refused), 'a repository this login cannot see is said');
+  const has = sent(hub({}, { [PERM]: { stdout: 'write\n' } }));
+  ok(!has.invited && !ghCalls.some((a) => a.includes('PUT')), 'someone who can write already is not invited again');
+  ok(sent(hub({}, { [PERM]: { stdout: 'read\n' } })).invited, 'read access from an older SDK is raised: a build could not come back with it');
+  sent(hub({}, { 'api repos/me/my-thing/invitations': { stdout: '55\nnot-a-number\n' } }));
+  ok(wrote()[0] === 'api -X DELETE repos/me/my-thing/invitations/55 --silent' && wrote()[1].startsWith(PUT) && wrote().length === 3, 'an invitation that ran out is replaced');
+  ok(/Could not invite officialasit/.test(sent(hub({}, { [PUT]: { ok: false, stderr: 'HTTP 403' } })).refused) && !ghCalls.some((a) => a[1] === 'repos/me/my-thing/issues'), 'no invitation, no request');
+  ok(sent(hub({ full_name: 'me/new-name' }, { 'api repos/me/new-name/commits': { stdout: `${SF.commit}\n` }, 'api repos/me/new-name/collaborators': { stdout: 'write' }, 'api repos/me/new-name/issues?': { stdout: '[]' }, 'api repos/me/new-name/issues -f': { stdout: '3' } })).url === 'https://github.com/me/new-name/issues/3', 'a repository renamed since you cloned it goes by its name now');
+  const again = sent(hub({}, { open: { stdout: JSON.stringify([{ number: 9, title: 'Signing request: other', body: S.body({ ...SF, feature: 'other' }) }, { number: 12, title: 'Signing request: My thing 1.2.0', body: B }]) }, 'api repos/me/my-thing/issues/12/comments': { stdout: 'x' } }));
+  ok(again.updated && again.url.endsWith('/issues/12'), 'a new commit goes on the open request as a comment');
+  ok(/GitHub has no commit/.test(sent(hub(), { f: { ...SF, commit: 'c'.repeat(40) } }).refused) && !wrote().length, 'a commit GitHub does not have is not submitted');
+
+  // review: the modder's own answers (review.json), optional
   {
-    // what is on the signed-builds release, where only the maintainer can put a file
-    let builds = [`${SF.feature}-1.0.0.c26pack`, 'other-2.0.0.c26pack'];
-    const taken = (repository, feature) => fakeGh({ 'api repos/officialasit/extracover-sdk/releases/tags/signed-builds': { stdout: '77\n' }, 'api --paginate repos/officialasit/extracover-sdk/releases/77/assets': { stdout: builds.join('\n') }, 'api user': { stdout: 'Me-Too\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
-      'api -X GET search/issues': { stdout: JSON.stringify({ items: [{ body: S.body({ ...SF, repository, feature }, {}) }] }) }, 'api repos/me/my-thing --jq .private': { stdout: 'false\n' },
-      'api repos/officialasit/extracover-sdk/issues?state=open&creator=Me-Too': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '14\n' } });
-    const said = (gh) => { try { return S.send(SF, 'x', { checks: null, say: sayNothing, gh }).url; } catch (e) { return e.message; } };
-    ok(S.signedIs('my-mod-1.0.0.c26pack', 'my-mod') && S.signedIs('my-mod-1.0.0-key2.c26pack', 'my-mod') && S.signedIs('my-mod-3.c26pack', 'my-mod') && !S.signedIs('my-mod-2-1.0.0.c26pack', 'my-mod') && !S.signedIs('my-mod-extra-1.0.0.c26pack', 'my-mod') && !S.signedIs('xmy-mod-1.0.0.c26pack', 'my-mod'), 'a signed build is told from one of a mod with a longer name');
-    builds = [];
-    ok(/issues\/14$/.test(said(taken('someone/else', SF.feature))), 'a request someone closed themselves takes no id: only a signed build does');
-    builds = [`${SF.feature}-1.0.0.c26pack`];
-    ok(new RegExp(`The id "${SF.feature}" already belongs to a signed mod \\(someone/else\\)[^]*me-too-${SF.feature}`).test(said(taken('someone/else', SF.feature))), 'an id another signed mod has is said before anyone waits for a review');
-    ok(said(taken('Me/My-Thing', SF.feature)).endsWith('/14') && said(taken('someone/else', `${SF.feature}-2`)).endsWith('/14'), 'your own mod\'s next version, or an id that only looks alike, goes ahead');
-    ghCalls.splice(0, ghCalls.length, ...ghCalls.filter((a) => !a.join(' ').includes('Me-Too')));
+    const SR = require('../lib/self-review.js'), Review = require('../lib/commands/review.js');
+    const pr = path.join(tmp, 'p-review'), file = path.join(pr, 'review.json');
+    ok(cli('init', 'p-review', pr).status === 0, 'a starter to review');
+    ok(cli('review', pr, '--check').status === 1 && !fs.existsSync(file), '--check without one says so, and writes nothing');
+    const w = cli('review', pr);
+    const doc = () => JSON.parse(fs.readFileSync(file, 'utf8')), save = (d) => fs.writeFileSync(file, JSON.stringify(d));
+    ok(w.status === 0 && ['sees', 'play', 'keeps', 'missing', 'unsaid', 'uses-moments', 'uses-overlay'].every((id) => doc().answers.some((a) => a.id === id && a.question && a.answer === '')), `it asks what every mod is asked, and about the parts this one uses (${w.stderr})`);
+    ok(/no answer yet: sees/.test(cli('review', pr, '--check').stdout), '--check names what is not answered');
+    const done = () => { const d = doc(); d.summary = 'Shows | a line.'; d.answers.forEach((a) => { a.answer = `Yes, *${a.id}* @someone.`; a.where = ['src/feature.lua:1']; }); d.unsure = [{ text: 'Replays.' }]; save(d); };
+    done();
+    ok(cli('review', pr, '--check').status === 0 && /Nothing to do/.test(cli('review', pr).stdout), 'finished: --check agrees, and review leaves it alone');
+    save({ ...doc(), verdict: 'approve' });
+    ok(/"verdict" does not belong here/.test(cli('review', pr, '--check').stdout), 'a verdict is refused');
+    cli('review', pr);
+    ok(!('verdict' in doc()) && doc().answers.every((a) => a.answer), 'and review takes it out, keeping the answers');
+    fs.appendFileSync(path.join(pr, 'src', 'feature.lua'), '\n-- changed\n');
+    ok(/code changed/.test(cli('review', pr, '--check').stderr), 'after a change to the code the answers are old');
+    ok(/kept. Read each one again/.test(cli('review', pr).stdout) && cli('review', pr, '--check').status === 0, 'review brings them up to date and asks for another read');
+    const { inspect } = require('../lib/cli/feature.js');
+    const st = Review.stateOf(inspect(pr)), t = S.body(SF, { checks: CK, review: st.review });
+    ok(st.state === 'ok' && /### 📝 In the modder's own words\n\nShows \\\| a line\.\n\n\| Question \| Answer \| Where \|/.test(t) && t.includes('| Not sure about | Replays. |') && !/@someone/.test(t) && !/Yes, \*/.test(t), 'submit sends them as a table, their words kept plain');
+    const rf = S.readFields(t);
+    ok(rf.commit === SF.commit && rf.repository === 'me/my-thing' && rf.feature === 'my-thing', 'and the request still reads the same');
+    const long = { summary: 's', answers: Array(40).fill({ question: 'q'.repeat(700), answer: '|'.repeat(1200), where: [] }), unsure: [] };
+    ok(S.body(SF, { review: long }).length < 60000 && /more in review\.json/.test(S.body(SF, { review: long })), 'a very long one is cut to what GitHub takes');
+    fs.writeFileSync(file, '{');
+    ok(cli('review', pr).status === 1 && fs.readFileSync(file, 'utf8') === '{', 'one that is not JSON is never written over');
+    const outside = path.join(tmp, 'outside.json'); fs.writeFileSync(outside, '{}'); fs.rmSync(file);
+    let linked = true; try { fs.symlinkSync(outside, file); } catch { linked = false; }
+    if (linked) { ok(cli('review', pr).status !== 0 && fs.readFileSync(outside, 'utf8') === '{}', 'a link is never written through'); fs.rmSync(file); }
+    ok(!/review\.json/.test(JSON.stringify(cli('build', pr))) && SR.covers('review.json') === false, 'it is no part of the pack');
+    const cwd = spawnSync(process.execPath, [CLI, 'check', '--json'], { encoding: 'utf8', cwd: pr });
+    ok(JSON.parse(cwd.stdout).ok === true, 'check --json works in the feature folder without naming it');
   }
-  ok(ghCalls.find((a) => a.includes('PUT')).includes('permission=pull') && /no read-only access for a private repository of a personal account/.test(told.join(' ')), 'submit asks for read access, and says when GitHub gave more');
-  ghCalls.length = 0;
-  const pub = S.send(SF, 'My thing', { checks: null, say: sayNothing, gh: fakeGh({ 'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${SF.commit}`]: { stdout: `${SF.commit}\n` },
-    'api repos/me/my-thing --jq .private': { stdout: 'false\n' }, 'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: '[]' }, 'api repos/officialasit/extracover-sdk/issues -f': { stdout: '13\n' } }) });
-  ok(!pub.invited && pub.url.endsWith('/13') && !ghCalls.some((a) => a.join(' ').includes('collaborators')), 'a public repository: nobody is invited');
-  ok(create.includes('title=Signing request: My thing 1.2.0') && create.includes('labels[]=signing-request') && create.includes(`body=${S.body(SF, { checks: CK })}`) && !create.some((x) => /^-F$/.test(x)), 'title, label and body as plain fields (never gh\'s -F file reading)');
-  const again = S.send({ ...SF, commit: 'b'.repeat(40) }, 'My thing', { checks: null, say: sayNothing, gh: fakeGh({
-    'api user': { stdout: 'me\n' }, [`api repos/me/my-thing/commits/${'b'.repeat(40)}`]: { stdout: `${'b'.repeat(40)}\n` }, 'api repos/me/my-thing/collaborators/officialasit': {},
-    'api repos/officialasit/extracover-sdk/issues?state=open&creator=me': { stdout: JSON.stringify([{ number: 12, title: 'Signing request: My thing 1.2.0', body: B }]) },
-    'api repos/officialasit/extracover-sdk/issues/12/comments': { stdout: 'x' } }) });
-  ok(again.updated && again.url.endsWith('/issues/12') && !again.invited, 'a new commit goes on the open request as a comment');
-  ok(/GitHub has no commit/.test((() => { try { S.send(SF, 'x', { checks: null, say: sayNothing, gh: fakeGh({ 'api user': { stdout: 'me\n' } }) }); return ''; } catch (e) { return e.message; } })()), 'a commit GitHub does not have is not submitted');
 
   // ---------------------------------------------------------------- Lua (tests run)
   const lua = findLua();
