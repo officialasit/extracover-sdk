@@ -194,6 +194,58 @@
       },
       "description": "Your own sounds: name → a .wav in data/ (up to 30 s each, 60 s together)."
     },
+    "trophies": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "description": "New trophies for the Competition Designer, each with its own model (experimental, a proposal).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "like",
+          "model",
+          "colour",
+          "normal",
+          "material"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,23}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "like": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999,
+            "description": "A stock trophy: its celebration is kept, and a saved competition gets it when the feature is gone."
+          },
+          "model": {
+            "type": "string",
+            "pattern": "\\.glb$"
+          },
+          "colour": {
+            "type": "string",
+            "pattern": "\\.png$"
+          },
+          "normal": {
+            "type": "string",
+            "pattern": "\\.png$"
+          },
+          "material": {
+            "type": "string",
+            "pattern": "\\.png$"
+          }
+        }
+      }
+    },
     "debug": {
       "type": "boolean",
       "description": "Gives ctx.debug: a panel in developer mode."

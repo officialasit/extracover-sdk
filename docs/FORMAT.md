@@ -78,6 +78,52 @@ returns `false` and "not switched on" (draw so that the feature still reads
 well without it); `load_feature{ images = false }` tests that case.
 Without `"overlayImages": true` it returns `false` and says so.
 
+### Trophies of its own
+
+**Experimental, a proposal** ([extracover-sdk#34](https://github.com/officialasit/extracover-sdk/issues/34)):
+the SDK checks it, and Extra Cover does not add the trophies yet. Its names may
+change before it does.
+
+A texture pack can repaint one of the game's trophies, never change its shape.
+`"trophies"` adds new ones: each is its own entry in the Competition Designer's
+trophy row, and the game's own trophy celebration shows its model. The game's
+own trophies stay as they are. Looks only: it never changes play.
+
+```json
+"trophies": [
+  {
+    "id": "silver_star",
+    "name": "Silver Star Cup",
+    "like": 2,
+    "model": "silver-star.glb",
+    "colour": "silver-star-col.png",
+    "normal": "silver-star-nrm.png",
+    "material": "silver-star-mat.png"
+  }
+]
+```
+
+- `id`: yours, lowercase, up to 24; Extra Cover makes the trophy's id in the
+  game from your feature's id and this.
+- `name`: what the Competition Designer lists, up to 24 characters.
+- `like`: the number of one of the game's own trophies. Its celebration (its
+  cutscene, where it is held and lifted) stays as it is, with your model in
+  place of its own: a changed cutscene can hang a match, so a feature never
+  changes it. A saved competition that still names your trophy after your
+  feature is gone gets this one.
+- `model`: one binary glTF 2.0 file (`.glb`) with its data inside it: triangle
+  meshes with positions, normals and one set of texture coordinates, indices,
+  at most 8 meshes, 60,000 vertices, 100,000 triangles and 4 MB. No skins,
+  morph targets, animations or cameras. Make it the size and way up of the
+  trophy it is `like`: it is held where that one is held.
+- `colour`, `normal`, `material`: PNGs in `data/`, square, 512, 1024 or 2048
+  pixels. Extra Cover builds the game's own model and textures from these at
+  install and removes them at uninstall.
+- Trophy files have room of their own in `data/` (40 MB together) beside the
+  1 MB for everything else, and are not in `ctx.data`.
+- An original design only: the review refuses a real competition's trophy, and
+  any logo or name you have no right to.
+
 ### Remembering things
 
 With `"store": true`, `ctx.store` keeps up to 64 values between sessions:
