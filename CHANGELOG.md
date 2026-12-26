@@ -7,6 +7,14 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Lines on the pitch (experimental, a proposal: #36).** `"groundMarks"` in
+  feature.json lists 1-16 flat lines painted on the pitch at pitch coordinates,
+  mirrored to the other end or side if asked, in limited-overs matches or all.
+  `check` holds every mark to the pitch, its width and colour; the docs describe
+  it. Extra Cover does not paint the lines yet.
+
 ## [0.4.0-beta.1] - 2026-12-23
 
 ### Added

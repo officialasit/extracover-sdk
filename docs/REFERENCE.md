@@ -49,6 +49,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `store` | boolean | `true` gives `ctx.store`. |
 | `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
 | `overlayImages` | boolean | `true`: `canvas.image` in `draw` (needs `overlay`). Without it `canvas.image` returns `false`. |
+| `groundMarks` | object | Experimental, a proposal ([#36](https://github.com/officialasit/extracover-sdk/issues/36)): `{ in, mirror, marks }`, 1-16 flat lines painted on the pitch, each `{ from = [x, z], to = [x, z], width, colour }` in metres from the middle of the pitch (\|x\| up to 1.6, \|z\| up to 11.5, width 0.02-0.12, colour `"#RRGGBB"`). See FORMAT.md, "Lines on the pitch". |
 | `gameSounds` | boolean | `true` gives `ctx.sound`. |
 | `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
 | `pictures` | boolean | `true` gives `ctx.pictures`. |

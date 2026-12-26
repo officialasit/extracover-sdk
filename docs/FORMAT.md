@@ -78,6 +78,40 @@ returns `false` and "not switched on" (draw so that the feature still reads
 well without it); `load_feature{ images = false }` tests that case.
 Without `"overlayImages": true` it returns `false` and says so.
 
+### Lines on the pitch
+
+**Experimental, a proposal** ([extracover-sdk#36](https://github.com/officialasit/extracover-sdk/issues/36)):
+the SDK checks it, and Extra Cover does not paint the lines yet. Its names may
+change before it does.
+
+The overlay draws on the screen, not on the ground, and a texture pack can only
+recolour the lines the game has. `"groundMarks"` paints lines of your own flat
+on the pitch, as the game paints its creases, without changing any of the
+game's models. Looks only: it never changes play.
+
+```json
+"groundMarks": {
+  "in": "limited",
+  "mirror": ["ends", "sides"],
+  "marks": [
+    { "from": [0.89, 8.84], "to": [0.89, 10.06], "width": 0.05, "colour": "#FFFFFF" }
+  ]
+}
+```
+
+- Metres from the middle of the pitch, as `ctx.camera` and `ctx.players`
+  give them: `x` across the pitch, `z` along it (the stumps at about ±10.06).
+  `|x|` up to 1.6 and `|z|` up to 11.5: the pitch and a little past its creases.
+- Each mark is a straight strip from `from` to `to`, `width` 0.02-0.12 m wide
+  (the game's creases are about 0.05), in `colour`; at most 16.
+- `mirror`: `"ends"` paints each mark at the other end too (`z` flipped),
+  `"sides"` on the other side too (`x` flipped). The example paints four
+  guide lines, one each side at both ends, from one mark.
+- `in`: `"limited"` (the default) only in matches with an overs limit, `"all"`
+  in every match.
+- Keep them clear of the creases the game paints: two lines on top of each
+  other flicker.
+
 ### Remembering things
 
 With `"store": true`, `ctx.store` keeps up to 64 values between sessions:

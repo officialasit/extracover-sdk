@@ -974,6 +974,32 @@ try {
       ok(/needs "overlay": true/.test(cli('check', pI).stdout), 'images needs the overlay');
     }
 
+    // "groundMarks": lines painted on the pitch (a proposal, #36): every mark held to the pitch, mirrored copies
+    {
+      const pM = path.join(tmp, 'pGroundMarks');
+      cli('init', 'p-marks', pM, '--hooks');
+      const fjM = JSON.parse(fs.readFileSync(path.join(pM, 'feature.json'), 'utf8'));
+      const wide = { from: [0.89, 8.84], to: [0.89, 10.06], width: 0.05, colour: '#ffffff' };
+      const setM = (g) => fs.writeFileSync(path.join(pM, 'feature.json'), JSON.stringify({ ...fjM, groundMarks: g }));
+      setM({ mirror: ['ends', 'sides'], marks: [wide] });
+      const mOk = cli('check', pM);
+      ok(mOk.status === 0 && /groundMarks: 1 mark\(s\) on the pitch \(mirrored: ends, sides\), in matches with an overs limit/.test(mOk.stdout) && /[Ee]xperimental/.test(mOk.stdout), `groundMarks passes check and is named as experimental (${mOk.stdout.split('\n').filter((l) => /problem|mark|xperimental/i.test(l)).join(' | ')})`);
+      const Parts = require('../lib/parts/index.js'), GM = Parts.byId('ground-marks');
+      const four = GM.painted({ in: 'limited', mirror: ['ends', 'sides'], marks: [wide] });
+      ok(four.length === 4 && four.some((m) => m.from[0] === -0.89 && m.from[1] === -8.84), 'mirrored to both ends and sides: four lines from one mark');
+      const bad = (g, re, what) => { setM(g); ok(re.test(cli('check', pM).stdout), what); };
+      bad({ marks: [{ ...wide, from: [2, 8] }] }, /from: \[x, z\] in metres/, 'a mark stays on the pitch across');
+      bad({ marks: [{ ...wide, to: [0.89, 12] }] }, /to: \[x, z\] in metres/, 'a mark stays on the pitch along');
+      bad({ marks: [{ ...wide, width: 0.5 }] }, /width: 0\.02-0\.12 metres/, 'a mark is a line, not a patch');
+      bad({ marks: [{ ...wide, colour: 'white' }] }, /colour: "#RRGGBB"/, 'a mark colour is #RRGGBB');
+      bad({ marks: [{ ...wide, to: [0.89, 8.86] }] }, /less than 0\.05 m apart/, 'a mark has a length');
+      bad({ marks: [wide], in: 'tests' }, /in: "limited"/, 'in is "limited" or "all"');
+      bad({ marks: [wide], mirror: ['ends', 'ends'] }, /mirror: a list of "ends"/, 'mirror names each once');
+      bad({ marks: Array(17).fill(wide) }, /a list of 1-16 marks/, 'at most 16 marks');
+      bad({ marks: [{ ...wide, text: 'ADVERT' }] }, /unknown|text/, 'a mark has only its own fields');
+      ok(Parts.clashes({ groundMarks: { marks: [wide], mirror: [] } }, { groundMarks: { marks: [wide], mirror: [] } }).some((x) => x.id === 'ground-marks'), 'two features painting marks are told of it');
+    }
+
     // input: the keys and buttons feature.json names, onInput and ctx.input.down
     {
       const pK = path.join(tmp, 'pK');
