@@ -89,6 +89,7 @@ and `ec-feature docs <topic>` (camera, crowd) lists the parts about a topic.
 | Settings the player can change (live, also text and colour) | `controls` in feature.json; `onSettings` | steady-hands, boundary-tally |
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
+| Paint lines of its own on the pitch (experimental: Extra Cover does not paint them yet) | `"groundMarks"` in feature.json | docs/FORMAT.md |
 | Play one of the game's own sounds | `"gameSounds": true`, `ctx.sound.play(name)` | pitch-wind-note |
 | Play sounds of its own, or replace one of the game's | `sounds` in feature.json (WAVs in `data/`), `ctx.sound.play(name)`; a `prefix` answering `"skip"` on the function that plays the game's | boundary-bells |
 | Your settings in the game's pause menu | `"menu": "Title"` beside `controls`: Extra Cover builds the page; `onSettings` can then come mid-match; tests use `f.menu` | chase-card |

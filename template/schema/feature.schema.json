@@ -86,6 +86,77 @@
       "type": "boolean",
       "description": "Gives ctx.camera.shot{...}: a short shot while the ball is dead."
     },
+    "groundMarks": {
+      "type": "object",
+      "required": [
+        "marks"
+      ],
+      "additionalProperties": false,
+      "description": "Flat lines of your own painted on the pitch (experimental, a proposal).",
+      "properties": {
+        "in": {
+          "enum": [
+            "limited",
+            "all"
+          ],
+          "description": "\"limited\" (default): matches with an overs limit. \"all\": every match."
+        },
+        "mirror": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ends",
+              "sides"
+            ]
+          },
+          "description": "\"ends\": the other end too (z flipped). \"sides\": the other side too (x flipped)."
+        },
+        "marks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "from",
+              "to",
+              "width",
+              "colour"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "from": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "[x, z]: metres from the middle of the pitch, x across, z along."
+              },
+              "to": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "width": {
+                "type": "number",
+                "minimum": 0.02,
+                "maximum": 0.12
+              },
+              "colour": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              }
+            }
+          }
+        }
+      }
+    },
     "time": {
       "type": "boolean",
       "description": "Gives ctx.time.slow(factor, seconds) while the ball is dead. Offline features only."
