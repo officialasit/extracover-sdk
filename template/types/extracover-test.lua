@@ -55,6 +55,7 @@ function load_feature(opts) end
 ---@field boxes { x: number, y: number, w: number, h: number, colour: number[] }[]
 ---@field texts { x: number, y: number, text: string, size: string, align: string, width: number, colour: number[] }[]
 ---@field images { texture?: string, picture?: table, x: number, y: number, w: number, h: number, alpha: number }[]
+---@field hidesGame? boolean  Only from f.page: drawPage answered true.
 
 ---A loaded feature, called as the hooks would call it, with Extra Cover's
 ---rules: 25 errors switch it off until a reset (an optional hook's switch off
@@ -76,6 +77,7 @@ function load_feature(opts) end
 ---@field stopped fun(): string|nil  Why it was switched off for taking too long, or nil.
 ---@field stored fun(): table  A copy of ctx.store (needs "store": true).
 ---@field draw fun(dt?: number): ExtraCoverDrawn  One frame of draw, as drawn (needs "overlay": true).
+---@field page? fun(page?: { screen?: "scorecard"|"inningsReport", innings?: integer, batting?: boolean }, dt?: number): ExtraCoverDrawn  One frame of drawPage, as drawn with the page's caps; .hidesGame is true when drawPage answered true (needs "page": true).
 ---@field sounds fun(): string[]  The sounds asked for, in order (needs "gameSounds": true).
 ---@field playing fun(): string[]  Your own sounds still playing.
 ---@field stops fun(): string[]  The names stop was called with ("*" for all).

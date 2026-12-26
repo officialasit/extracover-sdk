@@ -78,6 +78,45 @@ returns `false` and "not switched on" (draw so that the feature still reads
 well without it); `load_feature{ images = false }` tests that case.
 Without `"overlayImages": true` it returns `false` and says so.
 
+### A page of its own
+
+**Experimental, a proposal** ([extracover-sdk#39](https://github.com/officialasit/extracover-sdk/issues/39)):
+the SDK checks and tests it, and Extra Cover does not run it yet. Its names may
+change before it does.
+
+The game draws its scorecard and innings report itself, in one engine widget, so
+neither `ui.json` nor the overlay's 64 boxes and 32 lines of text can give it a
+look of your own. With `"page": true`, Extra Cover calls
+`drawPage(canvas, page, dt)` every frame the game shows one of them, with a
+canvas of its own: 400 boxes, 200 lines of text and 16 pictures, the same calls
+as in `draw`.
+
+```lua
+function M.drawPage(canvas, page, dt)
+  if page.screen ~= "scorecard" then return end       -- the innings report stays the game's
+  local m = ctx.match.get()
+  if not m then return end                              -- nothing to show: the game's page
+  canvas.box(70, 40, 1780, 915, { 0.09, 0.15, 0.41, 1 })
+  canvas.text(110, 80, "SCORECARD", { size = "xlarge" })
+  -- ... a row of text for each batter ...
+  return true                                           -- hide the game's own page this frame
+end
+```
+
+- `page.screen` is `"scorecard"` (the innings break and the pause menu) or
+  `"inningsReport"`; `page.innings` the innings its page shows (1 first);
+  `page.batting` true on the batting page, false on the bowling page. The game's
+  own buttons still turn its pages: `page` says which one is up.
+- Answer `true` to hide the game's own page for that frame, nothing to leave it.
+  Answer `true` only when your page is complete, so a page that cannot be drawn
+  falls back to the game's.
+- Take the numbers from `ctx.match` (`"match": true`) or the game's own result
+  objects, so your page never shows other figures than the game's.
+- Pictures (`canvas.image`) work without `overlayImages`; the page is its own
+  canvas. It does nothing outside `drawPage`.
+- Tests: `f.page{ screen = "scorecard", innings = 1, batting = true }` returns
+  what was drawn, as `f.draw` does, and `hidesGame`.
+
 ### Remembering things
 
 With `"store": true`, `ctx.store` keeps up to 64 values between sessions:

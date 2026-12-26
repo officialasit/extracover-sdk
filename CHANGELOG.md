@@ -7,6 +7,15 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A page of its own (experimental, a proposal: #39).** `"page": true` in
+  feature.json gives `drawPage(canvas, page, dt)` while the game shows its
+  scorecard or innings report, with caps of its own (400 boxes, 200 lines of
+  text, 16 pictures); answering `true` hides the game's own page for that frame.
+  `check` accepts it, `f.page(...)` tests it, the types and docs describe it.
+  Extra Cover does not run it yet.
+
 ## [0.4.0-beta.1] - 2026-12-23
 
 ### Added
