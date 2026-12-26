@@ -61,6 +61,7 @@ instead of loading it.
 | `fast` | Experimental | |
 | Stopping an offline feature when the match ends | Stable | after a finished match, and in the nets; a second innings and a super over keep it going. Quitting a match and rain are not yet seen |
 | `canvas.image` `crop` and `colour` | Experimental | |
+| `trophies` (a proposal, [#34](https://github.com/officialasit/extracover-sdk/issues/34)) | Experimental | not yet: Extra Cover does not add the trophies yet |
 | `input`: D-pad, sticks (`ctx.input.axis`), `onInputRelease` | Stable | `l2` and `r2` are on or off, with nothing in between |
 | `debug`, `ctx.debug`, live reload, traces, `inspect` / `fixture` | Developer mode | yes |
 

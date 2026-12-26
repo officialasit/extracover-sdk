@@ -974,6 +974,70 @@ try {
       ok(/needs "overlay": true/.test(cli('check', pI).stdout), 'images needs the overlay');
     }
 
+    // "trophies": new trophies with their own models (a proposal, #34): the list, the .glb read in full, the texture sides
+    {
+      const pT = path.join(tmp, 'pTrophies');
+      cli('init', 'p-trophy', pT, '--hooks');
+      const fjT = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8'));
+      fs.mkdirSync(path.join(pT, 'data'), { recursive: true });
+      const { crc32: crc } = require('../lib/png.js');
+      const ck = (type, d) => { const h = Buffer.alloc(8); h.writeUInt32BE(d.length, 0); h.write(type, 4, 'latin1'); const c = Buffer.alloc(4); c.writeUInt32BE(crc(Buffer.concat([h.subarray(4), d]), 0, 4 + d.length), 0); return Buffer.concat([h, d, c]); };
+      const grey = (w, h) => { const hd = Buffer.alloc(13); hd.writeUInt32BE(w, 0); hd.writeUInt32BE(h, 4); hd[8] = 8; hd[9] = 0;
+        return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ck('IHDR', hd), ck('IDAT', require('zlib').deflateSync(Buffer.alloc((w + 1) * h, 0))), ck('IEND', Buffer.alloc(0))]); };
+      // a one-triangle .glb; edit(gltf) changes its JSON, index is its third index
+      const glb = ({ edit = (g) => g, index = 2 } = {}) => {
+        const bin = Buffer.alloc(104);
+        [0, 0, 0, 1, 0, 0, 0, 1, 0].forEach((v, i) => bin.writeFloatLE(v, i * 4));
+        [0, 0, 1, 0, 0, 1, 0, 0, 1].forEach((v, i) => bin.writeFloatLE(v, 36 + i * 4));
+        [0, 0, 1, 0, 0, 1].forEach((v, i) => bin.writeFloatLE(v, 72 + i * 4));
+        [0, 1, index].forEach((v, i) => bin.writeUInt16LE(v, 96 + i * 2));
+        const g = edit({ asset: { version: '2.0' }, buffers: [{ byteLength: 104 }],
+          bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 36 }, { buffer: 0, byteOffset: 72, byteLength: 24 }, { buffer: 0, byteOffset: 96, byteLength: 6 }],
+          accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 2, componentType: 5126, count: 3, type: 'VEC2' }, { bufferView: 3, componentType: 5123, count: 3, type: 'SCALAR' }],
+          meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3 }] }] });
+        let js = Buffer.from(JSON.stringify(g)); js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 0x20)]);
+        const head = Buffer.alloc(12), jh = Buffer.alloc(8), bh = Buffer.alloc(8);
+        head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + js.length + 8 + bin.length, 8);
+        jh.writeUInt32LE(js.length, 0); jh.writeUInt32LE(0x4e4f534a, 4); bh.writeUInt32LE(bin.length, 0); bh.writeUInt32LE(0x004e4942, 4);
+        return Buffer.concat([head, jh, js, bh, bin]);
+      };
+      const Glb = require('../lib/glb.js');
+      ok(Glb.check(glb()).triangles === 1, 'a one-triangle .glb is read');
+      const refused = (b, re, what) => { let m = ''; try { Glb.check(b); } catch (e) { m = e.message; } ok(re.test(m), `${what} (${m})`); };
+      refused(glb({ index: 3 }), /index points past its vertices/, 'a .glb index past its vertices is refused, read from the file');
+      refused(glb({ edit: (g) => ({ ...g, buffers: [{ byteLength: 104, uri: 'x.bin' }] }) }), /inside the file/, 'a .glb buffer outside the file is refused');
+      refused(glb({ edit: (g) => ({ ...g, animations: [{}] }) }), /animations/, 'a .glb with animations is refused');
+      refused(glb({ edit: (g) => { g.meshes[0].primitives[0].mode = 1; return g; } }), /not made of triangles/, 'a .glb of lines is refused');
+      refused(glb({ edit: (g) => { g.bufferViews[0].byteLength = 500; return g; } }), /runs past its buffer/, 'a .glb bufferView past its buffer is refused');
+      refused(glb().subarray(0, 60), /length|chunk/, 'a cut .glb is refused');
+      refused(Buffer.from('not a model at all, just text'), /not a binary glTF/, 'a file that is not a .glb is refused');
+      fs.writeFileSync(path.join(pT, 'data', 'cup.glb'), glb());
+      fs.writeFileSync(path.join(pT, 'data', 'cup-col.png'), grey(2048, 2048));
+      fs.writeFileSync(path.join(pT, 'data', 'cup-nrm.png'), grey(1024, 1024));
+      fs.writeFileSync(path.join(pT, 'data', 'cup-mat.png'), grey(512, 512));
+      const cup = { id: 'silver_star', name: 'Silver Star Cup', like: 2, model: 'cup.glb', colour: 'cup-col.png', normal: 'cup-nrm.png', material: 'cup-mat.png' };
+      const setT = (list) => fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, trophies: list }));
+      setT([cup]);
+      const tOk = cli('check', pT);
+      ok(tOk.status === 0 && /trophies/.test(tOk.stdout) && /[Ee]xperimental/.test(tOk.stdout), `trophies pass check with a 2048 texture (over the pictures' 512 and 1 MB), named as experimental (${tOk.stdout.split('\n').filter((l) => /problem|troph|xperimental/i.test(l)).join(' | ')})`);
+      ok(cli('test', pT).status === 0, 'a feature with trophies still tests (its files are not in ctx.data)');
+      const bad = (list, re, what) => { setT(list); ok(re.test(cli('check', pT).stdout), what); };
+      bad([{ ...cup, id: 'Cup' }], /id is lowercase/, 'a trophy id is lowercase');
+      bad([cup, { ...cup, name: 'Other' }], /listed twice/, 'each trophy id once');
+      bad([cup, { ...cup, id: 'b' }], /name "Silver Star Cup" is listed twice/, 'each trophy name once');
+      bad([{ ...cup, like: 'final' }], /like is the number/, 'like is a stock trophy number');
+      bad([{ ...cup, model: 'cup-col.png' }], /model: a \.glb in data\//, 'the model is a .glb');
+      bad([{ ...cup, normal: 'gone.png' }], /normal: a \.png in data\//, 'a texture must be in data/');
+      bad([cup, { ...cup, id: 'b', name: 'B' }, { ...cup, id: 'c', name: 'C' }], /a list of 1-2 trophies/, 'at most 2 trophies');
+      fs.writeFileSync(path.join(pT, 'data', 'cup.glb'), glb({ index: 9 }));
+      bad([cup], /cup\.glb: mesh 0: an index points past/, 'check reads the model');
+      fs.writeFileSync(path.join(pT, 'data', 'cup.glb'), glb());
+      fs.writeFileSync(path.join(pT, 'data', 'cup-mat.png'), grey(512, 256));
+      bad([cup], /cup-mat\.png: a trophy texture is square/, 'trophy textures are square');
+      const Parts = require('../lib/parts/index.js');
+      ok(Parts.clashes({ trophies: [cup] }, { trophies: [{ ...cup, id: 'x' }] }).some((x) => x.id === 'trophies'), 'two features with a trophy of one name are told of it');
+    }
+
     // input: the keys and buttons feature.json names, onInput and ctx.input.down
     {
       const pK = path.join(tmp, 'pK');

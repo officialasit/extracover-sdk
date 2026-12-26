@@ -7,6 +7,16 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Trophies of its own (experimental, a proposal: #34).** `"trophies"` in
+  feature.json lists 1-2 new trophies for the Competition Designer, each with a
+  `.glb` model and colour, normal and material textures in `data/` (their own
+  40 MB), keeping the celebration of the stock trophy it is `like`. `check`
+  holds the list, reads every model (`lib/glb.js`: lengths, accessors, every
+  index, caps) and the texture sides; the docs describe it. Extra Cover does
+  not add the trophies yet.
+
 ## [0.4.0-beta.1] - 2026-12-23
 
 ### Added

@@ -49,6 +49,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `store` | boolean | `true` gives `ctx.store`. |
 | `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
 | `overlayImages` | boolean | `true`: `canvas.image` in `draw` (needs `overlay`). Without it `canvas.image` returns `false`. |
+| `trophies` | list | Experimental, a proposal ([#34](https://github.com/officialasit/extracover-sdk/issues/34)): 1-2 new trophies for the Competition Designer, each `{ id, name, like, model, colour, normal, material }`: a `.glb` and three PNGs in `data/`. See FORMAT.md, "Trophies of its own". |
 | `gameSounds` | boolean | `true` gives `ctx.sound`. |
 | `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
 | `pictures` | boolean | `true` gives `ctx.pictures`. |
@@ -104,7 +105,7 @@ Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI e
 | | Rule |
 |---|---|
 | `src/<name>.lua` | Names `^[a-z][a-z0-9_]{0,31}$`, at most 32 besides `feature.lua`, 1 MB of Lua in all. Each must compile on its own. `use("name")` runs it once, the first time, and returns what it returned (`true` for nothing). Nothing else may be in `src/`. |
-| `data/<name>` | Names `^[a-z0-9][a-z0-9_-]{0,47}(\.[a-z0-9]{1,8})?$`, never a Windows device name (`con`, `nul`, `com1`...). At most 64 files, 1048576 bytes in all; the files named in `sounds` have 12582912 bytes of their own and are not in `ctx.data`. Plain files only. |
+| `data/<name>` | Names `^[a-z0-9][a-z0-9_-]{0,47}(\.[a-z0-9]{1,8})?$`, never a Windows device name (`con`, `nul`, `com1`...). At most 64 files, 1048576 bytes in all; the files named in `sounds` have 12582912 bytes of their own and are not in `ctx.data`; so have the files named in `trophies` (41943040 bytes, experimental). Plain files only. |
 
 `build` writes what the feature uses into the pack (`needs`), so an Extra Cover too old for it says "needs a newer Extra Cover".
 
