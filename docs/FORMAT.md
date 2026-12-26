@@ -78,6 +78,65 @@ returns `false` and "not switched on" (draw so that the feature still reads
 well without it); `load_feature{ images = false }` tests that case.
 Without `"overlayImages": true` it returns `false` and says so.
 
+### Helmets of its own
+
+**Experimental, a proposal** ([extracover-sdk#34](https://github.com/officialasit/extracover-sdk/issues/34)):
+the SDK checks it, and Extra Cover does not add the helmets yet. Its names may
+change before it does.
+
+A texture pack can repaint one of the game's helmets, never change its shape.
+`"helmets"` adds new ones, each its own entry in the player and team editors'
+helmet lists, with a model of its own. The game's own helmets stay as they are.
+Looks only: it never changes play.
+
+```json
+"helmets": [
+  {
+    "id": "titanium_grille",
+    "name": "Titanium Grille",
+    "like": 13,
+    "model": "titanium.glb",
+    "colour": "titanium-col.png",
+    "normal": "titanium-nrm.png",
+    "material": "titanium-mat.png",
+    "teamColours": true,
+    "mask": "titanium-mask.png",
+    "stickers": true
+  }
+]
+```
+
+- `id`: yours, lowercase, up to 24; Extra Cover makes the helmet's number in
+  the game from your feature's id and this. Never reuse an id for another
+  helmet.
+- `name`: what the editors list, up to 24 characters.
+- `like`: the number of one of the game's own helmets. Make your model sit on
+  the head where that one sits. A player who still wears yours after it is gone
+  wears that one (see below).
+- `model`: one binary glTF 2.0 file (`.glb`), as for trophies, at most 4 meshes,
+  40,000 vertices, 60,000 triangles and 3 MB: it is on every batter's head. Extra
+  Cover builds the game's detail levels and its blend shapes file from it (the
+  game closes when a helmet has none), so a pack never brings either.
+- `colour`, `normal`, `material`: PNGs in `data/`, square, 512, 1024 or 2048
+  pixels.
+- `teamColours`: `true` puts the team's colours on it; `mask`, a PNG the size
+  of `colour`, says where (red, green, blue: the team's first, second and
+  third colour). `stickers`: `true` puts the team's badge and stickers on it.
+  Both default to `false`: only your design.
+- Helmet files have room of their own in `data/` (64 MB together) beside the
+  1 MB for everything else, and are not in `ctx.data`.
+
+**A saved player never loses a helmet.** The game keeps only a helmet's number
+in a saved player. A number it cannot find becomes 0, and with "use the team's
+helmet" off that is no helmet at all. So:
+
+- To take a helmet out of a later version, leave it in the list as
+  `{ "id": "...", "like": 13, "retired": true }` (no files): Extra Cover keeps
+  its number, and who wears it wears `like`. Never just delete it.
+- When a player removes your feature, Extra Cover does the same for all its
+  helmets, and before a match a player left with helmet 0 and the team's helmet
+  off wears the team's helmet for that match, the save unchanged.
+
 ### Remembering things
 
 With `"store": true`, `ctx.store` keeps up to 64 values between sessions:

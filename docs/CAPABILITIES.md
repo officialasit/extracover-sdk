@@ -31,6 +31,7 @@ names the experimental parts a feature uses.
 | Split code into modules, ship data files | `src/<name>.lua` + `use("name")`, `data/` + `ctx.data` | [pitch-tips](../examples/pitch-tips/) |
 | Keep files on the player's PC | `"files": true`, `ctx.files` (a folder of its own) | [pitch-tips](../examples/pitch-tips/) |
 | Show your own picture (PNG) or one of the game's on screen | `"overlayImages"` and `"pictures"`, `ctx.data.image`, `canvas.image` | [fifty-badge](../examples/fifty-badge/) |
+| Add new helmets, with their own models, to the player and team editors (experimental, a proposal) | `"helmets"` in feature.json, a `.glb` and textures in `data/` | [format](FORMAT.md#helmets-of-its-own) |
 | Read a texture's pixels, make pictures from pixels | `"pictures": true`, `ctx.pictures` | [reference](REFERENCE.md#ctxpictures) |
 | Set a field on a game object, put back automatically | `writes` in `hooks.json`, `ctx.game.set` | [chant-control](../examples/chant-control/) |
 | Change values in the game's data about how it looks (crowd, light) | `tune` in `hooks.json` | [full-house](../examples/full-house/) |
