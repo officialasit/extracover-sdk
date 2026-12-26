@@ -203,13 +203,14 @@
         "type": "object",
         "required": [
           "id",
-          "name",
-          "shape",
-          "left",
-          "right"
+          "shape"
         ],
         "additionalProperties": false,
         "properties": {
+          "retired": {
+            "type": "boolean",
+            "description": "true: taken out of this version; its id stays so players who wear it get the stock glove shape."
+          },
           "id": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]{0,23}$"

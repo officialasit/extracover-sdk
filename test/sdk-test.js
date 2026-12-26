@@ -1011,6 +1011,16 @@ try {
       fs.writeFileSync(path.join(pG, 'data', 'r-col.png'), grey(300, 300));
       bad([glove], /r-col\.png: a glove texture is 256, 512, 1024 pixels wide/, 'glove texture sides are 256, 512 or 1024');
       fs.writeFileSync(path.join(pG, 'data', 'r-col.png'), grey(1024, 1024));
+      // a retired glove keeps its id and brings no textures
+      setG([glove, { id: 'old_glove', shape: 5, retired: true }]);
+      const gR = cli('check', pG);
+      ok(gR.status === 0 && /gloves: "Navy Classic": new batting gloves \(1 retired\)/.test(gR.stdout), `a retired glove passes check and is counted (${gR.stdout.split('\n').filter((l) => /problem|glove/i.test(l)).join(' | ')})`);
+      bad([glove, { id: 'navy_classic', shape: 5, retired: true }], /id "navy_classic" is listed twice/, 'a retired glove id is not used again');
+      bad([{ id: 'old', retired: true }], /shape is the number/, 'a retired glove still names its shape');
+      bad([glove, { id: 'old', shape: 5, retired: true, left: hand('l-col.png') }], /unknown|left/, 'a retired glove brings no textures');
+      bad([{ id: 'old', shape: 5, retired: true }], /every glove is retired/, 'not every glove retired');
+      bad([{ ...glove, retired: false }], /retired is true, or left out/, 'retired is true or left out');
+      setG([glove]);
       // two features with a glove of the same name: told, never refused
       const Parts = require('../lib/parts/index.js');
       const r1 = { gloves: [glove] }, r2 = { gloves: [{ ...glove, id: 'other' }] };

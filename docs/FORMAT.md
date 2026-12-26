@@ -122,6 +122,18 @@ as they are. Looks only: it never changes play.
   their own (an embossed logo, a glossy label) that your colour map does not
   hide. Paint your own normal and material maps when they do.
 
+**A saved player never loses gloves.** The game keeps only a glove's number in
+a saved player. A number it cannot find becomes 0, and with "use the team's
+gloves" off that is no gloves at all. So:
+
+- To take a glove out of a later version, leave it in the list as
+  `{ "id": "...", "shape": 5, "retired": true }` (no textures): Extra Cover
+  keeps its number, and who wears it wears the stock glove `shape`. Never just
+  delete it, and never use its id again.
+- When a player removes your feature, Extra Cover does the same for all its
+  gloves, and before a match a player left with gloves 0 and the team's gloves
+  off wears the team's gloves for that match, the save unchanged.
+
 ### Remembering things
 
 With `"store": true`, `ctx.store` keeps up to 64 values between sessions:
