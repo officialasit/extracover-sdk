@@ -74,6 +74,10 @@
       "type": "boolean",
       "description": "canvas.image in draw (needs overlay)."
     },
+    "page": {
+      "type": "boolean",
+      "description": "drawPage(canvas, page, dt) while the game shows its scorecard or innings report (400 boxes, 200 lines of text, 16 pictures); answering true hides the game's own page."
+    },
     "match": {
       "type": "boolean",
       "description": "Gives ctx.match.get(): the score, the target and the players."

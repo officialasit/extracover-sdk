@@ -197,6 +197,11 @@ use = use
 ---Every frame of a match, with "overlay": true: draw with canvas (it does
 ---nothing outside this call; never keep it). dt: seconds since the last frame.
 ---@field draw? fun(canvas: ExtraCoverCanvas, dt: number)
+---With "page": true (experimental, a proposal: extracover-sdk#39): every frame
+---the game shows its scorecard or innings report, draw a page of your own with
+---canvas (400 boxes, 200 texts, 16 pictures). Answer true to hide the game's own
+---page for that frame; nothing to leave it. Never keep canvas or page.
+---@field drawPage? fun(canvas: ExtraCoverCanvas, page: ExtraCoverPage, dt: number): boolean|nil
 ---Each press of a key or button feature.json "input" names, during a match.
 ---@field onInput? fun(name: string)
 ---Each time a key or button feature.json "input" names is let go, during a match.
@@ -206,6 +211,12 @@ use = use
 ---The player changed settings in Extra Cover while the game ran: called at
 ---the next match, before reset, with ctx.settings already holding them.
 ---@field onSettings? fun(settings: table<string, number|boolean|string>)
+
+---What the game is showing when drawPage is called: a fresh copy each time.
+---@class ExtraCoverPage
+---@field screen "scorecard"|"inningsReport"  The game's scorecard (innings break, pause menu) or its innings report.
+---@field innings integer  The innings its page is about (1 first).
+---@field batting boolean  True on the batting page, false on the bowling page.
 
 ---What a feature draws on, in 1920 x 1080 screen pixels (0, 0 top left).
 ---At most 64 boxes and 32 texts a frame; each call returns false past that.

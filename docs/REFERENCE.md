@@ -49,6 +49,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `store` | boolean | `true` gives `ctx.store`. |
 | `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
 | `overlayImages` | boolean | `true`: `canvas.image` in `draw` (needs `overlay`). Without it `canvas.image` returns `false`. |
+| `page` | boolean | Experimental, a proposal ([#39](https://github.com/officialasit/extracover-sdk/issues/39)): `true` gives `drawPage(canvas, page, dt)` while the game shows its scorecard or innings report, with caps of its own: 400 boxes, 200 lines of text, 16 pictures. See FORMAT.md, "A page of its own". |
 | `gameSounds` | boolean | `true` gives `ctx.sound`. |
 | `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
 | `pictures` | boolean | `true` gives `ctx.pictures`. |
@@ -177,6 +178,7 @@ different part of it; the same part is refused. Details:
 | `line(name, ...)` | From a line hook: its `event`, then its `locals` in order. |
 | `reset()` | Before a hook marked `reset`, and at each new match for a feature with `events` or `moments`. |
 | `draw(canvas, dt)` | Every frame of a match, with `"overlay": true`. `dt`: seconds since the last frame. |
+| `drawPage(canvas, page, dt)` | Every frame the game shows its scorecard or innings report, with `"page": true`. `page`: `screen` (`"scorecard"` or `"inningsReport"`), `innings`, `batting`. Answer `true` to hide the game's own page for that frame. |
 
 With `runsIn` `"offline"` (default), only `setup` runs outside ordinary
 offline matches: nothing else is called online, ranked, co-op, in nets or
@@ -402,6 +404,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.prefix(name, ...)`, `f.postfix(name, results, ...)`, `f.line(name, ...)` | The answer Extra Cover would act on, or nothing. For `f.line`, pass the locals in `hooks.json` order; `"return"` counts only for a line hook with `canReturn`. |
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...}, images = {...} }` as drawn (an image has `texture` (a name) or `picture`, and `x`, `y`, `w`, `h`, `alpha`) (needs `"overlay": true`). |
+| `f.page(page, dt)` | One frame of `drawPage` (needs `"page": true`): `page` as the game would pass it (`screen` default `"scorecard"`, `innings` default 1, `batting` default true); returns what it drew, as `f.draw` does, with the page's caps, and `hidesGame` (it answered `true`). |
 | `f.sounds()` | The sounds asked for, in order (needs `"gameSounds": true`). Time moves with the `dt` passed to `f.update`. |
 | `f.inspected(label)` | What `ctx.debug.inspect` wrote: the latest text for `label`, or with no label every `{ label, text }` in order. (In tests `inspect` always writes; in the game only in developer mode.) |
 | `f.setSettings(values)` | The player saves settings while the game runs: each value must fit its control (an error here; left out in the game). `ctx.settings` changes and `onSettings` runs at the next reset. |

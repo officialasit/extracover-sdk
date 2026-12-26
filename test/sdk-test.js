@@ -974,6 +974,45 @@ try {
       ok(/needs "overlay": true/.test(cli('check', pI).stdout), 'images needs the overlay');
     }
 
+    // "page": a scorecard page of the feature's own (a proposal, #39): its own caps, and an answer that hides the game's page
+    {
+      const pPg = path.join(tmp, 'pPg');
+      cli('init', 'p-page', pPg, '--hooks');
+      const fjP = JSON.parse(fs.readFileSync(path.join(pPg, 'feature.json'), 'utf8'));
+      fs.writeFileSync(path.join(pPg, 'feature.json'), JSON.stringify({ ...fjP, page: true }));
+      fs.writeFileSync(path.join(pPg, 'hooks.json'), JSON.stringify({ file: 'sim/hud/scorecard_hud.lua', hooks: [] }));
+      fs.writeFileSync(path.join(pPg, 'src', 'feature.lua'), [
+        'local M = {}',
+        'function M.setup() end',
+        'function M.drawPage(canvas, page)',
+        '  if page.screen ~= "scorecard" then return end',
+        '  for i = 1, 450 do canvas.box(0, i, 10, 1) end',
+        '  for i = 1, 250 do canvas.text(0, i, "row " .. i) end',
+        '  M.lastInnings, M.lastBatting = page.innings, page.batting',
+        '  return true',
+        'end',
+        'return M',
+      ].join('\n'));
+      fs.writeFileSync(path.join(pPg, 'test', 'feature_test.lua'), [
+        'test("a page", function()',
+        '  local f = load_feature{}',
+        '  local d = f.page{ screen = "scorecard", innings = 2, batting = false }',
+        '  expect_eq(#d.boxes, 400) expect_eq(#d.texts, 200) expect_eq(d.hidesGame, true)',
+        '  expect_eq(f.module.lastInnings, 2) expect_eq(f.module.lastBatting, false)',
+        '  d = f.page{ screen = "inningsReport" }',
+        '  expect_eq(#d.boxes, 0) expect_eq(d.hidesGame, false)',
+        '  expect(not pcall(f.page, { screen = "toss" }), "only the two screens")',
+        '  expect(not pcall(f.draw, 0), "the page is not the overlay")',
+        'end)',
+      ].join('\n'));
+      const tP = cli('test', pPg);
+      ok(tP.status === 0 && /1 passed, 0 failed/.test(tP.stdout), `drawPage in tests: its own caps, hidesGame (${tP.stdout.trim().split('\n').filter((l) => /FAIL|passed|problem/.test(l)).join(' | ')} ${tP.stderr})`);
+      const cP = cli('check', pPg);
+      ok(cP.status === 0 && /page/.test(cP.stdout) && /[Ee]xperimental/.test(cP.stdout), `page passes check, a file of its own with no hooks, named as experimental (${cP.stdout.split('\n').slice(-4).join(' | ')})`);
+      fs.writeFileSync(path.join(pPg, 'feature.json'), JSON.stringify({ ...fjP, page: 'yes' }));
+      ok(/page: true or false/.test(cli('check', pPg).stdout), 'page is true or false');
+    }
+
     // input: the keys and buttons feature.json names, onInput and ctx.input.down
     {
       const pK = path.join(tmp, 'pK');

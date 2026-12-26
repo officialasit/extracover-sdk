@@ -692,6 +692,7 @@ local function load_feature(opts)
 		if not r[1] then fault(name .. ": " .. where(r[2]), hk) end
 		return r
 	end
+	local lastAnswer
 	local function dueReset()
 		if not resetDue or not allowed() then return end
 		resetDue = false
@@ -700,6 +701,7 @@ local function load_feature(opts)
 		local rf = rawget(mod, "reset") if type(rf) == "function" then run("reset", rf, nil) end
 	end
 	local function callH(hk, gated, name, ...)
+		lastAnswer = nil
 		if off or (hk and hookOff[hk]) then return end
 		if gated and name ~= "setup" and not gate() then if name == "reset" then resetDue = true end return end
 		if name == "reset" then resetDue = false elseif name == "onSettings" then settingsDue = false elseif name ~= "setup" then dueReset() if off then return end end
@@ -709,7 +711,9 @@ local function load_feature(opts)
 		-- a callback by its old name, as Extra Cover takes it
 		if fn == nil and cfg.were[name] then fn = rawget(mod, cfg.were[name]) end
 		if type(fn) ~= "function" then return end
-		run(name, fn, hk, ...)
+		local r = run(name, fn, hk, ...)
+		-- what it answered, for the few callers that read it (f.page)
+		lastAnswer = r and r[1] and r[2] or nil
 	end
 	local function call(name, ...) return callH(nil, true, name, ...) end
 	-- f.setMatch{ innings = 1, overs = 3, balls = 2, runs = 24, wickets = 1, striker = { name = "...", runs = 10, balls = 8 }, ... }
@@ -903,13 +907,13 @@ local function load_feature(opts)
 	end
 	local canvas = { width = 1920, height = 1080 }
 	function canvas.box(x, y, w, h, colour)
-		if not frame or #frame.boxes >= 64 then return false end
+		if not frame or #frame.boxes >= frame.caps.boxes then return false end
 		frame.boxes[#frame.boxes + 1] = { x = n(x, -1920, 3840, 0), y = n(y, -1080, 2160, 0), w = n(w, 0, 3840, 0), h = n(h, 0, 2160, 0), colour = rgba(colour) }
 		return true
 	end
 	local SIZES, ALIGNS = cfg.textSizes, { left = "left", centre = "centre", center = "centre", right = "right" }
 	function canvas.text(x, y, text, opts)
-		if not frame or #frame.texts >= 32 then return false end
+		if not frame or #frame.texts >= frame.caps.texts then return false end
 		if type(opts) ~= "table" then opts = {} end
 		frame.texts[#frame.texts + 1] = { x = n(x, -1920, 3840, 0), y = n(y, -1080, 2160, 0),
 			text = (tostring(text == nil and "" or text):gsub("%c", " "):sub(1, 120)),
@@ -925,9 +929,9 @@ local function load_feature(opts)
 	local imagesOn = opts.images ~= false
 	function canvas.image(src, x, y, w, h, opts)
 		if not frame then return false end
-		if not cfg.imagesWanted then return false, 'feature.json has no "overlayImages": true' end
+		if not cfg.imagesWanted and not frame.page then return false, 'feature.json has no "overlayImages": true' end
 		if not imagesOn then return false, "images on the overlay are not switched on in this Extra Cover" end
-		if #frame.images >= 16 then return false end
+		if #frame.images >= frame.caps.images then return false end
 		local entry
 		if type(src) == "string" then
 			if #src > 80 or not src:match("^[%a_][%w_]*$") then return false, "not the name of one of the game's UI textures" end
@@ -955,10 +959,34 @@ local function load_feature(opts)
 	end
 	function f.draw(dt)
 		if not cfg.overlay then error("f.draw: feature.json has no \"overlay\": true", 2) end
-		frame = { boxes = {}, texts = {}, images = {}, refused = {} }
+		frame = { boxes = {}, texts = {}, images = {}, refused = {}, caps = { boxes = 64, texts = 32, images = 16 } }
 		call("draw", canvas, dt or 0)
 		local out = frame
 		frame = nil
+		out.caps = nil
+		return out
+	end
+	-- f.page(page, dt): calls drawPage(canvas, page, dt) as Extra Cover would while
+	-- the game shows its scorecard or innings report ("page": true; proposal,
+	-- extracover-sdk#39). page = { screen = "scorecard" | "inningsReport",
+	-- innings = n, batting = true/false }, a fresh copy each call. Returns what it
+	-- drew, as f.draw does, with the page's own caps (400 boxes, 200 texts,
+	-- 16 images), and .hidesGame: true when drawPage answered true (the game's
+	-- own page is not drawn that frame).
+	local SCREENS = { scorecard = true, inningsReport = true }
+	function f.page(page, dt)
+		if not cfg.page then error("f.page: feature.json has no \"page\": true", 2) end
+		page = type(page) == "table" and page or {}
+		local screen = page.screen == nil and "scorecard" or page.screen
+		if not SCREENS[screen] then error("f.page: screen is \"scorecard\" or \"inningsReport\"", 2) end
+		local info = { screen = screen, innings = tonumber(page.innings) or 1, batting = page.batting ~= false }
+		frame = { boxes = {}, texts = {}, images = {}, refused = {}, caps = { boxes = 400, texts = 200, images = 16 }, page = true }
+		call("drawPage", canvas, info, dt or 0)
+		local answer = lastAnswer
+		local out = frame
+		frame = nil
+		out.caps, out.page = nil, nil
+		out.hidesGame = answer == true
 		return out
 	end
 	-- an image that is refused draws nothing and only its answer says why: keep
