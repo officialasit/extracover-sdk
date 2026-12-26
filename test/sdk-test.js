@@ -974,6 +974,59 @@ try {
       ok(/needs "overlay": true/.test(cli('check', pI).stdout), 'images needs the overlay');
     }
 
+    // "gloves": new batting gloves (a proposal, #38): the list, its textures in data/ and their sides
+    {
+      const pG = path.join(tmp, 'pG');
+      cli('init', 'p-gloves', pG, '--hooks');
+      const fjG = JSON.parse(fs.readFileSync(path.join(pG, 'feature.json'), 'utf8'));
+      fs.mkdirSync(path.join(pG, 'data'), { recursive: true });
+      const { crc32: crc } = require('../lib/png.js');
+      const ck = (type, d) => { const h = Buffer.alloc(8); h.writeUInt32BE(d.length, 0); h.write(type, 4, 'latin1'); const c = Buffer.alloc(4); c.writeUInt32BE(crc(Buffer.concat([h.subarray(4), d]), 0, 4 + d.length), 0); return Buffer.concat([h, d, c]); };
+      // a w x h grey PNG
+      const grey = (w, h) => { const hd = Buffer.alloc(13); hd.writeUInt32BE(w, 0); hd.writeUInt32BE(h, 4); hd[8] = 8; hd[9] = 0;
+        return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ck('IHDR', hd), ck('IDAT', require('zlib').deflateSync(Buffer.alloc((w + 1) * h, 0))), ck('IEND', Buffer.alloc(0))]); };
+      fs.writeFileSync(path.join(pG, 'data', 'l-col.png'), grey(1024, 1024));
+      fs.writeFileSync(path.join(pG, 'data', 'r-col.png'), grey(1024, 512));
+      fs.writeFileSync(path.join(pG, 'data', 'nrm.png'), grey(512, 512));
+      fs.writeFileSync(path.join(pG, 'data', 'mat.png'), grey(256, 256));
+      const hand = (col) => ({ colour: col, normal: 'nrm.png', material: 'mat.png' });
+      const glove = { id: 'navy_classic', name: 'Navy Classic', shape: 5, left: hand('l-col.png'), right: hand('r-col.png') };
+      const setG = (g, extra = {}) => fs.writeFileSync(path.join(pG, 'feature.json'), JSON.stringify({ ...fjG, gloves: g, ...extra }));
+      setG([glove]);
+      const gOk = cli('check', pG);
+      ok(gOk.status === 0 && /gloves/.test(gOk.stdout) && /[Ee]xperimental/.test(gOk.stdout), `gloves passes check with 1024 textures (over the pictures' 512 and 1 MB), named as experimental (${gOk.stdout.split('\n').filter((l) => /problem|glove|xperimental/i.test(l)).join(' | ')})`);
+      const gT = cli('test', pG);
+      ok(gT.status === 0, `a feature with gloves still tests (its textures are not pictures in ctx.data) (${gT.stdout.split('\n').slice(-2).join(' | ')} ${gT.stderr})`);
+      const bad = (g, re, what, extra) => { setG(g, extra); ok(re.test(cli('check', pG).stdout), what); };
+      bad([{ ...glove, id: 'Navy' }], /id is lowercase/, 'a glove id is lowercase');
+      bad([glove, { ...glove, name: 'Other' }], /listed twice/, 'each glove id once');
+      bad([glove, { ...glove, id: 'b' }], /name "Navy Classic" is listed twice/, 'each glove name once');
+      bad([{ ...glove, name: '<b>x</b>' }], /name is what the player editor shows/, 'a glove name is plain text');
+      bad([{ ...glove, shape: 0 }], /shape is the number/, 'shape is a stock glove number');
+      bad([{ ...glove, stickers: 'no' }], /stickers is true or false/, 'stickers is true or false');
+      bad([{ ...glove, left: { colour: 'l-col.png', normal: 'nrm.png' } }], /left material: a \.png in data\//, 'each hand has all three maps');
+      bad([{ ...glove, right: hand('missing.png') }], /right colour: a \.png in data\//, 'a texture must be in data/');
+      bad([1, 2, 3, 4, 5].map((i) => ({ ...glove, id: `g${i}`, name: `G ${i}` })), /a list of 1-4 gloves/, 'at most 4 gloves');
+      bad([{ ...glove, colour: 'x' }], /unknown|colour/, 'a glove has only its own fields');
+      fs.writeFileSync(path.join(pG, 'data', 'r-col.png'), grey(300, 300));
+      bad([glove], /r-col\.png: a glove texture is 256, 512, 1024 pixels wide/, 'glove texture sides are 256, 512 or 1024');
+      fs.writeFileSync(path.join(pG, 'data', 'r-col.png'), grey(1024, 1024));
+      // a retired glove keeps its id and brings no textures
+      setG([glove, { id: 'old_glove', shape: 5, retired: true }]);
+      const gR = cli('check', pG);
+      ok(gR.status === 0 && /gloves: "Navy Classic": new batting gloves \(1 retired\)/.test(gR.stdout), `a retired glove passes check and is counted (${gR.stdout.split('\n').filter((l) => /problem|glove/i.test(l)).join(' | ')})`);
+      bad([glove, { id: 'navy_classic', shape: 5, retired: true }], /id "navy_classic" is listed twice/, 'a retired glove id is not used again');
+      bad([{ id: 'old', retired: true }], /shape is the number/, 'a retired glove still names its shape');
+      bad([glove, { id: 'old', shape: 5, retired: true, left: hand('l-col.png') }], /unknown|left/, 'a retired glove brings no textures');
+      bad([{ id: 'old', shape: 5, retired: true }], /every glove is retired/, 'not every glove retired');
+      bad([{ ...glove, retired: false }], /retired is true, or left out/, 'retired is true or left out');
+      setG([glove]);
+      // two features with a glove of the same name: told, never refused
+      const Parts = require('../lib/parts/index.js');
+      const r1 = { gloves: [glove] }, r2 = { gloves: [{ ...glove, id: 'other' }] };
+      ok(Parts.clashes(r1, r2).some((x) => x.id === 'gloves' && /Navy Classic/.test(x.text)) && !Parts.clashes(r1, { gloves: [{ ...glove, name: 'Else' }] }).length, 'two features with gloves of one name are told of it');
+    }
+
     // input: the keys and buttons feature.json names, onInput and ctx.input.down
     {
       const pK = path.join(tmp, 'pK');

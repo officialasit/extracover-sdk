@@ -7,6 +7,15 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **New batting gloves (experimental, a proposal: #38).** `"gloves"` in
+  feature.json lists 1-4 new gloves for the player editor, each on the shape of
+  one of the game's own, with colour, normal and material textures for each hand
+  as PNGs in `data/` (their own 16 MB). A glove taken out of a later version
+  stays as `retired`, so a saved player never goes without gloves. `check` holds the list and the texture
+  sides; the docs describe it. Extra Cover does not add the gloves yet.
+
 ## [0.4.0-beta.1] - 2026-12-23
 
 ### Added

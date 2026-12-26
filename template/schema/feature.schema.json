@@ -194,6 +194,90 @@
       },
       "description": "Your own sounds: name → a .wav in data/ (up to 30 s each, 60 s together)."
     },
+    "gloves": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "description": "New batting gloves for the player editor, each on the shape of one of the game's own gloves (experimental, a proposal).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "shape"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "retired": {
+            "type": "boolean",
+            "description": "true: taken out of this version; its id stays so players who wear it get the stock glove shape."
+          },
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,23}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "shape": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 999
+          },
+          "stickers": {
+            "type": "boolean",
+            "description": "true: the game's own stickers go on it too (default false)."
+          },
+          "left": {
+            "type": "object",
+            "required": [
+              "colour",
+              "normal",
+              "material"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "colour": {
+                "type": "string",
+                "pattern": "\\.png$"
+              },
+              "normal": {
+                "type": "string",
+                "pattern": "\\.png$"
+              },
+              "material": {
+                "type": "string",
+                "pattern": "\\.png$"
+              }
+            }
+          },
+          "right": {
+            "type": "object",
+            "required": [
+              "colour",
+              "normal",
+              "material"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "colour": {
+                "type": "string",
+                "pattern": "\\.png$"
+              },
+              "normal": {
+                "type": "string",
+                "pattern": "\\.png$"
+              },
+              "material": {
+                "type": "string",
+                "pattern": "\\.png$"
+              }
+            }
+          }
+        }
+      }
+    },
     "debug": {
       "type": "boolean",
       "description": "Gives ctx.debug: a panel in developer mode."
