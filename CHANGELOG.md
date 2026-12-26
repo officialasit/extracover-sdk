@@ -7,6 +7,17 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Helmets of its own (experimental, a proposal: #34).** `"helmets"` in
+  feature.json lists 1-6 new helmets for the player and team editors, each with
+  a `.glb` model and colour, normal and material textures (their own 64 MB),
+  team colours by a mask and stickers if asked, and the stock helmet it is
+  `like`. A helmet taken out of a later version stays as `retired`, so a saved
+  player never goes without a helmet. `check` holds the list, reads every model
+  (`lib/glb.js`) and the texture sides; the docs describe it. Extra Cover does
+  not add the helmets yet.
+
 ## [0.4.0-beta.1] - 2026-12-23
 
 ### Added

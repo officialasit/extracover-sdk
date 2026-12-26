@@ -974,6 +974,68 @@ try {
       ok(/needs "overlay": true/.test(cli('check', pI).stdout), 'images needs the overlay');
     }
 
+    // "helmets": new helmets with their own models (a proposal, #34): the list, retired ids, the model, team colours
+    {
+      const pH = path.join(tmp, 'pHelmets');
+      cli('init', 'p-helmet', pH, '--hooks');
+      const fjH = JSON.parse(fs.readFileSync(path.join(pH, 'feature.json'), 'utf8'));
+      fs.mkdirSync(path.join(pH, 'data'), { recursive: true });
+      const { crc32: crc } = require('../lib/png.js');
+      const ck = (type, d) => { const h = Buffer.alloc(8); h.writeUInt32BE(d.length, 0); h.write(type, 4, 'latin1'); const c = Buffer.alloc(4); c.writeUInt32BE(crc(Buffer.concat([h.subarray(4), d]), 0, 4 + d.length), 0); return Buffer.concat([h, d, c]); };
+      const grey = (w, h) => { const hd = Buffer.alloc(13); hd.writeUInt32BE(w, 0); hd.writeUInt32BE(h, 4); hd[8] = 8; hd[9] = 0;
+        return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ck('IHDR', hd), ck('IDAT', require('zlib').deflateSync(Buffer.alloc((w + 1) * h, 0))), ck('IEND', Buffer.alloc(0))]); };
+      // a one-triangle .glb; edit(gltf) changes its JSON, index is its third index
+      const glb = ({ edit = (g) => g, index = 2 } = {}) => {
+        const bin = Buffer.alloc(104);
+        [0, 0, 0, 1, 0, 0, 0, 1, 0].forEach((v, i) => bin.writeFloatLE(v, i * 4));
+        [0, 0, 1, 0, 0, 1, 0, 0, 1].forEach((v, i) => bin.writeFloatLE(v, 36 + i * 4));
+        [0, 0, 1, 0, 0, 1].forEach((v, i) => bin.writeFloatLE(v, 72 + i * 4));
+        [0, 1, index].forEach((v, i) => bin.writeUInt16LE(v, 96 + i * 2));
+        const g = edit({ asset: { version: '2.0' }, buffers: [{ byteLength: 104 }],
+          bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 36 }, { buffer: 0, byteOffset: 72, byteLength: 24 }, { buffer: 0, byteOffset: 96, byteLength: 6 }],
+          accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 2, componentType: 5126, count: 3, type: 'VEC2' }, { bufferView: 3, componentType: 5123, count: 3, type: 'SCALAR' }],
+          meshes: [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3 }] }] });
+        let js = Buffer.from(JSON.stringify(g)); js = Buffer.concat([js, Buffer.alloc((4 - (js.length % 4)) % 4, 0x20)]);
+        const head = Buffer.alloc(12), jh = Buffer.alloc(8), bh = Buffer.alloc(8);
+        head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + js.length + 8 + bin.length, 8);
+        jh.writeUInt32LE(js.length, 0); jh.writeUInt32LE(0x4e4f534a, 4); bh.writeUInt32LE(bin.length, 0); bh.writeUInt32LE(0x004e4942, 4);
+        return Buffer.concat([head, jh, js, bh, bin]);
+      };
+      fs.writeFileSync(path.join(pH, 'data', 'h.glb'), glb());
+      fs.writeFileSync(path.join(pH, 'data', 'h-col.png'), grey(2048, 2048));
+      fs.writeFileSync(path.join(pH, 'data', 'h-nrm.png'), grey(1024, 1024));
+      fs.writeFileSync(path.join(pH, 'data', 'h-mat.png'), grey(512, 512));
+      fs.writeFileSync(path.join(pH, 'data', 'h-mask.png'), grey(2048, 2048));
+      const helmet = { id: 'titanium', name: 'Titanium Grille', like: 13, model: 'h.glb', colour: 'h-col.png', normal: 'h-nrm.png', material: 'h-mat.png', teamColours: true, mask: 'h-mask.png', stickers: true };
+      const setH = (list) => fs.writeFileSync(path.join(pH, 'feature.json'), JSON.stringify({ ...fjH, helmets: list }));
+      setH([helmet, { id: 'old_one', like: 13, retired: true }]);
+      const hOk = cli('check', pH);
+      ok(hOk.status === 0 && /helmets: "Titanium Grille": new helmets \(1 retired\)/.test(hOk.stdout) && /[Ee]xperimental/.test(hOk.stdout), `helmets pass check with a retired one, named as experimental (${hOk.stdout.split('\n').filter((l) => /problem|helmet|xperimental/i.test(l)).join(' | ')})`);
+      ok(cli('test', pH).status === 0, 'a feature with helmets still tests (its files are not in ctx.data)');
+      const bad = (list, re, what) => { setH(list); ok(re.test(cli('check', pH).stdout), what); };
+      bad([{ ...helmet, id: 'Kk' }], /id is lowercase/, 'a helmet id is lowercase');
+      bad([helmet, { ...helmet, name: 'Other' }], /listed twice/, 'each helmet id once, retired ones too');
+      bad([helmet, { id: 'titanium', like: 13, retired: true }], /id "titanium" is listed twice/, 'a retired id is not used again');
+      bad([helmet, { ...helmet, id: 'b' }], /name "Titanium Grille" is listed twice/, 'each helmet name once');
+      bad([{ ...helmet, like: 0 }], /like is the number/, 'like is a stock helmet number');
+      bad([{ id: 'old', retired: true }], /like is the number/, 'a retired helmet still names like');
+      bad([{ id: 'old', like: 13, retired: true, model: 'h.glb' }], /unknown|model/, 'a retired helmet brings no files');
+      bad([{ id: 'old', like: 13, retired: true }], /every helmet is retired/, 'not every helmet retired');
+      bad([{ ...helmet, retired: false }], /retired is true, or left out/, 'retired is true or left out');
+      bad([{ ...helmet, mask: undefined }], /mask: a \.png in data\//, 'team colours need a mask');
+      bad([{ ...helmet, teamColours: false }], /a mask is only for "teamColours": true/, 'a mask only with team colours');
+      bad([{ ...helmet, stickers: 'yes' }], /stickers is true or false/, 'stickers is true or false');
+      bad([{ ...helmet, model: 'h-col.png' }], /model: a \.glb in data\//, 'the model is a .glb');
+      bad(Array(7).fill(0).map((_, i) => ({ ...helmet, id: `h${i}`, name: `H ${i}` })), /a list of 1-6 helmets/, 'at most 6 helmets');
+      fs.writeFileSync(path.join(pH, 'data', 'h.glb'), glb({ index: 7 }));
+      bad([helmet], /h\.glb: mesh 0: an index points past/, 'check reads the helmet model');
+      fs.writeFileSync(path.join(pH, 'data', 'h.glb'), glb());
+      fs.writeFileSync(path.join(pH, 'data', 'h-mask.png'), grey(300, 300));
+      bad([helmet], /h-mask\.png: a helmet texture is square/, 'the mask is a texture too');
+      const Parts = require('../lib/parts/index.js');
+      ok(Parts.clashes({ helmets: [helmet] }, { helmets: [{ ...helmet, id: 'x' }] }).some((x) => x.id === 'helmets'), 'two features with a helmet of one name are told of it');
+    }
+
     // input: the keys and buttons feature.json names, onInput and ctx.input.down
     {
       const pK = path.join(tmp, 'pK');

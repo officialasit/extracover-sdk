@@ -194,6 +194,69 @@
       },
       "description": "Your own sounds: name → a .wav in data/ (up to 30 s each, 60 s together)."
     },
+    "helmets": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "description": "New helmets for the player and team editors, each with its own model (experimental, a proposal).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "like"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,23}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "like": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9999,
+            "description": "A stock helmet: who still wears this one after it is gone wears that."
+          },
+          "model": {
+            "type": "string",
+            "pattern": "\\.glb$"
+          },
+          "colour": {
+            "type": "string",
+            "pattern": "\\.png$"
+          },
+          "normal": {
+            "type": "string",
+            "pattern": "\\.png$"
+          },
+          "material": {
+            "type": "string",
+            "pattern": "\\.png$"
+          },
+          "teamColours": {
+            "type": "boolean",
+            "description": "true: the team's colours go where mask says (red, green, blue: first, second, third colour)."
+          },
+          "mask": {
+            "type": "string",
+            "pattern": "\\.png$"
+          },
+          "stickers": {
+            "type": "boolean",
+            "description": "true: the team's badge and stickers go on it."
+          },
+          "retired": {
+            "type": "boolean",
+            "description": "true: taken out of this version; its id stays so players who wear it get like."
+          }
+        }
+      }
+    },
     "debug": {
       "type": "boolean",
       "description": "Gives ctx.debug: a panel in developer mode."
