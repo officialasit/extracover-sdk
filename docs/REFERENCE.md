@@ -49,6 +49,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `store` | boolean | `true` gives `ctx.store`. |
 | `overlay` | boolean | `true`: `draw(canvas, dt)` every frame of a match. |
 | `overlayImages` | boolean | `true`: `canvas.image` in `draw` (needs `overlay`). Without it `canvas.image` returns `false`. |
+| `gloves` | list | Experimental, a proposal ([#38](https://github.com/officialasit/extracover-sdk/issues/38)): 1-4 new batting gloves for the player editor, each `{ id, name, shape, stickers?, left, right }`; `left` and `right` are `{ colour, normal, material }`, PNGs in `data/`. See FORMAT.md, "New batting gloves". |
 | `gameSounds` | boolean | `true` gives `ctx.sound`. |
 | `files` | boolean | `true` gives `ctx.files`, a folder of the feature's own. |
 | `pictures` | boolean | `true` gives `ctx.pictures`. |

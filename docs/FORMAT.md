@@ -78,6 +78,50 @@ returns `false` and "not switched on" (draw so that the feature still reads
 well without it); `load_feature{ images = false }` tests that case.
 Without `"overlayImages": true` it returns `false` and says so.
 
+### New batting gloves
+
+**Experimental, a proposal** ([extracover-sdk#38](https://github.com/officialasit/extracover-sdk/issues/38)):
+the SDK checks it, and Extra Cover does not add the gloves yet. Its names may
+change before it does.
+
+A texture pack can only paint over one of the game's own gloves, so everyone who
+wears it changes. `"gloves"` adds new ones instead: each is its own entry in the
+player editor's glove list, under its own name, and the game's own gloves stay
+as they are. Looks only: it never changes play.
+
+```json
+"gloves": [
+  {
+    "id": "navy_classic",
+    "name": "Navy Classic",
+    "shape": 5,
+    "stickers": false,
+    "left":  { "colour": "navy-left-col.png",  "normal": "navy-nrm.png", "material": "navy-mat.png" },
+    "right": { "colour": "navy-right-col.png", "normal": "navy-nrm.png", "material": "navy-mat.png" }
+  }
+]
+```
+
+- `id`: yours, lowercase, up to 24; Extra Cover makes the glove's id in the
+  game from your feature's id and this, so two features never share one.
+- `name`: what the player editor lists, up to 24 characters.
+- `shape`: the number of one of the game's own gloves. Yours wears its model,
+  so no new model is needed; a player still wearing your glove after your
+  feature is gone wears that one instead.
+- `stickers`: `true` lets the game put its own stickers (a team's, a maker's)
+  on it too. Default `false`: only your design.
+- `left`, `right`: a texture of each kind for each hand, PNGs in `data/`. The
+  same file may serve both hands (a normal map usually can). Paint each hand's
+  colour map the right way round for that hand: logos on one shared texture show
+  mirrored on the other hand.
+- Each texture is 256, 512 or 1024 pixels wide and as tall, or half as tall.
+  Glove textures have room of their own in `data/` (16 MB together) beside the
+  1 MB for everything else, and are not in `ctx.data`.
+- Look at your gloves in the player editor and in a match with the game's own
+  light: the normal and material maps of the stock shape may carry marks of
+  their own (an embossed logo, a glossy label) that your colour map does not
+  hide. Paint your own normal and material maps when they do.
+
 ### Remembering things
 
 With `"store": true`, `ctx.store` keeps up to 64 values between sessions:
