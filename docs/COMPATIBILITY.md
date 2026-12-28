@@ -54,6 +54,7 @@ instead of loading it.
 | `ctx.players` | Experimental | read as ExtraCam's cameras read the players in game |
 | `input`: keyboard keys | Experimental | |
 | `gameSounds` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
+| `models` / `ctx.models.path`, and `"on": "pitch"` | Experimental | not yet seen in a match |
 | `writes` / `ctx.game.set` | Experimental | |
 | Hooks with `runsIn: "anywhere"`, `ctx.offline` | Stable | in the menus, before and after a match |
 | `runsIn: "anywhere"` for a whole feature | Stable | in a match and in the nets |

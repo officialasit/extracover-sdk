@@ -628,7 +628,7 @@ try {
       fs.writeFileSync(path.join(pModel, 'data', 'guides.glb'), M.strips([[0.8, 8.8, 0.9, 10]]));
       setModels({ stage: 'stage.glb', guides: { file: 'guides.glb', on: 'pitch', matches: 'limited-overs' } });
       fs.writeFileSync(path.join(pModel, 'src', 'feature.lua'), 'local M = {}\nlocal m, d\nfunction M.setup(ctx) m, d = ctx.models, ctx.data end\nfunction M.api() return m, d end\nreturn M\n');
-      fs.writeFileSync(path.join(pModel, 'test', 'feature_test.lua'), 'test("own model", function()\n  local f = load_feature{}\n  local m = f.module.api()\n  expect_eq(m.path("stage"), "ecmodels/p-model/models/stage.model")\n  local p, why = m.path("guides")\n  expect_eq(p, nil) expect(why:find("on the pitch", 1, true))\n  expect_eq((m.path("other")), nil)\nend)\n');
+      fs.writeFileSync(path.join(pModel, 'test', 'feature_test.lua'), 'test("own model", function()\n  local f = load_feature{}\n  local m = f.module.api()\n  expect_eq(m.path("stage"), "ecmodels/p-model/models/stage.model")\n  local p, why = m.path("guides")\n  expect_eq(p, nil) expect(why:find("on the pitch", 1, true))\n  expect_eq((m.path("other")), nil) expect_eq((m.path(nil)), nil)\nend)\n');
       const tm = cli('test', pModel), cm2 = cli('check', pModel);
       ok(tm.status === 0 && /1 passed, 0 failed/.test(tm.stdout), `ctx.models.path in tests (${tm.stdout.trim().split('\n').slice(-2).join(' | ')} ${tm.stderr})`);
       ok(cm2.status === 0 && /its own models: stage; guides \(on the pitch\)/.test(cm2.stdout) && /stage: 3\.00 × 0\.40 × 2\.00 m/.test(cm2.stdout), `check reads each model and notes its size (${(cm2.stdout + cm2.stderr).trim().split('\n').slice(-6).join(' | ')})`);

@@ -173,6 +173,8 @@ Say so in your submission rather than working round it:
 - Change a game module or config table (`tune` reaches only presentation
   data), or anything in the game's data archives.
 - Bring more than 60 seconds of its own sounds (32 at most), or change the game's sound banks and their curves.
+- Bring 3D models that move or bend (players, kit), or animation clips. Still
+  models are fine: [Your own 3D models](FORMAT.md#your-own-3d-models).
 - Change the native engine or the game's executable.
 - Load or install other mods.
 - Ship several features in one pack, or share code or state with another

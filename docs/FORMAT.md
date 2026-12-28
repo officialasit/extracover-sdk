@@ -25,6 +25,7 @@ code, [examples/](../examples/).
 | `store` | no | `true` gives your code `ctx.store`, a few values kept between sessions (see *Remembering things*). |
 | `overlay` | no | `true` lets your code draw on screen (see *Drawing on screen*). |
 | `overlayImages` | no | `true` lets `draw` show pictures with `canvas.image` (needs `overlay`). |
+| `models` | no | 1-8 of your own 3D models (see *Your own 3D models*). |
 | `gameSounds` | no | `true` gives your code `ctx.sound`, to play the game's own sounds (see *Playing the game's sounds*). |
 
 ### Drawing on screen
@@ -424,6 +425,68 @@ sounds together. Extra Cover turns it into the game's own format
 (stereo, 44.1 kHz) at install; `ec-feature check` makes the same conversion
 and refuses a file it could not use. Keep it short and not too loud: the
 review listens to every one.
+
+### Your own 3D models
+
+A feature can bring up to 8 still 3D models: `.glb` files in `data/`, named in
+`feature.json`:
+
+```json
+"models": {
+  "stage": "stage.glb",
+  "guides": { "file": "guides.glb", "on": "pitch", "matches": "limited-overs" }
+}
+```
+
+Extra Cover builds each one into the game as a new file when the player
+installs the feature. None of the game's own models change, and removing the
+feature takes them out.
+
+**A model you place** (`stage` above) shows only where the game asks a Lua
+function which model to load. Hook that function and answer
+`ctx.models.path("stage")`. For the props of cutscenes it is `getPropPath` in
+`design/cutscenes/cutscene_props.lua`, whose last argument names the prop:
+`trophyPodium` is the stage and `customTrophy` the trophy.
+
+```json
+{
+  "file": "design/cutscenes/cutscene_props.lua",
+  "anchors": [{ "line": "function getPropPath(", "count": 1 }],
+  "hooks": [{ "target": "getPropPath", "when": "after", "call": "postfix", "event": "prop" }]
+}
+```
+
+```lua
+function M.postfix(name, results, self, matchState, matchEntity, prop)
+	if name == "prop" and prop == "trophyPodium" then
+		return "replace", ctx.models.path("stage")
+	end
+end
+```
+
+(`ctx` is the one `setup(ctx)` gave you.) Answer only for the prop you mean, so
+every other one stays the game's. The scene puts your model where its own would
+be, so build it to the same size, around the same origin.
+
+**A model with `"on": "pitch"`** needs no hook: Extra Cover lays it on every
+ground as it loads, with the game's own crease lines. X is across the pitch, Z
+runs along it, 0 is the middle of the pitch, and each middle stump is 10.06 m
+from it. Keep it flat (within 2 cm of Y = 0), and inside 5 m across and 15 m along.
+`"matches": "limited-overs"` leaves it out of matches without those creases,
+such as Tests. It has no path.
+
+Export from Blender as **glTF Binary (.glb)** with *Normals* and *UVs* on, in
+metres, Y up. Limits, checked by `ec-feature check`:
+
+- 4 MB a file, 60,000 vertices, 100,000 triangles, 4 materials, 50 m long;
+- PNG pictures up to 1024 pixels a side: colour, normal, and metal/roughness;
+- 48 MB in the game for one feature's models, and 96 MB for all installed
+  features together. Pictures take most of it.
+
+There is no animation, skin or Draco compression. A `.glb` named in `models` is
+not in `ctx.data` and does not count toward its 1 MB. Bring only your own work
+or work you may share: the review opens every one, and refuses real sponsors,
+trophies and logos used without leave.
 
 ### Settings players can change
 

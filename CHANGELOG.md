@@ -9,6 +9,12 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **Your own 3D models** (experimental): `models` in `feature.json` brings still
+  models from `.glb` files, such as a podium stage or a trophy, and
+  `ctx.models.path` answers a hook with one. `"on": "pitch"` paints lines on the
+  pitch with no hook. Needs the next Extra Cover. The `.glb` reader follows an
+  idea by justmanas.
+  [Your own 3D models](docs/FORMAT.md#your-own-3d-models).
 - **More hooks in one feature:** up to 18 game files (was 12) and 32 line hooks
   (was 16). A feature that goes past the old numbers needs the next Extra Cover;
   an older one asks the player to update.

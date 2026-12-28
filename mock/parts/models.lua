@@ -4,7 +4,7 @@
 return function(m)
 	m.ctx.models = {
 		path = function(name)
-			local at = type(name) == "string" and m.ownModels[name]
+			local at = m.ownModels[type(name) == "string" and name or ""]
 			if at then return at end
 			if at == false then return nil, name .. " is painted on the pitch by Extra Cover: it has no path" end
 			return nil, "not one of this feature's models"
