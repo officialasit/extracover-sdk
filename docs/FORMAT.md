@@ -25,6 +25,10 @@ code, [examples/](../examples/).
 | `store` | no | `true` gives your code `ctx.store`, a few values kept between sessions (see *Remembering things*). |
 | `overlay` | no | `true` lets your code draw on screen (see *Drawing on screen*). |
 | `overlayImages` | no | `true` lets `draw` show pictures with `canvas.image` (needs `overlay`). |
+| `textures` | no | 1-128 of your own pictures, drawn by name (see *Your own pictures*). |
+| `sounds` | no | 1-32 of your own sounds (see *Your own sounds*). |
+| `moreSounds` | no | `true` for up to 150 of them (needs `sounds`). |
+| `soundVolume` | no | `true` to play your own sounds at a volume (needs `sounds`). |
 | `models` | no | 1-8 of your own 3D models (see *Your own 3D models*). |
 | `gameSounds` | no | `true` gives your code `ctx.sound`, to play the game's own sounds (see *Playing the game's sounds*). |
 
@@ -52,7 +56,8 @@ keep `canvas`. A feature that only draws needs no hooks: set `file` to
 runs one frame and returns what was drawn.
 
 With `"overlayImages": true` in feature.json (beside `"overlay": true`), pictures
-too, 16 a frame: one of the game's own UI textures by its name in the
+too, 16 a frame (48 with `textures`): one of your own by its name in
+`textures` (see *Your own pictures*), one of the game's own UI textures by its name in the
 game's `uitextures` table (`intermediatelua/convant/uitextures.lua` in
 `game/lua`, the names before `= { texture = ... }`), or a picture your
 feature made with `ctx.pictures`:
@@ -415,7 +420,7 @@ they never clash with the game's. Extra Cover adds each one to the game's own
 sound data as a new sound, and no game sound is replaced. So:
 
 - own sounds play **in matches** (the match's sound system plays them);
-- all installed features together can have 4 minutes of sound in the game; past
+- all installed features together can have 10 minutes of sound in the game; past
   that an install is refused, naming the features that have them;
 - a WAV named in `sounds` is not in `ctx.data`, and does not count toward its 1 MB.
 
@@ -425,6 +430,68 @@ sounds together. Extra Cover turns it into the game's own format
 (stereo, 44.1 kHz) at install; `ec-feature check` makes the same conversion
 and refuses a file it could not use. Keep it short and not too loud: the
 review listens to every one.
+
+**More of them.** `"moreSounds": true` raises the limits to 150 sounds, 300
+seconds and 32 MB for the feature; one sound is still up to 30 seconds. Use mono
+at 22 or 32 kHz for speech: it is plenty, and a third of the size.
+
+**Volume.** With `"soundVolume": true` you choose how loud each of your own
+sounds plays:
+
+```lua
+ctx.sound.play("whoosh", { volume = 0.5 })   -- above 0, up to 1 (as recorded)
+if not ctx.sound.anyPlaying() then ctx.sound.play("next_line") end
+```
+
+A volume is set as the sound starts and does not change while it plays. It is
+rounded to the nearest of seven steps (1, 0.71, 0.5, 0.35, 0.25, 0.13 and 0.06).
+It works on your own sounds only: with one of the game's names `play` returns
+`false` and the reason. `anyPlaying()` is true while any feature's own sound
+plays, yours or another's, so that two do not talk over each other. In tests
+`f.volumes()` lists the volumes.
+
+Both need the next Extra Cover; an older one asks the player to update.
+
+### Your own pictures
+
+A feature can bring up to 128 pictures: `.png` files in `data/`, named in
+`feature.json`:
+
+```json
+"overlay": true,
+"overlayImages": true,
+"textures": { "smith": "smith.png", "badge": "badge.png" }
+```
+
+Draw one by its name, with nothing to load or free first:
+
+```lua
+canvas.image("smith", 60, 800, 256, 256)
+```
+
+Extra Cover turns each into a picture file of the game's own kind when the player
+installs the feature, as a new file: none of the game's pictures change, and
+removing the feature takes them out. The game loads one only while it is shown,
+so a set of player portraits costs nothing until you draw it. A feature with
+`textures` can draw 48 pictures a frame in place of 16.
+
+- PNG, up to 1024 pixels a side. Make it about the size you draw it at (1920 x 1080
+  screen): larger only costs memory.
+- 16 MB of files, and 16,777,216 pixels in all: sixteen of 1024 x 1024, 64 of
+  512 x 512, or all 128 at 256 x 256 with room to spare.
+- 192 MB in the game for all installed features together; past that an install
+  is refused, naming the features that have them.
+- A name in `textures` comes before a game picture of the same name. Its `.png`
+  is not in `ctx.data`, and does not count toward its 1 MB or 64 files.
+
+`ctx.textures.path("smith")` gives the picture's path in the game, for a
+`postfix` hook on a game function that answers which picture to load.
+
+Use `ctx.data.image` and `ctx.pictures` when your code makes or changes the
+pixels, or for a picture in a screen edit. Bring only your own work or
+work you may share: the review opens every one, and refuses real sponsors, club
+badges and photos of players used without leave. Needs the next Extra Cover; an
+older one asks the player to update.
 
 ### Your own 3D models
 
@@ -480,7 +547,7 @@ such as Tests. It has no path.
 Export from Blender as **glTF Binary (.glb)** with *Normals* and *UVs* on, in
 metres, Y up. Limits, checked by `ec-feature check`:
 
-- 4 MB a file, and 12 MB together with the feature's own sounds;
+- 4 MB a file, and 12 MB together;
 - 60,000 vertices, 100,000 triangles, 4 materials, 50 m long;
 - PNG pictures up to 1024 pixels a side: colour, normal, and metal/roughness;
 - 48 MB in the game for one feature's models, and 96 MB for all installed

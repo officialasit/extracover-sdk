@@ -105,9 +105,10 @@ use = use
 ---@field inspect fun(value: any, label?: string): boolean, string?  The value as Lua text in the feature's log (label 1-40 of letters, digits, _ . -; default "value"), written again only when it changes; `ec-feature fixture` makes test data of it. Developer mode only.
 
 ---@class ExtraCoverSound
----@field play fun(name: string): boolean, string?  false and a reason if it did not ask (bad name, too many, the player not running yet).
+---@field play fun(name: string, opts?: { volume?: number }): boolean, string?  false and a reason if it did not ask (bad name, too many, the player not running yet). volume (above 0, up to 1): one of your own sounds, with "soundVolume": true.
 ---@field stop fun(name?: string, fade?: number): boolean, string?  Stops the copies your feature started (nil: all of yours), fading over fade seconds (0-5, default 0.3). Never the game's own.
 ---@field isPlaying fun(name: string): boolean  Any copy of that sound, the game's included.
+---@field anyPlaying? fun(): boolean, string?  Whether any feature's own sound is playing now (with "soundVolume": true).
 
 ---Sets a property hooks.json "props" added to one of the game's view models,
 ---on a view model the game passed your code. The value is converted to the
@@ -182,4 +183,4 @@ use = use
 ---@field height number  1080
 ---@field box fun(x: number, y: number, w: number, h: number, colour?: number[]): boolean  A filled rectangle.
 ---@field text fun(x: number, y: number, text: any, opts?: { size?: {{TEXT_SIZES}}, align?: "left"|"centre"|"right", width?: number, colour?: number[] }): boolean  One line (120 characters), vertically centred on y + half its height.
----@field image fun(src: string|ExtraCoverPicture, x: number, y: number, w: number, h: number, opts?: { alpha?: number, crop?: number[], colour?: number[] }): boolean, string?  A game UI texture by name, or a ready picture of yours, at w x h (16 a frame); crop { u0, v0, u1, v1 } (0-1) draws one cell of it, colour { r, g, b } tints it. Returns false on an Extra Cover from before images were switched on.
+---@field image fun(src: string|ExtraCoverPicture, x: number, y: number, w: number, h: number, opts?: { alpha?: number, crop?: number[], colour?: number[] }): boolean, string?  One of your "textures" or a game UI texture by name, or a ready picture of yours, at w x h (16 a frame, 48 with "textures"); crop { u0, v0, u1, v1 } (0-1) draws one cell of it, colour { r, g, b } tints it. Returns false on an Extra Cover from before images were switched on.

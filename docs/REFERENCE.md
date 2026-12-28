@@ -13,7 +13,7 @@ hooks.json          where it runs: game files, hooks, game events
 ui.json             optional: edits to the game's XAML (at most 1 MB)
 src/feature.lua     the feature: one Lua module (plain text)
 src/<name>.lua      optional modules, loaded with use("name") (up to 32; 1 MB of Lua in all)
-data/<name>         optional data files the pack brings, read with ctx.data (up to 64, 1048576 bytes in all beside its sounds)
+data/<name>         optional data files the pack brings, read with ctx.data (up to 64, 1048576 bytes in all beside its sounds, models and `textures` pictures)
 test/*_test.lua     tests, run by `ec-feature test`
 test/preview.lua    optional scenes for `ec-feature preview`: scene(name, fn) returns the loaded feature (overlay); screen(name, [file,] fn) returns a screen's values (ui.json)
 cover.png           optional cover picture (at most 768 KB)
@@ -60,6 +60,9 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `match` | boolean | `true` gives `ctx.match.get()`, a plain copy of the score, the target and the players. |
 | `input` | list | 1-12 keys, buttons or sticks the feature reads during matches: keyboard `a`-`z`, `0`-`9`, `F1`-`F12`; pad `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad-up`, `dpad-down`, `dpad-left`, `dpad-right` (never `start`, the game's pause); sticks `ljoy-x`, `ljoy-y`, `rjoy-x`, `rjoy-y` (values only, no presses). `l2` and `r2` are presses and a pressure. Gives `onInput(name)`, `onInputRelease(name)`, `ctx.input.down(name)` and `ctx.input.axis(name)`. |
 | `sounds` | object | 1-32 of your own sounds, name → a `.wav` in `data/` (name `^[a-z][a-z0-9_]{0,23}$`, not `sfx…`). Played with `ctx.sound.play(name)` in matches. WAV: 8-32 bit or float, mono/stereo, 8-96 kHz, up to 30 s and 8 MB each, 60 s together. |
+| `moreSounds` | boolean | `true`: up to 150 of your own sounds, 300 s and 33554432 bytes together (needs `sounds`). |
+| `soundVolume` | boolean | `true`: `ctx.sound.play(name, { volume = 0.5 })` for your own sounds, and `ctx.sound.anyPlaying()` (needs `sounds`). |
+| `textures` | object | 1-128 of your own pictures, name → a `.png` in `data/` (name `^[a-z][a-z0-9_]{0,23}$`). Up to 1024 pixels a side, 16777216 bytes of files, 16777216 pixels in all. `canvas.image(name, ...)` draws one (needs `overlayImages`); `ctx.textures.path(name)` gives the path a hook answers, or `nil` and why. See [Your own pictures](FORMAT.md#your-own-pictures). |
 | `models` | object | 1-8 of your own still 3D models, name → a `.glb` in `data/`, or `{ "file", "on": "pitch", "matches": "all" or "limited-overs" }` for lines on the pitch (name `^[a-z][a-z0-9_]{0,23}$`). `ctx.models.path(name)` gives the path a hook answers, or `nil` and why. Up to 4 MB, 60,000 vertices, 100,000 triangles and 4 materials each. See [Your own 3D models](FORMAT.md#your-own-3d-models). |
 | `fast` | boolean | `true` keeps your code compiled by LuaJIT's JIT. Only for heavy loops (pixels, big tables): Extra Cover cannot stop a runaway loop in compiled code, so the review checks every loop is bounded. See Time. |
 
@@ -105,7 +108,7 @@ Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI e
 | | Rule |
 |---|---|
 | `src/<name>.lua` | Names `^[a-z][a-z0-9_]{0,31}$`, at most 32 besides `feature.lua`, 1 MB of Lua in all. Each must compile on its own. `use("name")` runs it once, the first time, and returns what it returned (`true` for nothing). Nothing else may be in `src/`. |
-| `data/<name>` | Names `^[a-z0-9][a-z0-9_-]{0,47}(\.[a-z0-9]{1,8})?$`, never a Windows device name (`con`, `nul`, `com1`...). At most 64 files, 1048576 bytes in all; the files named in `sounds` and `models` share 12582912 bytes of their own and are not in `ctx.data`. Plain files only. |
+| `data/<name>` | Names `^[a-z0-9][a-z0-9_-]{0,47}(\.[a-z0-9]{1,8})?$`, never a Windows device name (`con`, `nul`, `com1`...). At most 64 files, 1048576 bytes in all. The files named in `sounds` (12582912 bytes, 33554432 with `moreSounds`), `models` (12582912 bytes) and `textures` (16777216 bytes) have room of their own and are not in `ctx.data`; the 64 leave out `models`, `textures` and, with `moreSounds`, `sounds`. Plain files only. |
 
 `build` writes what the feature uses into the pack (`needs`), so an Extra Cover too old for it says "needs a newer Extra Cover".
 
@@ -264,7 +267,7 @@ always gives the game's own behaviour.
 | `ctx.input.axis(name)` | Only with `input`. A stick's position (`ljoy-x` ... `rjoy-y`, -1 to 1) or a trigger (`l2`, `r2`: 0 or 1, never in between), as of the last frame; 0 for a name `input` does not list. |
 | `ctx.debug.set(key, value)`, `.clear(key)`, `.note(text)`, `.show(on)`, `.on()` | Only with `"debug": true`. Rows (16, key 24 and value 80 characters) and the last 5 notes in Extra Cover's debug panel (left edge, from y 300 so your own top-left drawing stays clear), under its own rows (state, errors, time). Drawn only while developer mode is on; otherwise the calls do nothing. |
 | `ctx.debug.inspect(value, label)` | Only with `"debug": true`, in developer mode, and nil on an Extra Cover older than inspect (guard it: `if ctx.debug.inspect then ... end`). The value as Lua text in the feature's log (6 levels, 100 entries a table, 6000 characters; functions and game objects as `nil` with a comment), under `label` (1-40 of letters, digits, `_ . -`; default `value`, at most 64 labels). Written again only when it changes. `ec-feature fixture` turns it into `test/fixtures.lua`. Returns false and a reason when not written. |
-| Own sounds | With `sounds` in feature.json, `play`, `stop` and `isPlaying` take your own names too. They play in matches, beside the game's sounds (none is replaced); up to 32 in a feature, 30 s each and 60 s together. Without `"gameSounds": true`, the game's own names are refused. |
+| Own sounds | With `sounds` in feature.json, `play`, `stop` and `isPlaying` take your own names too. They play in matches, beside the game's sounds (none is replaced); up to 32 in a feature, 30 s each and 60 s together (150 and 300 s with `"moreSounds": true`). With `"soundVolume": true`, `play(name, { volume = 0.5 })` (above 0, up to 1) plays one of yours quieter, and `anyPlaying()` says whether any feature's own sound is playing now. Without `"gameSounds": true`, the game's own names are refused. |
 | `ctx.now()` | Seconds (a real-time clock), for timing where a hook gives no `dt`. |
 | `ctx.offline(matchInData)` | true for an ordinary offline match (not online, co-op, ranked, nets, a tutorial or training), by the same test Extra Cover uses for every offline feature. For a hook with `runsIn: "anywhere"` handed the match data. In tests too: it needs a `gameMode` that is one of the plain offline modes (its name, such as `"Career"` or `"Casual"`). |
 | `ctx.game.set(obj, field, value)` | Only with `writes`. Sets one of the listed fields on a game object. Values: nil, true/false, finite numbers, text up to 4096, or a plain table of those up to 2 levels and 64 entries (copied). Put back at the feature's reset, when it switches off, and when an offline-only feature leaves an ordinary offline match, unless the game changed it since. Returns `true`, or `false` and a reason. |
@@ -325,7 +328,7 @@ each 0 to 1 (missing parts are 1). Numbers out of range are clamped.
 |---|---|
 | `canvas.box(x, y, w, h, colour)` | A filled rectangle. At most 64 a frame. |
 | `canvas.text(x, y, text, opts)` | One line, at most 120 characters (control characters become spaces), at most 32 a frame. `opts`: `size` `"small"` (default, a line 28 high), `"medium"` (38), `"large"` (44), `"xlarge"` (64) or `"huge"` (100), `align` `"left"` (default), `"centre"` or `"right"` within `width` (default 600, at most 1920), `colour`. |
-| `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is the name of one of the game's UI textures (in its `uitextures` table) or a picture from `ctx.pictures`: the handle itself, not its `.picture`, once its `state` is `"ready"`. At most 16 a frame. `opts.alpha` 0-1; `opts.crop` `{ u0, v0, u1, v1 }` (each 0-1, `u0 < u1`, `v0 < v1`) draws that cell of the picture, a bad one draws nothing and returns `false` with a reason; `opts.colour` `{ r, g, b }` tints it. Returns `false` and a reason for any other `src`. An older Extra Cover returns `false`, "not switched on". |
+| `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is a name in your `textures`, the name of one of the game's UI textures (in its `uitextures` table) or a picture from `ctx.pictures`: the handle itself, not its `.picture`, once its `state` is `"ready"`. At most 16 a frame, 48 with `textures`. `opts.alpha` 0-1; `opts.crop` `{ u0, v0, u1, v1 }` (each 0-1, `u0 < u1`, `v0 < v1`) draws that cell of the picture, a bad one draws nothing and returns `false` with a reason; `opts.colour` `{ r, g, b }` tints it. Returns `false` and a reason for any other `src`. An older Extra Cover returns `false`, "not switched on". |
 | `canvas.width`, `canvas.height` | 1920, 1080. |
 
 Each call returns `false` past the cap. What is not drawn in a frame is not
@@ -404,6 +407,7 @@ shown. Outside `draw` the canvas does nothing.
 | `f.stored()` | A copy of the store. |
 | `f.draw(dt)` | One frame of `draw`; returns `{ boxes = {...}, texts = {...}, images = {...} }` as drawn (an image has `texture` (a name) or `picture`, and `x`, `y`, `w`, `h`, `alpha`) (needs `"overlay": true`). |
 | `f.sounds()` | The sounds asked for, in order (needs `"gameSounds": true`). Time moves with the `dt` passed to `f.update`. |
+| `f.volumes()` | The volume each of those was played at, in the same order (1 unless you gave one). |
 | `f.inspected(label)` | What `ctx.debug.inspect` wrote: the latest text for `label`, or with no label every `{ label, text }` in order. (In tests `inspect` always writes; in the game only in developer mode.) |
 | `f.setSettings(values)` | The player saves settings while the game runs: each value must fit its control (an error here; left out in the game). `ctx.settings` changes and `onSettings` runs at the next reset. |
 | `f.menu(values)` | The player changes settings on your pause menu page (with `menu`): each value must fit its control; `ctx.settings` changes and `onSettings` runs at once, for each value. Text and colours are errors: players change those in Extra Cover. |

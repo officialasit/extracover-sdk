@@ -81,7 +81,8 @@ port's `DESIGN.md`.
 | Reads a stick's position **during a match** (how far a trigger is pressed cannot be read) | `input` (`ljoy-x` ... `rjoy-y`) + `ctx.input.axis` |
 | Shows the players' faces | the game's own portraits, rendered at run time (`imports` + `ctx.pictures`) |
 | Plays the game's own sounds | `"gameSounds": true`, `ctx.sound.play` |
-| Up to 32 sounds of its own (WAV, up to 30 s each, 60 s together) | `sounds` |
+| Sounds of its own (WAV, up to 30 s each): 32 and 60 s together, or 150 and 300 s | `sounds`, `moreSounds`; `soundVolume` to choose how loud |
+| Many pictures of its own (player portraits, badges, card art) | `textures` (up to 128 PNGs), `canvas.image(name, ...)` |
 | Its own trophy, stage or other still 3D model, where a game function answers which model to load | `models` (a .glb), `ctx.models.path` and a `postfix` hook |
 | Its own lines or markings on the pitch | `models` with `"on": "pitch"`, no hook |
 | Settings the player can change | `controls` (a panel in Extra Cover, live during a match) |
@@ -122,7 +123,7 @@ yours.
 | Adds a model that moves or bends (a player, kit, helmet or gloves), or swaps a model the game loads without asking a Lua function | not yet | `models` are still models, and nothing of the game's is replaced |
 | Adds new animation clips, particle effects or videos to the game's data | not yet | features ship code and small data |
 | Edits animation banks, the game's motion name list, or sound banks (volume curves; new sounds go in `sounds`) | not yet | these live in the game's data archives |
-| Brings more than 60 s of sounds of its own, or one longer than 30 s (music, full commentary) | not yet | the limit of own sounds |
+| Brings more than 300 s of sounds of its own, or one longer than 30 s (music, full commentary) | not yet | the limit of own sounds |
 | Changes an engine budget (a buffer or pool size) | not yet | it is gameplay config |
 | Changes gameplay config or a game module's table (pitch, physics, AI values) | never, for files that also apply online | `tune` reaches presentation data only |
 | Adds rows to a list the game reads (a new scene, a new effect row, a new menu entry), with no game function that hands the list out | not yet | features cannot write into game modules; if a function you can hook returns the entry, a `postfix` may do it (check first) |
@@ -177,10 +178,11 @@ grep -nE 'io\.|os\.|require|dofile|loadstring|loadfile|load\(|getfenv|setfenv|_G
 | Hooks in all | 48, and 32 line hooks |
 | Own Lua (`src/`) | `feature.lua` + 32 modules, 1 MB |
 | Data files (`data/`) | 64 files, 1 MB |
-| Pictures in `data/` (PNG) | 512 x 512 each, 524,288 pixels in all (about two 512 x 512 pictures) |
+| Pictures by name (`textures`, PNG) | 128, 1024 x 1024 each, 16,777,216 pixels and 16 MB in all |
+| Pictures read as pixels (`ctx.data.image`, PNG) | 512 x 512 each, 524,288 pixels in all (about two 512 x 512 pictures) |
 | Screen edits (`ui.json`) | 128 edits, 16 files, 512 KB |
-| Own sounds | 32, 30 s each, 60 s together |
-| Overlay a frame | 64 boxes, 32 lines of text, 16 pictures |
+| Own sounds | 32, 30 s each, 60 s together; 150 and 300 s with `moreSounds` |
+| Overlay a frame | 64 boxes, 32 lines of text, 16 pictures (48 with `textures`) |
 | Keys, buttons and sticks | 12 |
 | Time | 1 s a call; heavy per-frame work needs `"fast": true` and bounded loops |
 
