@@ -78,8 +78,8 @@ try {
   const hooksN = (n, cls) => Array(n).fill(0).map((_, i) => ({ target: `${cls}.f${i}`, when: 'after', call: 'update' }));
   ok(!compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(47, 'C') }] }).problems.length, 'forty-eight hooks across all the files');
   ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(48, 'C') }] }).problems.some((p) => /48 hooks in all/.test(p)), 'but not forty-nine');
-  ok(!compose(F, { ...MORE, more: Array(11).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.length, 'twelve game files in all');
-  ok(compose(F, { ...MORE, more: Array(12).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.some((p) => /at most 11/.test(p)), 'at most eleven more files');
+  ok(!compose(F, { ...MORE, more: Array(17).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.length, 'eighteen game files in all');
+  ok(compose(F, { ...MORE, more: Array(18).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.some((p) => /at most 17/.test(p)), 'at most seventeen more files');
   const { EVENT_FILE } = require('../lib/format.js');
   const EV = { file: EVENT_FILE, hooks: [], events: ['BowlingStartEvent', 'BoundaryCrossEvent'] };
   ok(!compose(F, EV).problems.length && compose(F, EV).recipe.events.length === 2, 'an events-only feature composes');
@@ -2514,6 +2514,18 @@ try {
   {
     ok(!compose({ ...F, settings: Object.fromEntries(Array(32).fill(0).map((_, i) => ['s' + i, i])) }, H).problems.length
       && compose({ ...F, settings: Object.fromEntries(Array(33).fill(0).map((_, i) => ['s' + i, i])) }, H).problems.some((p) => /settings/.test(p) && /32/.test(p)), '32 settings, not 33');
+    // more game files and line hooks than an older Extra Cover takes: allowed, and said in "needs"
+    const files = (n) => Array(n).fill(0).map((_, i) => ({ file: 'a/f' + i + '.lua', anchors: [], hooks: [{ target: 'A.b', when: 'after', call: 'update' }] }));
+    const lines = (n) => Array(n).fill(0).map((_, i) => ({ target: 'A.b', side: 'after', at: 'x' + i + ' = 1', event: 'e' + i, locals: [] }));
+    const needs = (h) => { const r = compose(F, { ...H, ...h }); return r.problems.length ? r.problems.join('; ') : r.recipe.needs.includes('more-hooks'); };
+    ok(needs({ alsoFiles: files(11) }) === false && needs({ lines: lines(16) }) === false, '12 game files or 16 line hooks need nothing new');
+    ok(needs({ alsoFiles: files(12) }) === true && needs({ alsoFiles: files(17) }) === true && needs({ lines: lines(17) }) === true && needs({ lines: lines(32) }) === true, `up to 18 files and 32 line hooks, for a newer Extra Cover (${needs({ lines: lines(32) })})`);
+    ok(/at most 17/.test(needs({ alsoFiles: files(18) })) && /1-32 line hooks/.test(needs({ lines: lines(33) })), 'and no more');
+    // a game file that begins with a byte order mark: its first line counts
+    const Stock = require('../lib/stock.js'), Ln = require('../lib/lines.js');
+    const marked = '\uFEFFfunction Aide.show(arg_1_0)\n\targ_1_0.on = true\nend\n';
+    ok(Stock.definitions(marked, 'Aide.show') === 1 && Stock.definitions('\uFEFFfunction show()\nend\n', 'show') === 1, 'a function on line 1 of a file with a byte order mark is found');
+    ok(!Ln.place(marked.split('\n'), { target: 'Aide.show', side: 'after', at: 'arg_1_0.on = true', event: 'e', locals: [] }).error, 'and a line hook inside it is placed');
     ok(lint('local x = rawget(helper, "io")\nreturn {}').length === 1 && lint("local x = rawget(helper, 'LOADED')\nreturn {}").length === 1 && !lint('local x = rawget(helper, "score")\nreturn {}').length, 'rawget is no way round the blocked names');
     const { readInside } = require('../lib/cli/files.js');
     const home = path.join(tmp, 'inside'), away = path.join(tmp, 'outside');

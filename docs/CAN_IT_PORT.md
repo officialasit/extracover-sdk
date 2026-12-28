@@ -170,8 +170,8 @@ grep -nE 'io\.|os\.|require|dofile|loadstring|loadfile|load\(|getfenv|setfenv|_G
 
 | Limit | Value |
 |---|---|
-| Game Lua files a feature hooks | 12 |
-| Hooks in all | 48, of them 16 line hooks |
+| Game Lua files a feature hooks | 18 |
+| Hooks in all | 48, and 32 line hooks |
 | Own Lua (`src/`) | `feature.lua` + 32 modules, 1 MB |
 | Data files (`data/`) | 64 files, 1 MB |
 | Pictures in `data/` (PNG) | 512 x 512 each, 524,288 pixels in all (about two 512 x 512 pictures) |

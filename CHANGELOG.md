@@ -7,6 +7,18 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **More hooks in one feature:** up to 18 game files (was 12) and 32 line hooks
+  (was 16). A feature that goes past the old numbers needs the next Extra Cover;
+  an older one asks the player to update.
+
+### Fixed
+
+- A game function defined on the first line of its file could not be hooked when
+  the file begins with a byte order mark (`partymember_aide.lua` is one). `check`
+  finds it now. Installing such a feature needs the next Extra Cover.
+
 ## [0.4.0-beta.1] - 2026-12-23
 
 ### Added

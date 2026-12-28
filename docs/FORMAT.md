@@ -528,8 +528,8 @@ file system and frees every picture at the feature's reset.
 | `file` | yes | One game Lua file, as its path in the game's gameplay scripts: `a-z`, `0-9`, `_` and `/`, ending `.lua`, at most 120 characters. |
 | `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line or part of one, up to 160 characters; it is found anywhere in the file, so a long signature needs only its distinctive start); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
 | `hooks` | yes | 1–48 hooks, below (may be empty, or left out, when the file has line hooks). |
-| `lines` | no | 1–16 line hooks: calls to your code at one line **inside** a game function (see *Line hooks*). |
-| `alsoFiles` | no | Up to 11 further game files (12 in all), each `{ "file", "anchors", "hooks", "lines" }` with the same rules. Each file appears once, and all files together hold at most 48 hooks and 16 line hooks. |
+| `lines` | no | 1–32 line hooks: calls to your code at one line **inside** a game function (see *Line hooks*). |
+| `alsoFiles` | no | Up to 17 further game files (18 in all), each `{ "file", "anchors", "hooks", "lines" }` with the same rules. Each file appears once, and all files together hold at most 48 hooks and 32 line hooks. |
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
 | `props` | no | Up to 8 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
 
