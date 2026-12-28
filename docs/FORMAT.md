@@ -478,7 +478,8 @@ such as Tests. It has no path.
 Export from Blender as **glTF Binary (.glb)** with *Normals* and *UVs* on, in
 metres, Y up. Limits, checked by `ec-feature check`:
 
-- 4 MB a file, 60,000 vertices, 100,000 triangles, 4 materials, 50 m long;
+- 4 MB a file, and 12 MB together with the feature's own sounds;
+- 60,000 vertices, 100,000 triangles, 4 materials, 50 m long;
 - PNG pictures up to 1024 pixels a side: colour, normal, and metal/roughness;
 - 48 MB in the game for one feature's models, and 96 MB for all installed
   features together. Pictures take most of it.
