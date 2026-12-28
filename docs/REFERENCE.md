@@ -60,6 +60,7 @@ LuaJIT is found on `PATH` or through `EC_LUAJIT`. With `game/` there, `check` te
 | `match` | boolean | `true` gives `ctx.match.get()`, a plain copy of the score, the target and the players. |
 | `input` | list | 1-12 keys, buttons or sticks the feature reads during matches: keyboard `a`-`z`, `0`-`9`, `F1`-`F12`; pad `cross`, `circle`, `square`, `triangle`, `l1`, `r1`, `l2`, `r2`, `l3`, `r3`, `dpad-up`, `dpad-down`, `dpad-left`, `dpad-right` (never `start`, the game's pause); sticks `ljoy-x`, `ljoy-y`, `rjoy-x`, `rjoy-y` (values only, no presses). `l2` and `r2` are presses and a pressure. Gives `onInput(name)`, `onInputRelease(name)`, `ctx.input.down(name)` and `ctx.input.axis(name)`. |
 | `sounds` | object | 1-32 of your own sounds, name → a `.wav` in `data/` (name `^[a-z][a-z0-9_]{0,23}$`, not `sfx…`). Played with `ctx.sound.play(name)` in matches. WAV: 8-32 bit or float, mono/stereo, 8-96 kHz, up to 30 s and 8 MB each, 60 s together. |
+| `models` | object | 1-8 of your own still 3D models, name → a `.glb` in `data/`, or `{ "file", "on": "pitch", "matches": "all" or "limited-overs" }` for lines on the pitch (name `^[a-z][a-z0-9_]{0,23}$`). `ctx.models.path(name)` gives the path a hook answers, or `nil` and why. Up to 4 MB, 60,000 vertices, 100,000 triangles and 4 materials each. See [Your own 3D models](FORMAT.md#your-own-3d-models). |
 | `fast` | boolean | `true` keeps your code compiled by LuaJIT's JIT. Only for heavy loops (pixels, big tables): Extra Cover cannot stop a runaway loop in compiled code, so the review checks every loop is bounded. See Time. |
 
 ### Controls
@@ -88,8 +89,8 @@ schemas give names, types and limits; `ec-feature check` still has the final wor
 | `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
 | `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, or part of one (found anywhere in the file), 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
 | `hooks` | array | 1-48 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `gameSounds` is `true`, or `file` is a `props` file. |
-| `lines` | array | Optional, 1-16 line hooks (below). A file with line hooks may have `hooks: []` or none. |
-| `alsoFiles` | array | Optional, at most 11 further `{ "file", "anchors", "hooks", "lines" }` (12 game files in all), same rules. Each file once. 48 hooks and 16 line hooks in all files together. |
+| `lines` | array | Optional, 1-32 line hooks (below). A file with line hooks may have `hooks: []` or none. |
+| `alsoFiles` | array | Optional, at most 17 further `{ "file", "anchors", "hooks", "lines" }` (18 game files in all), same rules. Each file once. 48 hooks and 32 line hooks in all files together. |
 | `moments` | array | Optional, 1-16 match moments, each once: `toss`, `innings`, `ball`, `release`, `shot`, `noBall`, `wide`, `appeal`, `boundary`, `wicket`, `ballDead`, `over`, `newBatter`, `bowlerChange`, `replay`, `matchEnd`. Gives `onMoment(name, info)`: `info` says what happened (below, "What a moment says"). FORMAT.md, "Match moments". |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
 | `writes` | array | Optional, 1-16 game field names `^[A-Za-z_][A-Za-z0-9_]{0,47}$` that `ctx.game.set` may change. Never a name starting `__`, a Lua keyword, a blocked name or `setmetatable`. Gives `ctx.game`. |
@@ -104,7 +105,7 @@ Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI e
 | | Rule |
 |---|---|
 | `src/<name>.lua` | Names `^[a-z][a-z0-9_]{0,31}$`, at most 32 besides `feature.lua`, 1 MB of Lua in all. Each must compile on its own. `use("name")` runs it once, the first time, and returns what it returned (`true` for nothing). Nothing else may be in `src/`. |
-| `data/<name>` | Names `^[a-z0-9][a-z0-9_-]{0,47}(\.[a-z0-9]{1,8})?$`, never a Windows device name (`con`, `nul`, `com1`...). At most 64 files, 1048576 bytes in all; the files named in `sounds` have 12582912 bytes of their own and are not in `ctx.data`. Plain files only. |
+| `data/<name>` | Names `^[a-z0-9][a-z0-9_-]{0,47}(\.[a-z0-9]{1,8})?$`, never a Windows device name (`con`, `nul`, `com1`...). At most 64 files, 1048576 bytes in all; the files named in `sounds` and `models` share 12582912 bytes of their own and are not in `ctx.data`. Plain files only. |
 
 `build` writes what the feature uses into the pack (`needs`), so an Extra Cover too old for it says "needs a newer Extra Cover".
 

@@ -598,7 +598,7 @@ local function load_feature(opts)
 	-- live), and what to put back at a reset or a switch-off.
 	local ballDead, mayAct, undos = true, function() return true end, {}
 	local shared = {
-		ctx = ctx, f = f,
+		ctx = ctx, f = f, ownModels = cfg.ownModels or {},
 		now = function() return now end,
 		mayAct = function() return mayAct() end,
 		on = function() return not off end,

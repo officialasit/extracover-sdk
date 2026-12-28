@@ -50,7 +50,7 @@ publish.
 ## 3. Choose where it runs
 
 This feature runs from functions in one of the game's Lua files (a feature
-can use up to twelve). Get your own copy of the game's scripts first (Extra
+can use up to eighteen). Get your own copy of the game's scripts first (Extra
 Cover installed, and opened once so it found your game):
 
 ```sh

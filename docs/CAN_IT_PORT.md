@@ -82,6 +82,8 @@ port's `DESIGN.md`.
 | Shows the players' faces | the game's own portraits, rendered at run time (`imports` + `ctx.pictures`) |
 | Plays the game's own sounds | `"gameSounds": true`, `ctx.sound.play` |
 | Up to 32 sounds of its own (WAV, up to 30 s each, 60 s together) | `sounds` |
+| Its own trophy, stage or other still 3D model, where a game function answers which model to load | `models` (a .glb), `ctx.models.path` and a `postfix` hook |
+| Its own lines or markings on the pitch | `models` with `"on": "pitch"`, no hook |
 | Settings the player can change | `controls` (a panel in Extra Cover, live during a match) |
 | Remembers things between matches | `store`, or `files` for larger records (keys of your own, such as a competition's id, keep records apart) |
 | A table, text or small file it ships | `data/` + `ctx.data.read`, PNG pictures with `ctx.data.image` |
@@ -117,7 +119,8 @@ yours.
 |---|---|---|
 | Shows screens, menus or flows of its own **outside a match** (an auction room, a draft board, a career hub), or draws or reads buttons in the menus | not yet | the overlay and `input` work only during a match; outside one a feature can only put values into the game's existing screens |
 | Adds a new screen or view of its own (a new XAML file), list properties or commands on a screen | not yet | screen edits change the game's own screens only |
-| Adds new models, new animation clips, new particle effects or videos to the game's data | not yet | features ship code and small data; new assets are planned as resources Extra Cover builds at install |
+| Adds a model that moves or bends (a player, kit, helmet or gloves), or swaps a model the game loads without asking a Lua function | not yet | `models` are still models, and nothing of the game's is replaced |
+| Adds new animation clips, particle effects or videos to the game's data | not yet | features ship code and small data |
 | Edits animation banks, the game's motion name list, or sound banks (volume curves; new sounds go in `sounds`) | not yet | these live in the game's data archives |
 | Brings more than 60 s of sounds of its own, or one longer than 30 s (music, full commentary) | not yet | the limit of own sounds |
 | Changes an engine budget (a buffer or pool size) | not yet | it is gameplay config |
@@ -170,8 +173,8 @@ grep -nE 'io\.|os\.|require|dofile|loadstring|loadfile|load\(|getfenv|setfenv|_G
 
 | Limit | Value |
 |---|---|
-| Game Lua files a feature hooks | 12 |
-| Hooks in all | 48, of them 16 line hooks |
+| Game Lua files a feature hooks | 18 |
+| Hooks in all | 48, and 32 line hooks |
 | Own Lua (`src/`) | `feature.lua` + 32 modules, 1 MB |
 | Data files (`data/`) | 64 files, 1 MB |
 | Pictures in `data/` (PNG) | 512 x 512 each, 524,288 pixels in all (about two 512 x 512 pictures) |

@@ -90,6 +90,7 @@ and `ec-feature docs <topic>` (camera, crowd) lists the parts about a topic.
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
 | Play one of the game's own sounds | `"gameSounds": true`, `ctx.sound.play(name)` | pitch-wind-note |
+| Bring its own 3D model (a trophy, a stage), or lines on the pitch | `models` in feature.json (a .glb in `data/`); a hook answers `ctx.models.path(name)`, or `"on": "pitch"` with no hook | docs/FORMAT.md, *Your own 3D models* |
 | Play sounds of its own, or replace one of the game's | `sounds` in feature.json (WAVs in `data/`), `ctx.sound.play(name)`; a `prefix` answering `"skip"` on the function that plays the game's | boundary-bells |
 | Your settings in the game's pause menu | `"menu": "Title"` beside `controls`: Extra Cover builds the page; `onSettings` can then come mid-match; tests use `f.menu` | chase-card |
 | Slow motion between balls | `"time": true`, `ctx.time.slow(factor, seconds)` (offline only; Extra Cover puts the speed back); tests use `f.speed` / `f.ballDead` | six-celebration |
