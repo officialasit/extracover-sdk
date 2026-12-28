@@ -15,6 +15,18 @@ All notable changes to the Extra Cover SDK. The format follows
   pitch with no hook. Needs the next Extra Cover. The `.glb` reader follows an
   idea by justmanas.
   [Your own 3D models](docs/FORMAT.md#your-own-3d-models).
+- **Your own pictures, by name** (experimental): `textures` in `feature.json`
+  brings up to 128 PNGs of up to 1024 x 1024, such as player portraits, and
+  `canvas.image("name", ...)` draws one with nothing to load or free. 48 a frame
+  in place of 16. Needs the next Extra Cover.
+  [Your own pictures](docs/FORMAT.md#your-own-pictures).
+- **More of your own sounds** (experimental): `"moreSounds": true` allows 150
+  sounds and 300 seconds in one feature (was 32 and 60). Needs the next Extra Cover.
+- **Volume for your own sounds** (experimental): with `"soundVolume": true`,
+  `ctx.sound.play(name, { volume = 0.5 })`, and `ctx.sound.anyPlaying()` so that
+  two features' sounds do not talk over each other. `f.volumes()` in tests.
+  Needs the next Extra Cover.
+  [Your own sounds](docs/FORMAT.md#your-own-sounds).
 - **More hooks in one feature:** up to 18 game files (was 12) and 32 line hooks
   (was 16). A feature that goes past the old numbers needs the next Extra Cover;
   an older one asks the player to update.

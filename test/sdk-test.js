@@ -592,6 +592,48 @@ try {
     const cb = cli('check', pO);
     ok(cb.status !== 0 && /data\/whoosh\.wav: cannot be used as a sound: it is not a WAV file/.test(cb.stdout + cb.stderr), 'check refuses a WAV Extra Cover could not use');
 
+    // moreSounds: 150 of them, 300 s; soundVolume: play at a volume, anyPlaying
+    const put = (extra) => fs.writeFileSync(path.join(pO, 'feature.json'), JSON.stringify({ ...fjO, ...extra }));
+    const lots = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`s${i}`, `s${i}.wav`]));
+    fs.rmSync(path.join(pO, 'data', 'whoosh.wav'));
+    for (const f of Object.values(lots)) fs.writeFileSync(path.join(pO, 'data', f), f === 's0.wav' || f === 's1.wav' || f === 's2.wav' ? second : tone);
+    put({ sounds: lots, moreSounds: true, soundVolume: true });
+    fs.writeFileSync(path.join(pO, 'test', 'feature_test.lua'), 'test("volume", function()\n  local f = load_feature{}\n  local s = f.module.api()\n  expect_eq(s.anyPlaying(), false)\n  expect(s.play("s149", { volume = 0.5 })) expect(s.play("s3"))\n  expect_eq(f.volumes()[1], 0.5) expect_eq(f.volumes()[2], 1)\n  expect(s.anyPlaying())\n  s.stop("s149") s.stop("s3") expect_eq(s.anyPlaying(), false)\n  local yes, why = s.play("s1", { volume = 2 })\n  expect_eq(yes, false) expect(why:find("up to 1", 1, true))\nend)\n');
+    const tv = cli('test', pO), cv = cli('check', pO);
+    ok(tv.status === 0 && /1 passed, 0 failed/.test(tv.stdout), `a volume and anyPlaying in tests (${tv.stdout.trim().split('\n').slice(-3).join(' | ')} ${tv.stderr})`);
+    ok(cv.status === 0, `check accepts 150 sounds, 87 s together, with moreSounds (${(cv.stdout + cv.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+    put({ sounds: lots });
+    const cw = cli('check', pO);
+    ok(cw.status !== 0 && /moreSounds/.test(cw.stdout + cw.stderr), 'without it, it says how to have more');
+    put({ moreSounds: true });
+    ok(cli('check', pO).status !== 0, 'moreSounds needs sounds');
+    for (const f of Object.values(lots)) fs.rmSync(path.join(pO, 'data', f));
+
+    // own pictures in the game's format: checked, drawn by name in tests and in the preview, and a pack of its own format when large
+    {
+      const M = require('./make-glb.js'), pT = path.join(tmp, 'pTex');
+      cli('init', 'p-tex', pT, '--hooks');
+      fs.mkdirSync(path.join(pT, 'data'), { recursive: true });
+      const fjT = JSON.parse(fs.readFileSync(path.join(pT, 'feature.json'), 'utf8')), set = (v) => fs.writeFileSync(path.join(pT, 'feature.json'), JSON.stringify({ ...fjT, overlay: true, overlayImages: true, ...v }));
+      const pics = Object.fromEntries(Array.from({ length: 70 }, (_, i) => [`face_${i}`, `f${i}.png`])), small = M.png(6, 5, () => [200, 40, 0, 255]);
+      for (const f of Object.values(pics)) fs.writeFileSync(path.join(pT, 'data', f), small);
+      fs.writeFileSync(path.join(pT, 'data', 'f0.png'), M.png(700, 900, (x) => [x & 255, 0, 0, 255]));
+      set({ textures: pics });
+      fs.writeFileSync(path.join(pT, 'src', 'feature.lua'), 'local M = { n = 0 }\nlocal t, d\nfunction M.setup(ctx) t, d = ctx.textures, ctx.data end\nfunction M.api() return t, d end\nfunction M.draw(c)\n  M.n = 0\n  for i = 0, 59 do if c.image("face_" .. i, 20 * i, 100, 64, 64) then M.n = M.n + 1 end end\nend\nreturn M\n');
+      fs.writeFileSync(path.join(pT, 'test', 'feature_test.lua'), 'test("own pictures", function()\n  local f = load_feature{}\n  local t = f.module.api()\n  expect_eq(t.path("face_0"), "ectextures/p-tex/face_0.texture")\n  local p, why = t.path("nope")\n  expect_eq(p, nil) expect(why:find("not one of", 1, true))\n  f.draw(0.016)\n  expect_eq(f.module.n, 48)\nend)\n');
+      const tt = cli('test', pT), ct = cli('check', pT), pv = cli('preview', pT);
+      ok(tt.status === 0 && /1 passed, 0 failed/.test(tt.stdout), `textures.path and 48 drawn in tests (${tt.stdout.trim().split('\n').slice(-3).join(' | ')} ${tt.stderr})`);
+      ok(ct.status === 0 && /its own pictures: face_0/.test(ct.stdout), `check accepts 70 pictures, one 700 x 900 (${(ct.stdout + ct.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+      ok(pv.status === 0 && !/not known|no such|missing/i.test(pv.stdout), `preview draws them (${(pv.stdout + pv.stderr).trim().split('\n').slice(-4).join(' | ')})`);
+      fs.writeFileSync(path.join(pT, 'data', 'f0.png'), M.png(1025, 8, () => [0, 0, 0, 255]));
+      const cx = cli('check', pT);
+      ok(cx.status !== 0 && /f0\.png.*1024/.test(cx.stdout + cx.stderr), 'one over 1024 a side is refused');
+      fs.writeFileSync(path.join(pT, 'data', 'f0.png'), 'no');
+      ok(cli('check', pT).status !== 0, 'and one that is no picture');
+      set({ textures: { a: 'none.png' } });
+      ok(/a must name a \.png in data\//.test(((r) => r.stdout + r.stderr)(cli('check', pT))), 'a picture names a file in data/');
+    }
+
     // own 3D models: a .glb in data/, read as Extra Cover reads it
     {
       const M = require('./make-glb.js'), Glb = require('../lib/glb.js');

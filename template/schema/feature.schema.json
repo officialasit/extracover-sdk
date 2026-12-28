@@ -181,10 +181,14 @@
       "type": "boolean",
       "description": "Gives ctx.files: a folder of the feature's own."
     },
+    "moreSounds": {
+      "type": "boolean",
+      "description": "Up to 150 of your own sounds (300 s and 32 MB together) in place of 32 (60 s and 12 MB)."
+    },
     "sounds": {
       "type": "object",
       "minProperties": 1,
-      "maxProperties": 32,
+      "maxProperties": 150,
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9_]{0,23}$"
       },
@@ -192,7 +196,11 @@
         "type": "string",
         "pattern": "\\.wav$"
       },
-      "description": "Your own sounds: name → a .wav in data/ (up to 30 s each, 60 s together)."
+      "description": "Your own sounds: name → a .wav in data/ (up to 30 s each, 60 s together; 300 s with \"moreSounds\")."
+    },
+    "soundVolume": {
+      "type": "boolean",
+      "description": "ctx.sound.play(name, { volume = 0.5 }) for your own sounds, and ctx.sound.anyPlaying()."
     },
     "models": {
       "type": "object",
@@ -233,6 +241,19 @@
         ]
       },
       "description": "Its own 3D models: name → a .glb in data/, or { \"file\", \"on\": \"pitch\", \"matches\": \"limited-overs\" } for lines Extra Cover paints on the pitch."
+    },
+    "textures": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 128,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,23}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "\\.png$"
+      },
+      "description": "Your own pictures: name → a .png in data/ (up to 1024 pixels a side), for canvas.image(\"name\", ...) with \"overlayImages\": true."
     },
     "debug": {
       "type": "boolean",

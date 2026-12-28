@@ -160,24 +160,31 @@ local function load_feature(opts)
 	end
 	-- ctx.sound, with Extra Cover's checks: a plain sound name, at most 8 a
 	-- second. Time here moves only with the dt you pass f.update. What it would
-	-- play: f.sounds(); what is still playing of its own: f.playing() (a sound
+	-- play: f.sounds(), each at the volume in f.volumes(); what is still playing of its own: f.playing() (a sound
 	-- plays until stopped, until f.finishSound(name), or until a reset). The
 	-- game's own sounds for isPlaying: f.gameSound(name, true/false). (In the
 	-- game a name it does not know plays nothing.)
-	local now, sounds, own, gameSounds, stops = 0, {}, {}, {}, {}
+	local now, sounds, volumes, own, gameSounds, stops = 0, {}, {}, {}, {}, {}
 	local function soundName(name) return type(name) == "string" and #name <= 48 and name:match("^%a[%w_]*$") ~= nil end
 	local ownSounds = cfg.ownSounds or {}
 	if cfg.gameSounds or next(ownSounds) then
 		local window, count = -1, 0
 		ctx.sound = {
 			-- the game's own names ("sound": true) or the feature's own ("sounds"); own sounds play in matches
-			play = function(name)
+			play = function(name, opts)
 				if not soundName(name) then return false, "a sound is one of the game's sound names, or one of the feature's own" end
 				if not cfg.gameSounds and not ownSounds[name] then return false, name .. " is not one of this feature's sounds" end
+				local volume = type(opts) == "table" and opts.volume or nil
+				if volume ~= nil then
+					if not cfg.soundVolume then return false, 'a volume needs "soundVolume": true in feature.json' end
+					if not ownSounds[name] then return false, "a volume is for the feature's own sounds" end
+					if type(volume) ~= "number" or not (volume > 0 and volume <= 1) then return false, "a volume is above 0 and up to 1" end
+				end
 				if now - window >= 1 then window, count = now, 0 end
 				if count >= 8 then return false, "at most 8 sounds a second" end
 				count = count + 1
 				sounds[#sounds + 1] = name
+				volumes[#volumes + 1] = volume or 1
 				if #own >= 32 then table.remove(own, 1) end
 				own[#own + 1] = name
 				return true
@@ -195,6 +202,12 @@ local function load_feature(opts)
 				if not soundName(name) then return false end
 				if gameSounds[name] then return true end
 				for _, n in ipairs(own) do if n == name then return true end end
+				return false
+			end,
+			-- any feature's own sound: here, this one's
+			anyPlaying = function()
+				if not cfg.soundVolume then return false, 'anyPlaying needs "soundVolume": true in feature.json' end
+				for _, n in ipairs(own) do if ownSounds[n] then return true end end
 				return false
 			end,
 		}
@@ -556,6 +569,7 @@ local function load_feature(opts)
 	end
 	function f.pictures() local working = 0 for _ in pairs(jobs) do working = working + 1 end return { alive = nAlive, working = working } end
 	function f.files() local out = {} for k, v in pairs(owned) do out[k] = v end return out end
+	function f.volumes() local out = {} for i, v in ipairs(volumes) do out[i] = v end return out end
 	function f.sounds() local out = {} for i, v in ipairs(sounds) do out[i] = v end return out end
 	-- what the debug panel would show: { shown, rows = { {key, value}, ... }, notes = { ... } }
 	function f.debug()
@@ -598,7 +612,7 @@ local function load_feature(opts)
 	-- live), and what to put back at a reset or a switch-off.
 	local ballDead, mayAct, undos = true, function() return true end, {}
 	local shared = {
-		ctx = ctx, f = f, ownModels = cfg.ownModels or {},
+		ctx = ctx, f = f, ownModels = cfg.ownModels or {}, ownTextures = cfg.ownTextures or {},
 		now = function() return now end,
 		mayAct = function() return mayAct() end,
 		on = function() return not off end,
@@ -893,7 +907,7 @@ local function load_feature(opts)
 	-- f.draw(dt): calls draw(canvas, dt) as each frame does and returns what it
 	-- drew: { boxes = { {x, y, w, h, colour}, ... }, texts = { {x, y, text, size, align, width, colour}, ... },
 	-- images = { {texture or picture, x, y, w, h, alpha, crop, colour}, ... } }, with Extra Cover's caps (64 boxes,
-	-- 32 texts, 120 characters, 16 images) and clamping.
+	-- 32 texts, 120 characters, 16 images, 48 with "textures") and clamping.
 	-- The canvas does nothing outside draw(), as in the game.
 	local frame
 	local function n(v, lo, hi, d) v = tonumber(v) if not v or v ~= v then return d end if v < lo then return lo end if v > hi then return hi end return v end
@@ -919,7 +933,8 @@ local function load_feature(opts)
 	end
 	-- canvas.image(src, x, y, w, h, opts): a name from the game's UI textures
 	-- (the mock cannot know which names the game has: any plain name draws) or
-	-- one of this feature's ready pictures; 16 a frame. On in Extra Cover
+	-- one of this feature's ready pictures, or the name of one of its own
+	-- "textures"; 16 a frame, 48 with "textures". On in Extra Cover
 	-- since it was seen in game (2026-12-13); load_feature{ images = false }
 	-- draws as an older Extra Cover does, where it returns false.
 	local imagesOn = opts.images ~= false
@@ -927,11 +942,11 @@ local function load_feature(opts)
 		if not frame then return false end
 		if not cfg.imagesWanted then return false, 'feature.json has no "overlayImages": true' end
 		if not imagesOn then return false, "images on the overlay are not switched on in this Extra Cover" end
-		if #frame.images >= 16 then return false end
+		if #frame.images >= (next(cfg.ownTextures or {}) and 48 or 16) then return false end
 		local entry
 		if type(src) == "string" then
 			if #src > 80 or not src:match("^[%a_][%w_]*$") then return false, "not the name of one of the game's UI textures" end
-			entry = { texture = src }
+			entry = { texture = src, own = (cfg.ownTextures or {})[src] ~= nil or nil }
 		else
 			if not (type(src) == "table" and alive[src]) then return false, "not a ready picture of this feature's: pass the handle from ctx.pictures.fromPixels itself (not its .picture), once its state is \"ready\"" end
 			entry = { picture = src }
