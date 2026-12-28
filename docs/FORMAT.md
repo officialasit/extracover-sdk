@@ -446,7 +446,9 @@ feature takes them out.
 function which model to load. Hook that function and answer
 `ctx.models.path("stage")`. For the props of cutscenes it is `getPropPath` in
 `design/cutscenes/cutscene_props.lua`, whose last argument names the prop:
-`trophyPodium` is the stage and `customTrophy` the trophy.
+`trophyPodium` is the stage and `customTrophy` the trophy. Seen in real
+matches: a coin of our own at the toss (`props/coin/models/coin.model`) and
+lines on the pitch. A stage or trophy in a final is still to be seen.
 
 ```json
 {
