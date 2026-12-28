@@ -592,6 +592,53 @@ try {
     const cb = cli('check', pO);
     ok(cb.status !== 0 && /data\/whoosh\.wav: cannot be used as a sound: it is not a WAV file/.test(cb.stdout + cb.stderr), 'check refuses a WAV Extra Cover could not use');
 
+    // own 3D models: a .glb in data/, read as Extra Cover reads it
+    {
+      const M = require('./make-glb.js'), Glb = require('../lib/glb.js');
+      const red = M.png(8, 8, () => [255, 0, 0, 255]);
+      const g = Glb.read(M.box(2, 1, 4, { picture: red, node: { translation: [0, 0.5, 0], rotation: [0, Math.SQRT1_2, 0, Math.SQRT1_2] } }));
+      ok(g.vertices === 20 && g.triangles === 10 && g.size.map((v) => v.toFixed(2)).join() === '4.00,1.00,2.00' && g.min[1].toFixed(2) === '0.50' && g.materials[0].images.color.width === 8, 'a model is read with its place, size and picture');
+      const facing = (m) => { const p = m.parts[0], at = (i) => [...p.positions.subarray(i * 3, i * 3 + 3)], [A, B, C] = [0, 1, 2].map((k) => at(p.indices[k]));
+        const u = B.map((v, i) => v - A[i]), w = C.map((v, i) => v - A[i]), n = [...p.normals.subarray(p.indices[0] * 3, p.indices[0] * 3 + 3)];
+        return (u[1] * w[2] - u[2] * w[1]) * n[0] + (u[2] * w[0] - u[0] * w[2]) * n[1] + (u[0] * w[1] - u[1] * w[0]) * n[2]; };
+      ok(facing(g) > 0 && facing(Glb.read(M.box(1, 1, 1, { node: { scale: [-1, 1, 1] } }))) > 0, 'its faces still look outwards, mirrored or not');
+      const why = (buf, on) => { try { Glb.read(buf, { on }); return 'read'; } catch (err) { return err instanceof Glb.GlbError ? err.message : `CRASH ${err.stack}`; } };
+      const cases = [
+        [M.box(1, 1, 1, { change: (d) => { d.accessors[0].byteOffset = -4; } }), /outside its data/], [M.box(1, 1, 1, { change: (d) => { d.accessors[3].count = 1e9; } }), /triangles/],
+        [M.box(1, 1, 1, { change: (d) => { d.accessors[1].count = 4; } }), /one normal for each/], [M.box(1, 1, 1, { change: (d) => { d.nodes[0].children = [0]; } }), /goes round/],
+        [M.box(1, 1, 1, { change: (d) => { d.nodes[0].skin = 0; } }), /bones/], [M.box(1, 1, 1, { change: (d) => { d.extensionsRequired = ['KHR_draco_mesh_compression']; } }), /glTF extension/],
+        [M.box(1, 1, 1, { change: (d) => { d.buffers[0].uri = 'file:///c:/x.bin'; } }), /inside the file/], [M.box(1, 1, 1, { picture: red, change: (d) => { d.images[0] = { uri: 'http://x/y.png' }; } }), /inside the file/],
+        [M.box(1, 1, 1, { picture: M.png(6, 8, () => [0, 0, 0, 255]) }), /each side must be/], [M.box(1, 1, 1, { material: { alphaMode: 'BLEND' } }), /see-through/],
+        [M.box(90, 1, 1), /at most 50 m/], [M.box(1, 1, 1, { node: { scale: [0, 1, 1] } }), /no size/], [Buffer.from('not a model at all, no'), /not a binary glTF/],
+        [M.box(1, 1, 1), /lies flat/, 'pitch'], [M.strips([[7, 0, 8, 1]]), /within/, 'pitch'], [M.strips([[0.8, 8.8, 0.9, 10]]), /^read$/, 'pitch'],
+      ];
+      const off = cases.map(([b, re, on]) => [why(b, on), re]).filter(([m, re]) => !re.test(m));
+      ok(!off.length, `every damaged or unusable model is refused in plain words (${off.map(([m, re]) => `${re}: ${m}`).join(' | ')})`);
+      // any damaged byte: refused or read, never a crash
+      const good = M.box(1, 1, 1, { picture: red }), crash = [];
+      for (let i = 0; i < 1500; i++) { const b = Buffer.from(good); for (let k = 0; k < 3; k++) b[(i * 7919 + k * 104729) % b.length] = (i * 31 + k * 97) & 255; const m = why(b); if (/^CRASH/.test(m)) crash.push(m); }
+      ok(!crash.length, `a damaged model never crashes the reader (${crash.slice(0, 1).join('')})`);
+
+      const pModel = path.join(tmp, 'pModel');
+      cli('init', 'p-model', pModel, '--hooks');
+      fs.mkdirSync(path.join(pModel, 'data'), { recursive: true });
+      const fjM = JSON.parse(fs.readFileSync(path.join(pModel, 'feature.json'), 'utf8'));
+      const setModels = (models) => fs.writeFileSync(path.join(pModel, 'feature.json'), JSON.stringify({ ...fjM, models }));
+      fs.writeFileSync(path.join(pModel, 'data', 'stage.glb'), M.box(3, 0.4, 2, { picture: red }));
+      fs.writeFileSync(path.join(pModel, 'data', 'guides.glb'), M.strips([[0.8, 8.8, 0.9, 10]]));
+      setModels({ stage: 'stage.glb', guides: { file: 'guides.glb', on: 'pitch', matches: 'limited-overs' } });
+      fs.writeFileSync(path.join(pModel, 'src', 'feature.lua'), 'local M = {}\nlocal m, d\nfunction M.setup(ctx) m, d = ctx.models, ctx.data end\nfunction M.api() return m, d end\nreturn M\n');
+      fs.writeFileSync(path.join(pModel, 'test', 'feature_test.lua'), 'test("own model", function()\n  local f = load_feature{}\n  local m = f.module.api()\n  expect_eq(m.path("stage"), "ecmodels/p-model/models/stage.model")\n  local p, why = m.path("guides")\n  expect_eq(p, nil) expect(why:find("on the pitch", 1, true))\n  expect_eq((m.path("other")), nil)\nend)\n');
+      const tm = cli('test', pModel), cm2 = cli('check', pModel);
+      ok(tm.status === 0 && /1 passed, 0 failed/.test(tm.stdout), `ctx.models.path in tests (${tm.stdout.trim().split('\n').slice(-2).join(' | ')} ${tm.stderr})`);
+      ok(cm2.status === 0 && /its own models: stage; guides \(on the pitch\)/.test(cm2.stdout) && /stage: 3\.00 × 0\.40 × 2\.00 m/.test(cm2.stdout), `check reads each model and notes its size (${(cm2.stdout + cm2.stderr).trim().split('\n').slice(-6).join(' | ')})`);
+      setModels({ stage: 'none.glb' });
+      ok(/stage must name a \.glb in data\//.test(cli('check', pModel).stdout + cli('check', pModel).stderr), 'a model names a file in data/');
+      setModels({ stage: { file: 'stage.glb', on: 'pitch' } });
+      const cp = cli('check', pModel);
+      ok(cp.status !== 0 && /data\/stage\.glb: cannot be used as a model: a pitch marking lies flat/.test(cp.stdout + cp.stderr), 'and a marking on the pitch is flat');
+    }
+
     // the debug panel: rows, notes and their limits in tests
     const pD = path.join(tmp, 'pD');
     cli('init', 'p-dbg', pD, '--hooks');

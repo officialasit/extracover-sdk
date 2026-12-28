@@ -194,6 +194,46 @@
       },
       "description": "Your own sounds: name → a .wav in data/ (up to 30 s each, 60 s together)."
     },
+    "models": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 8,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,23}$"
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "\\.glb$"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "on"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "pattern": "\\.glb$"
+              },
+              "on": {
+                "const": "pitch"
+              },
+              "matches": {
+                "enum": [
+                  "all",
+                  "limited-overs"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "description": "Its own 3D models: name → a .glb in data/, or { \"file\", \"on\": \"pitch\", \"matches\": \"limited-overs\" } for lines Extra Cover paints on the pitch."
+    },
     "debug": {
       "type": "boolean",
       "description": "Gives ctx.debug: a panel in developer mode."

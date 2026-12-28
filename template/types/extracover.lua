@@ -23,6 +23,7 @@
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field files? ExtraCoverFiles  Only with "files": true in feature.json.
 ---@field data? ExtraCoverData  Only with a data/ folder.
+---@field models? { path: fun(name: string): (string?, string?) }  Only with "models": the game path of one of them, for a hook that answers which model the game loads.
 ---@field debug? ExtraCoverDebug  Only with "debug": true in feature.json: a panel shown in developer mode.
 ---@field now fun(): number  Seconds (a real-time clock), for timing where a hook gives no dt. The game's own sim time stops in pauses and does not run before the toss.
 ---@field offline fun(matchInData: any): boolean  True for an ordinary offline match (not online, ranked, co-op, nets or training): ask it in a hook marked runsIn "anywhere" before changing play.
