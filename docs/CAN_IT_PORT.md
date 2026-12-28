@@ -129,7 +129,7 @@ yours.
 | Adds rows to a list the game reads (a new scene, a new effect row, a new menu entry), with no game function that hands the list out | not yet | features cannot write into game modules; if a function you can hook returns the entry, a `postfix` may do it (check first) |
 | Registers players in a squad, changes lineups or competition rosters | not yet (unproven) | there is no supported route yet: prove it with one test before building on it |
 | Stops the game from seeing a press | not yet | the game still gets every press |
-| Draws more than 64 boxes, 32 lines of text or 16 pictures a frame, or rotated pictures | not yet | the overlay's limits |
+| Draws more than 64 boxes, 32 lines of text or 16 pictures (48 with `textures`) a frame, or rotated pictures | not yet | the overlay's limits |
 | Keeps state per career save, or reacts to career events | not yet | not built |
 | Ships several features in one pack, or shares state with another feature | not yet | one feature per pack |
 | Reads or writes files outside its own folder (the game's settings, Documents, AppData) | never | `ctx.files` reaches the feature's own folder only |
