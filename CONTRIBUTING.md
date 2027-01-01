@@ -57,7 +57,8 @@ say the same from "Workflow" down: change both (the tests check it).
 
 Keep changes small, add a test for what you fix, add a line under **Unreleased**
 in [CHANGELOG.md](CHANGELOG.md), and describe the user-visible change in the pull
-request. Breaking changes follow [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md). 
+request. Breaking changes follow [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+
 ## Licence of contributions
 
 The SDK and Extra Cover share code, so a contribution must be usable in both.
