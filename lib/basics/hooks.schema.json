@@ -146,7 +146,7 @@
     },
     "hooks": {
       "type": "array",
-      "maxItems": 48,
+      "maxItems": 96,
       "items": {
         "$ref": "#/definitions/hook"
       }
@@ -161,7 +161,7 @@
     },
     "alsoFiles": {
       "type": "array",
-      "maxItems": 17,
+      "maxItems": 31,
       "description": "Further game files: 18 in all, 48 hooks and 32 line hooks together.",
       "items": {
         "type": "object",

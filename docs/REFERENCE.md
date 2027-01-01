@@ -91,9 +91,9 @@ schemas give names, types and limits; `ec-feature check` still has the final wor
 |---|---|---|
 | `file` | string | Game Lua path `^[a-z0-9_]+(/[a-z0-9_]+){0,6}\.lua$`, at most 120. |
 | `anchors` | array | Optional, at most 8 `{ "line", "count" }`: `line` one line copied from the file, or part of one (found anywhere in the file), 1-160 characters; `count` 1-64, how often it occurs, counted with the decompiler's numbered names (`var_N_M`, `arg_N_M`, `iter_N_M`) ignored. |
-| `hooks` | array | 1-48 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `gameSounds` is `true`, or `file` is a `props` file. |
+| `hooks` | array | 1-96 hooks. May be `[]` only when `file` is `listeners/vibration/vibration_listener.lua` and `events` is set, or `sim/hud/emotesdisplay_hud.lua` and `overlay` is `true`, or `app/sound/sound_mixin.lua` and `gameSounds` is `true`, or `file` is a `props` file. |
 | `lines` | array | Optional, 1-32 line hooks (below). A file with line hooks may have `hooks: []` or none. |
-| `alsoFiles` | array | Optional, at most 17 further `{ "file", "anchors", "hooks", "lines" }` (18 game files in all), same rules. Each file once. 48 hooks and 32 line hooks in all files together. |
+| `alsoFiles` | array | Optional, at most 31 further `{ "file", "anchors", "hooks", "lines" }` (32 game files in all), same rules. Each file once. 96 hooks and 32 line hooks in all files together. |
 | `moments` | array | Optional, 1-16 match moments, each once: `toss`, `innings`, `ball`, `release`, `shot`, `noBall`, `wide`, `appeal`, `boundary`, `wicket`, `ballDead`, `over`, `newBatter`, `bowlerChange`, `replay`, `matchEnd`. Gives `onMoment(name, info)`: `info` says what happened (below, "What a moment says"). FORMAT.md, "Match moments". |
 | `events` | array | Optional, 1-32 game event names `^[A-Z][A-Za-z0-9]{0,58}Event$`, each once. |
 | `writes` | array | Optional, 1-16 game field names `^[A-Za-z_][A-Za-z0-9_]{0,47}$` that `ctx.game.set` may change. Never a name starting `__`, a Lua keyword, a blocked name or `setmetatable`. Gives `ctx.game`. |
@@ -123,7 +123,7 @@ Without `hooks.json` (and `src/`), a feature with `ui.json` is made only of UI e
 | `event` | Required for `event`, `prefix`, `postfix`, `hold`; absent for `update`. `^[A-Za-z][A-Za-z0-9]{0,31}$`. |
 | `reset` | Optional `true`: call `reset()` before this hook. |
 | `optional` | Optional `true`: the feature works without this hook. If the game no longer has the function, the hook is left out and the feature still installs; and 25 errors from this hook switch off only this hook until the next reset. |
-| `runsIn` | Optional `"anywhere"`: this hook also runs outside an ordinary offline match, in menus and while a match is set up (before Extra Cover knows what kind of match it is). If the hook changes play, ask `ctx.offline(matchInData)` first. Such a hook runs in every mode, online, ranked and co-op included, and players are told so. |
+| `runsIn` | Optional `"anywhere"`: this hook also runs outside an ordinary offline match, in menus and while a match is set up (before Extra Cover knows what kind of match it is). If the hook changes play, ask `ctx.offline(matchInData)` first. Such a hook runs in every mode, online, ranked and co-op included, and players are told so. To mix the two in one feature: [FORMAT.md](FORMAT.md#looks-everywhere-play-offline-only). |
 
 The same target may be hooked once `before` and once `after`, in each file.
 
@@ -155,7 +155,7 @@ player's own XAML at install time.
 | `action` | `replace`, `before` or `after` |
 | `text` | Up to 131072 characters (128 KB); never a web or file address, network share or drive path (namespace `xmlns` values are fine); empty only for `replace` |
 
-Limits: 128 edits, 16 files, 512 KB in all. No DTD, `<!ENTITY`, `<?`, `x:Code`
+Limits: 128 edits, 24 files, 1 MB in all. No DTD, `<!ENTITY`, `<?`, `x:Code`
 or control characters. The result must be well-formed XML. Several
 features and score HUDs can change one file, as long as each changes a
 different part of it; the same part is refused. Details:

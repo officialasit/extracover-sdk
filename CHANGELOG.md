@@ -27,9 +27,14 @@ All notable changes to the Extra Cover SDK. The format follows
   two features' sounds do not talk over each other. `f.volumes()` in tests.
   Needs the next Extra Cover.
   [Your own sounds](docs/FORMAT.md#your-own-sounds).
-- **More hooks in one feature:** up to 18 game files (was 12) and 32 line hooks
-  (was 16). A feature that goes past the old numbers needs the next Extra Cover;
-  an older one asks the player to update.
+- **More hooks in one feature:** up to 32 game files (was 12), 96 hooks (was 48) and
+  32 line hooks (was 16). Past the old limits it needs the next Extra Cover.
+- **More screen edits in one feature:** `ui.json` holds 24 files and 1 MB of edits
+  (was 16 and 512 KB), and `props` 192 properties on a class (was 128). Past the
+  old limits it needs the next Extra Cover.
+- **Docs: looks everywhere, play offline only, in one feature.** How to mark the
+  hooks that may run online, and leave the rest off there.
+  [Looks everywhere, play offline only](docs/FORMAT.md#looks-everywhere-play-offline-only).
 
 ### Fixed
 

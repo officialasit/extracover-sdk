@@ -36,8 +36,8 @@ try {
   ok(compose(F, { ...H, props: [{ ...PR[0], add: { Line: 'string' } }] }).problems.some((p) => /must start with Ec/.test(p)), 'a property name starts with Ec and a capital');
   ok(compose(F, { ...H, props: [{ ...PR[0], add: { EcLine: 'table' } }] }).problems.some((p) => /"string", "bool", "number", "int" or "image"/.test(p)), 'a property type is string, bool, number, int or image');
   ok(!compose(F, { ...H, props: [{ ...PR[0], add: { EcMCXI_Portrait: 'image', EcMCXI_Runs: 'int' } }] }).problems.length, 'names may hold _ and a picture is a type');
-  ok(!compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(128).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.length, '128 properties on one class');
-  ok(compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(129).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.some((p) => /1-128 properties/.test(p)), 'not 129');
+  ok(!compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(192).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.length, '192 properties on one class');
+  ok(compose(F, { ...H, props: [{ ...PR[0], add: Object.fromEntries(Array(193).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }).problems.some((p) => /1-192 properties/.test(p)), 'not 129');
   ok(compose(F, { ...H, props: [PR[0], PR[0]] }).problems.some((p) => /listed twice/.test(p)), 'a class once');
   ok(!compose(F, { ...H, imports: ['rendering.scene.thumbnail_factory'] }).problems.length && compose(F, { ...H, imports: ['rendering.scene.thumbnail_factory'] }).recipe.needs.includes('imports'), 'imports: a game module, and a capability');
   ok(['single', 'a.io', 'a.end', 'a.B', 'core.foundation.import'].every((m) => compose(F, { ...H, imports: [m] }).problems.some((p) => /not a game module a feature may import/.test(p))) && compose(F, { ...H, imports: ['a.x', 'b.x'] }).problems.some((p) => /two modules end in/.test(p)), 'imports refuses bad names and a shared last part');
@@ -76,10 +76,10 @@ try {
   ok(!cm.problems.length && cm.recipe.alsoFiles[0].file === 'c/d.lua' && cm.recipe.alsoFiles[0].hooks[0].reset === true, 'a feature can hook more game files');
   ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], file: H.file }] }).problems.some((p) => /appears once/.test(p)), 'each file once');
   const hooksN = (n, cls) => Array(n).fill(0).map((_, i) => ({ target: `${cls}.f${i}`, when: 'after', call: 'update' }));
-  ok(!compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(47, 'C') }] }).problems.length, 'forty-eight hooks across all the files');
-  ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(48, 'C') }] }).problems.some((p) => /48 hooks in all/.test(p)), 'but not forty-nine');
-  ok(!compose(F, { ...MORE, more: Array(17).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.length, 'eighteen game files in all');
-  ok(compose(F, { ...MORE, more: Array(18).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.some((p) => /at most 17/.test(p)), 'at most seventeen more files');
+  ok(!compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(95, 'C') }] }).problems.length, '96 hooks across all the files');
+  ok(compose(F, { ...MORE, more: [{ ...MORE.more[0], hooks: hooksN(96, 'C') }] }).problems.some((p) => /96 hooks in all/.test(p)), 'but not 97');
+  ok(!compose(F, { ...MORE, more: Array(31).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.length, '32 game files in all');
+  ok(compose(F, { ...MORE, more: Array(32).fill(MORE.more[0]).map((m, i) => ({ ...m, file: `c/f${i}.lua` })) }).problems.some((p) => /at most 31/.test(p)), 'at most 31 more files');
   const { EVENT_FILE } = require('../lib/format.js');
   const EV = { file: EVENT_FILE, hooks: [], events: ['BowlingStartEvent', 'BoundaryCrossEvent'] };
   ok(!compose(F, EV).problems.length && compose(F, EV).recipe.events.length === 2, 'an events-only feature composes');
@@ -2194,7 +2194,7 @@ try {
     [{ edits: [UE('a.xaml', 'x', 'after', '')] }, /needs text/, 'nothing to add'],
     [{ edits: [UE('a.xaml', 'x', 'after', '<!DOCTYPE a>')] }, /DTD/, 'a DTD'],
     [{ edits: [UE('a.xaml', 'x', 'after', '<x:Code/>')] }, /x:Code/, 'inline code'],
-    [{ edits: Array.from({ length: 17 }, (_, i) => UE(`f${i}.xaml`, 'x', 'after', 'y')) }, /16 files/, 'more than 16 files'],
+    [{ edits: Array.from({ length: 25 }, (_, i) => UE(`f${i}.xaml`, 'x', 'after', 'y')) }, /24 files/, 'more than 24 files'],
   ]) ok(compose(F, H, ui).problems.some((p) => re.test(p)), `ui.json refused: ${why}`);
   const stockX = '\uFEFF<Grid>\r\n  <A/>\r\n  <B/>\r\n  <A/>\r\n</Grid>\r\n';
   const editX = '<Grid>\n  <A/>\n  <B Size="2"/>\n  <A/>\n  <C/>\n</Grid>\n';
@@ -2608,8 +2608,16 @@ try {
     const lines = (n) => Array(n).fill(0).map((_, i) => ({ target: 'A.b', side: 'after', at: 'x' + i + ' = 1', event: 'e' + i, locals: [] }));
     const needs = (h) => { const r = compose(F, { ...H, ...h }); return r.problems.length ? r.problems.join('; ') : r.recipe.needs.includes('more-hooks'); };
     ok(needs({ alsoFiles: files(11) }) === false && needs({ lines: lines(16) }) === false, '12 game files or 16 line hooks need nothing new');
-    ok(needs({ alsoFiles: files(12) }) === true && needs({ alsoFiles: files(17) }) === true && needs({ lines: lines(17) }) === true && needs({ lines: lines(32) }) === true, `up to 18 files and 32 line hooks, for a newer Extra Cover (${needs({ lines: lines(32) })})`);
-    ok(/at most 17/.test(needs({ alsoFiles: files(18) })) && /1-32 line hooks/.test(needs({ lines: lines(33) })), 'and no more');
+    ok(needs({ alsoFiles: files(12) }) === true && needs({ alsoFiles: files(31) }) === true && needs({ lines: lines(17) }) === true && needs({ lines: lines(32) }) === true, `up to 32 files and 32 line hooks, for a newer Extra Cover (${needs({ lines: lines(32) })})`);
+    const hooks = (n) => Array(n).fill(0).map((_, i) => ({ target: `Z.f${i}`, when: 'after', call: 'update' }));
+    ok(needs({ hooks: hooks(48) }) === false && needs({ hooks: hooks(49) }) === true && needs({ hooks: hooks(96) }) === true, 'and past 48 hooks, up to 96');
+    {
+      const ui = (n, text = 'y') => { const r = compose(F, H, { edits: Array.from({ length: n }, (_, i) => ({ file: `hud/f${i}.xaml`, find: '<A/>', action: 'after', text })) }); return r.problems.length ? r.problems.join('; ') : r.recipe.needs.includes('more-ui'); };
+      const props = (n) => { const r = compose(F, { ...H, props: [{ file: 'a/vm.lua', class: 'NVMThing', add: Object.fromEntries(Array(n).fill(0).map((_, i) => [`EcP${i}`, 'string'])) }] }); return r.problems.length ? r.problems.join('; ') : r.recipe.needs.includes('more-ui'); };
+      const k60 = 'y'.repeat(60 * 1024);
+      ok(ui(16) === false && ui(17) === true && ui(24) === true && ui(8, k60) === false && ui(9, k60) === true && ui(17, k60) === true && props(128) === false && props(129) === true, 'past 16 screen files, 512 KB of edits or 128 properties it needs more-ui');
+    }
+    ok(/at most 31/.test(needs({ alsoFiles: files(32) })) && /1-32 line hooks/.test(needs({ lines: lines(33) })), 'and no more');
     // a game file that begins with a byte order mark: its first line counts
     const Stock = require('../lib/stock.js'), Ln = require('../lib/lines.js');
     const marked = '\uFEFFfunction Aide.show(arg_1_0)\n\targ_1_0.on = true\nend\n';
