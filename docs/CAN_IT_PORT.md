@@ -79,7 +79,7 @@ port's `DESIGN.md`.
 | Reads the score, the players, the teams | `"match": true`, `ctx.match.get()` |
 | Reacts to keys, face and shoulder buttons, the D-pad, presses and releases, **during a match** | `input` + `onInput`, `onInputRelease` |
 | Reads a stick's position **during a match** (how far a trigger is pressed cannot be read) | `input` (`ljoy-x` ... `rjoy-y`) + `ctx.input.axis` |
-| Shows the players' faces | the game's own portraits, rendered at run time (`imports` + `ctx.pictures`) |
+| Shows the players' faces | `portraits`: a picture of anyone in either line-up (`ctx.portraits.get(id)`) |
 | Plays the game's own sounds | `"gameSounds": true`, `ctx.sound.play` |
 | Sounds of its own (WAV, up to 30 s each): 32 and 60 s together, or 150 and 300 s | `sounds`, `moreSounds`; `soundVolume` to choose how loud |
 | Many pictures of its own (player portraits, badges, card art) | `textures` (up to 128 PNGs), `canvas.image(name, ...)` |

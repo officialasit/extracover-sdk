@@ -42,6 +42,7 @@ instead of loading it.
 | `controls`, live settings, text and colour controls | Stable | |
 | `store`, `files`, `data`, `ctx.data.image` | Stable | |
 | `ctx.pictures`, `imports` | Stable | player portraits rendered at run time |
+| `portraits` | Experimental | both line-ups, in one match; a second match in the same session not yet seen |
 | Own sounds (`sounds`) | Stable | heard |
 | UI edits (`ui.json`), `props`, `ctx.ui` | Stable | a line of text on a pre-match screen |
 | Match moments (`moments`, `onMoment`) | Stable | all 16 |
@@ -54,7 +55,10 @@ instead of loading it.
 | `ctx.players` | Experimental | read as ExtraCam's cameras read the players in game |
 | `input`: keyboard keys | Experimental | |
 | `gameSounds` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
-| `models` / `ctx.models.path`, and `"on": "pitch"` | Experimental | not yet seen in a match |
+| `models` / `ctx.models.path`, and `"on": "pitch"` | Experimental | a coin at the toss, and lines on the pitch in a limited-overs match; a stage or trophy in a final not yet seen |
+| `heads` | Experimental | in offline matches, two in a row; not yet online, where they must not show |
+| `textures` | Experimental | 128 drawn in one match |
+| `moreSounds`, `soundVolume` | Experimental | 150 sounds played in one match; how much softer each volume step sounds is not yet judged |
 | `writes` / `ctx.game.set` | Experimental | |
 | Hooks with `runsIn: "anywhere"`, `ctx.offline` | Stable | in the menus, before and after a match |
 | `runsIn: "anywhere"` for a whole feature | Stable | in a match and in the nets |

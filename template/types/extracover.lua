@@ -19,6 +19,7 @@
 ---@field input? { down: fun(name: string): boolean, axis: fun(name: string): number }  Only with "input" in feature.json: whether one of its keys or buttons is held, and a stick's position or a trigger's pressure (-1 to 1, as of the last frame of a match).
 ---@field ui? ExtraCoverUi  Only with "props" in hooks.json.
 ---@field pictures? ExtraCoverPictures  Only with "pictures": true in feature.json.
+---@field portraits? { players: (fun(): { id: number, name?: string, side: "home"|"away" }[]|nil), get: (fun(id: number): ExtraCoverPicture|nil, string?), release: fun(portrait: ExtraCoverPicture) }  Only with "portraits": true: a picture of anyone in either line-up, for canvas.image or an image prop once its state is "ready".
 ---@field sound? ExtraCoverSound  With "gameSounds": true (the game's sounds) or "sounds" (your own) in feature.json.
 ---@field store? ExtraCoverStore  Only with "store": true in feature.json.
 ---@field files? ExtraCoverFiles  Only with "files": true in feature.json.

@@ -494,6 +494,38 @@ work you may share: the review opens every one, and refuses real sponsors, club
 badges and photos of players used without leave. Needs the next Extra Cover; an
 older one asks the player to update.
 
+### Portraits of the players
+
+`"portraits": true` gives `ctx.portraits`: a head and shoulders of each player in
+the match, drawn by the game from the player's own model, so created players and
+edited faces look as they do in play. It needs `"pictures": true`, and
+`"overlay": true` with `"overlayImages": true` to draw them yourself.
+
+```lua
+function M.draw(canvas)
+  for i, p in ipairs(ctx.portraits.players() or {}) do
+    local face = ctx.portraits.get(p.id)
+    if face and face.state == "ready" then
+      canvas.image(face, 40 + (i - 1) % 11 * 168, p.side == "home" and 200 or 560, 160, 200)
+    end
+  end
+end
+```
+
+- **Who:** everyone in both line-ups, whether on the field or not. Only during a match.
+- **When:** they are made one after another, about half a second each. Ask for the
+  ones you will show a little before you show them, and draw something else
+  until `state` is `"ready"`.
+- **How they look:** 256 x 320, in this match's kit, no cap, helmet or glasses, clear
+  around the player.
+- **How many:** 30 at once, among the 64 pictures a feature can have.
+- They all go at a reset. Ask again: `get` does it for you.
+- One that cannot be made has `state` `"failed"` and `why`. Keep a plain card for it.
+
+In tests, `f.setLineups{ { id = 4, name = "A", side = "home" } }` starts a match
+with those players, a portrait is ready at the next call, and `f.failPortrait(4)`
+makes one fail.
+
 ### Heads for players
 
 A feature can give up to 4 heads to players you name. Each starts from one of the

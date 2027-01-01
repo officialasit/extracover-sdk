@@ -9,6 +9,15 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **Three examples** for the new parts: `face-off` (portraits), `this-over` (own
+  pictures by name, and a sound at a volume) and `good-length` (lines on the pitch).
+- **Portraits of the players in the match** (experimental): with
+  `"portraits": true`, `ctx.portraits.get(id)` gives a 3D head and shoulders of
+  anyone in either line-up, on the field or not, in their own look and kit, for
+  `canvas.image` or an `image` prop. `ctx.portraits.players()` lists them, and
+  `canvas.image` draws 48 a frame. Needs the next Extra Cover. The route was first
+  shown by shadow's Match Center & Playing XI.
+  [Portraits](docs/FORMAT.md#portraits-of-the-players).
 - **Heads for players** (experimental): `heads` in `feature.json` gives players
   you name another head, made from one of the game's own: a new shape, your own
   skin pictures, or both, with no code. They show in offline matches only. `ec-feature head shape` writes the shape

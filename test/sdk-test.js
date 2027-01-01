@@ -634,6 +634,21 @@ try {
       ok(/a must name a \.png in data\//.test(((r) => r.stdout + r.stderr)(cli('check', pT))), 'a picture names a file in data/');
     }
 
+    // portraits: asked for by id, ready at the next call, 48 drawn a frame, gone at a reset
+    {
+      const pP = path.join(tmp, 'pPor');
+      cli('init', 'p-por', pP, '--hooks');
+      const fjP = JSON.parse(fs.readFileSync(path.join(pP, 'feature.json'), 'utf8')), set = (v) => fs.writeFileSync(path.join(pP, 'feature.json'), JSON.stringify({ ...fjP, overlay: true, overlayImages: true, portraits: true, ...v }));
+      set({});
+      ok(/"pictures": true/.test(((r) => r.stdout + r.stderr)(cli('check', pP))), 'portraits needs pictures');
+      set({ pictures: true });
+      fs.writeFileSync(path.join(pP, 'src', 'feature.lua'), 'local M = { n = 0 }\nlocal por\nfunction M.setup(ctx) por = ctx.portraits end\nfunction M.api() return por end\nfunction M.draw(c)\n  M.n = 0\n  for i, p in ipairs(por.players() or {}) do local h = por.get(p.id) if h and h.state == "ready" and c.image(h, 20 * i, 100, 64, 80) then M.n = M.n + 1 end end\nend\nreturn M\n');
+      fs.writeFileSync(path.join(pP, 'test', 'feature_test.lua'), 'test("another match", function()\n  local f = load_feature{}\n  local por = f.module.api()\n  f.setLineups{ { id = 1, name = "A", side = "home" } }\n  local old = por.get(1)\n  f.setLineups{ { id = 1, name = "B", side = "home" } }\n  expect_eq(old.state, "failed")\n  expect_eq(por.get(1) ~= old, true)\nend)\n' + 'test("portraits", function()\n  local f = load_feature{}\n  local por = f.module.api()\n  expect_eq(por.players(), nil)\n  expect_eq(por.get(1), nil)\n  local all = {} for i = 1, 22 do all[i] = { id = i, name = "P" .. i, side = i <= 11 and "home" or "away" } end\n  f.setLineups(all) f.failPortrait(3)\n  f.draw(0.016) f.draw(0.016)\n  expect_eq(f.module.n, 21)\n  local h, bad = por.get(4), por.get(3)\n  expect_eq(h.width .. "x" .. h.height, "256x320") expect(h.picture ~= nil)\n  expect_eq(bad.state, "failed") expect(bad.why ~= nil)\n  expect_eq(por.get(99), nil)\n  por.release(h) expect_eq(h.state, "failed") expect_eq(f.pictures().alive, 20)\n  f.reset() expect_eq(f.pictures().alive, 0) expect_eq(por.get(5).state, "working")\nend)\n');
+      const tp = cli('test', pP), cp = cli('check', pP);
+      ok(tp.status === 0 && /2 passed, 0 failed/.test(tp.stdout), `portraits in tests (${tp.stdout.trim().split('\n').slice(-4).join(' | ')} ${tp.stderr})`);
+      ok(cp.status === 0, `check accepts them (${(cp.stdout + cp.stderr).trim().split('\n').slice(-3).join(' | ')})`);
+    }
+
     // heads for players: the shape made from two copies of a head, and what check refuses
     {
       const M = require('./make-glb.js'), Shape = require('../lib/head-shape.js'), Glb = require('../lib/glb.js'), pH = path.join(tmp, 'pHead');
@@ -1930,7 +1945,7 @@ try {
       const c = cli('check', path.join(EX, name));
       const t = cli('test', path.join(EX, name));
       // UI edits alone or heads alone: no code, so nothing to test
-      const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json')) || name === 'new-head';
+      const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json')) || ['new-head', 'good-length'].includes(name);
       ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
     }
     // every example against the real game's Lua, when a decompiled copy is at

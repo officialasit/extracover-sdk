@@ -320,6 +320,18 @@ Pictures for `image` props, and pixels from textures. Each call returns a handle
 
 `engine` is the game's engine object, from a hook's arguments.
 
+### ctx.portraits
+
+With `"portraits": true` (and `"pictures": true`): the players in this match as the game draws them, 256 x 320, clear around the player. [How to use it](FORMAT.md#portraits-of-the-players).
+
+| Call | |
+|---|---|
+| `players()` | Everyone in both line-ups, home first: `{ { id, name, side }, ... }`, `side` `"home"` or `"away"`. `nil` outside a match. `id` is the one `ctx.players` gives. |
+| `get(id)` | That player's portrait, or `nil` and a reason. Ask every frame if you like: the same one comes back. `state` goes `"working"` → `"ready"` or `"failed"` (`why`). Ready: the handle for `canvas.image`, `.picture` for an `image` prop, `.width`, `.height`. At most 30 at once. |
+| `release(portrait)` | Frees it now. Ask again for a new one. |
+
+Portraits last for one match. When it ends they are all freed (`state` is `"failed"`), and the next match gives its players the same ids again. Do not keep a portrait or an id from one match to the next: ask `players()` and `get(id)` again.
+
 ### canvas (in draw)
 
 1920 x 1080 screen pixels, (0, 0) at the top left. Colours `{ r, g, b, a }`,
@@ -329,7 +341,7 @@ each 0 to 1 (missing parts are 1). Numbers out of range are clamped.
 |---|---|
 | `canvas.box(x, y, w, h, colour)` | A filled rectangle. At most 64 a frame. |
 | `canvas.text(x, y, text, opts)` | One line, at most 120 characters (control characters become spaces), at most 32 a frame. `opts`: `size` `"small"` (default, a line 28 high), `"medium"` (38), `"large"` (44), `"xlarge"` (64) or `"huge"` (100), `align` `"left"` (default), `"centre"` or `"right"` within `width` (default 600, at most 1920), `colour`. |
-| `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is a name in your `textures`, the name of one of the game's UI textures (in its `uitextures` table) or a picture from `ctx.pictures`: the handle itself, not its `.picture`, once its `state` is `"ready"`. At most 16 a frame, 48 with `textures`. `opts.alpha` 0-1; `opts.crop` `{ u0, v0, u1, v1 }` (each 0-1, `u0 < u1`, `v0 < v1`) draws that cell of the picture, a bad one draws nothing and returns `false` with a reason; `opts.colour` `{ r, g, b }` tints it. Returns `false` and a reason for any other `src`. An older Extra Cover returns `false`, "not switched on". |
+| `canvas.image(src, x, y, w, h, opts)` | A picture at `w` x `h`: `src` is a name in your `textures`, the name of one of the game's UI textures (in its `uitextures` table) or a picture from `ctx.pictures`: the handle itself, not its `.picture`, once its `state` is `"ready"`. At most 16 a frame, 48 with `textures` or `portraits`. `opts.alpha` 0-1; `opts.crop` `{ u0, v0, u1, v1 }` (each 0-1, `u0 < u1`, `v0 < v1`) draws that cell of the picture, a bad one draws nothing and returns `false` with a reason; `opts.colour` `{ r, g, b }` tints it. Returns `false` and a reason for any other `src`. An older Extra Cover returns `false`, "not switched on". |
 | `canvas.width`, `canvas.height` | 1920, 1080. |
 
 Each call returns `false` past the cap. What is not drawn in a frame is not
@@ -449,6 +461,8 @@ hook (`extra-reviews`); game fields, an optional hook and the debug panel
 (`boundary-bells`); moments, a camera shot and slow motion
 (`six-celebration`); the score, and a page in the pause menu (`chase-card`);
 player reactions (`bowlers-mood`); its own picture (`fifty-badge`); values in a
-game data file (`full-house`); a head for a named player (`new-head`); a menu on the pad (`quick-wheel`); a line on a
+game data file (`full-house`); a head for a named player (`new-head`); portraits of the players
+(`face-off`); its own pictures by name, and a sound at a volume (`this-over`);
+lines on the pitch (`good-length`); a menu on the pad (`quick-wheel`); a line on a
 game screen (`intro-tagline`). What each message means:
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

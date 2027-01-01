@@ -90,7 +90,7 @@ and `ec-feature docs <topic>` (camera, crowd) lists the parts about a topic.
 | Remember something between sessions | `"store": true`, `ctx.store` | boundary-tally |
 | Show something on screen (boxes, text) | `"overlay": true`, `draw(canvas, dt)` | corner-tally |
 | Play one of the game's own sounds | `"gameSounds": true`, `ctx.sound.play(name)` | pitch-wind-note |
-| Bring its own 3D model (a trophy, a stage), or lines on the pitch | `models` in feature.json (a .glb in `data/`); a hook answers `ctx.models.path(name)`, or `"on": "pitch"` with no hook | docs/FORMAT.md, *Your own 3D models* |
+| Bring its own 3D model (a trophy, a stage), or lines on the pitch | `models` in feature.json (a .glb in `data/`); a hook answers `ctx.models.path(name)`, or `"on": "pitch"` with no hook | good-length (the pitch); docs/FORMAT.md, *Your own 3D models* |
 | Play sounds of its own, or replace one of the game's | `sounds` in feature.json (WAVs in `data/`), `ctx.sound.play(name)`; a `prefix` answering `"skip"` on the function that plays the game's | boundary-bells |
 | Your settings in the game's pause menu | `"menu": "Title"` beside `controls`: Extra Cover builds the page; `onSettings` can then come mid-match; tests use `f.menu` | chase-card |
 | Slow motion between balls | `"time": true`, `ctx.time.slow(factor, seconds)` (offline only; Extra Cover puts the speed back); tests use `f.speed` / `f.ballDead` | six-celebration |
@@ -109,9 +109,10 @@ and `ec-feature docs <topic>` (camera, crowd) lists the parts about a topic.
 | Timers, versioned saved data, messages between parts, short on-screen messages and a pad wheel | `ec-feature add timers` / `saved` / `bus` / `ui` (the SDK's library, copied into `src/`) | library/ |
 | Ship data with the feature (tables, text) | files in `data/`, read with `ctx.data.read(name)` | pitch-tips |
 | Keep files on the player's PC (records, caches, files the player edits) | `"files": true`, `ctx.files` (its own folder only) | pitch-tips |
-| Show many pictures of its own by name (portraits, badges) | `textures` in feature.json (PNGs in `data/`), `"overlay"` and `"overlayImages"`: `canvas.image(name, ...)` | docs/FORMAT.md, *Your own pictures* |
+| Show the faces of the players in the match | `"portraits"`, `"pictures"`, `"overlay"` and `"overlayImages"`: `ctx.portraits.get(id)` with an id from `ctx.players` or `ctx.portraits.players()`, drawn once its `state` is `"ready"`. Never keep one from match to match | face-off |
+| Show many pictures of its own by name (badges, card art) | `textures` in feature.json (PNGs in `data/`), `"overlay"` and `"overlayImages"`: `canvas.image(name, ...)` | this-over |
 | Give named players another head (shape, skin, hair) | `heads` in feature.json, the shape from `ec-feature head shape`; no hooks, `src/feature.lua` is `return {}` | new-head |
-| Choose how loud its own sounds play | `"soundVolume": true`, `ctx.sound.play(name, { volume = 0.5 })` | docs/FORMAT.md, *Your own sounds* |
+| Choose how loud its own sounds play | `"soundVolume": true`, `ctx.sound.play(name, { volume = 0.5 })` | this-over |
 | Show its own picture (a PNG) on screen | the PNG in `data/`; `"pictures"`, `"overlay"` and `"overlayImages"`: `ctx.data.image` → `ctx.pictures.fromPixels(engine, w, h, rgba)` → `canvas.image(handle, ...)` | fifty-badge |
 | Read a texture's pixels, or make a picture from pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | docs/REFERENCE.md |
 | Change values in the game's data about how it looks (crowd, light) | `tune` in hooks.json (looks only: it applies online too); `check` proves each path against `game/lua` | full-house |

@@ -109,6 +109,10 @@
       "type": "boolean",
       "description": "Gives ctx.pictures: textures from pixels."
     },
+    "portraits": {
+      "type": "boolean",
+      "description": "Gives ctx.portraits: 3D portraits of the players in this match. Needs \"pictures\": true."
+    },
     "gameSounds": {
       "type": "boolean",
       "description": "Gives ctx.sound: the game's own sounds."

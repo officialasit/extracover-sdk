@@ -536,15 +536,20 @@ local function load_feature(opts)
 		function pictures.step() end
 		ctx.pictures = pictures
 	end
+	local steps = {}   -- of the parts that make pictures of their own
+	local function makePicture(h, w, high, pixels)
+		local tex = { width = w, height = high, pixels = pixels }
+		alive[h] = { tex = tex }
+		nAlive = nAlive + 1
+		h.picture = setmetatable({ texture = tex }, { __type = "CNoesisTextureSource" })
+		h.width, h.height, h.state = w, high, "ready"
+	end
 	local function stepPictures()
+		for _, fn in ipairs(steps) do fn() end
 		for h, job in pairs(jobs) do
 			jobs[h] = nil
 			if job.kind == "from" then
-				local tex = { width = job.w, height = job.h, pixels = job.pixels }
-				alive[h] = { tex = tex }
-				nAlive = nAlive + 1
-				h.picture = setmetatable({ texture = tex }, { __type = "CNoesisTextureSource" })
-				h.width, h.height, h.state = job.w, job.h, "ready"
+				makePicture(h, job.w, job.h, job.pixels)
 			else
 				h.pixels, h.width, h.height, h.state = job.tex.pixels, job.tex.width, job.tex.height, "ready"
 			end
@@ -618,6 +623,9 @@ local function load_feature(opts)
 		on = function() return not off end,
 		ballDead = function() function f.ballDead(v) ballDead = v ~= false end return function() return ballDead end end,
 		undo = function(fn) undos[#undos + 1] = fn end,
+		step = function(fn) steps[#steps + 1] = fn end,
+		makePicture = makePicture,
+		dropPicture = function(h) if alive[h] then alive[h] = nil nAlive = nAlive - 1 end end,
 	}
 	for _, p in ipairs(cfg.parts or {}) do dofile(p.file)(shared, p.limits) end
 	local function undo() restore() freePictures() own = {} for _, fn in ipairs(undos) do fn() end end
@@ -934,7 +942,7 @@ local function load_feature(opts)
 	-- canvas.image(src, x, y, w, h, opts): a name from the game's UI textures
 	-- (the mock cannot know which names the game has: any plain name draws) or
 	-- one of this feature's ready pictures, or the name of one of its own
-	-- "textures"; 16 a frame, 48 with "textures". On in Extra Cover
+	-- "textures"; 16 a frame, 48 with "textures" or "portraits". On in Extra Cover
 	-- since it was seen in game (2026-12-13); load_feature{ images = false }
 	-- draws as an older Extra Cover does, where it returns false.
 	local imagesOn = opts.images ~= false
@@ -942,7 +950,7 @@ local function load_feature(opts)
 		if not frame then return false end
 		if not cfg.imagesWanted then return false, 'feature.json has no "overlayImages": true' end
 		if not imagesOn then return false, "images on the overlay are not switched on in this Extra Cover" end
-		if #frame.images >= (next(cfg.ownTextures or {}) and 48 or 16) then return false end
+		if #frame.images >= ((next(cfg.ownTextures or {}) or cfg.portraits) and 48 or 16) then return false end
 		local entry
 		if type(src) == "string" then
 			if #src > 80 or not src:match("^[%a_][%w_]*$") then return false, "not the name of one of the game's UI textures" end
