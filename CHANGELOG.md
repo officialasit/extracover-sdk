@@ -9,6 +9,12 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **Heads for players** (experimental): `heads` in `feature.json` gives players
+  you name another head, made from one of the game's own: a new shape, your own
+  skin pictures, or both, with no code. They show in offline matches only. `ec-feature head shape` writes the shape
+  from your edited copy. Needs the next Extra Cover.
+  [Heads for players](docs/FORMAT.md#heads-for-players), and the `new-head`
+  example.
 - **Your own 3D models** (experimental): `models` in `feature.json` brings still
   models from `.glb` files, such as a podium stage or a trophy, and
   `ctx.models.path` answers a hook with one. `"on": "pitch"` paints lines on the

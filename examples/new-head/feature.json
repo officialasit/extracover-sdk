@@ -1,0 +1,15 @@
+{
+  "id": "new-head",
+  "name": "New Head",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Gives a player called Sam Example a head of his own: a made-up face with a longer nose, a stronger chin and brown hair.",
+  "heads": {
+    "captain": {
+      "like": "cupid_9564",
+      "shape": "captain.head",
+      "look": { "hairColour1": 14, "hairColour2": 47 },
+      "wornBy": ["Sam Example"]
+    }
+  }
+}

@@ -95,7 +95,8 @@ return M
 ```
 
 A feature can also change what the game does, read the score, play sounds, move
-the camera, edit the game's screens and offer settings to players.
+the camera, edit the game's screens, give players new heads and offer settings
+to players.
 [What you can build](docs/CAPABILITIES.md) lists it all, with an example for each.
 
 ## Working with a coding agent

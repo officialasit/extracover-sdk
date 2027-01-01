@@ -27,6 +27,7 @@ names the experimental parts a feature uses.
 | Play your own sounds (WAV, in matches) | `"sounds"` in feature.json, `ctx.sound.play(name)`; `"moreSounds"` for up to 150, `"soundVolume"` to choose how loud | [boundary-bells](../examples/boundary-bells/), [format](FORMAT.md#your-own-sounds) |
 | Play, stop and check the game's own sounds | `"gameSounds": true`, `ctx.sound.play(name)`, `stop`, `isPlaying` | [pitch-wind-note](../examples/pitch-wind-note/) |
 | Bring your own 3D models (a trophy, a podium stage), or paint lines on the pitch | `"models"` in feature.json, `ctx.models.path(name)`, or `"on": "pitch"` | [format](FORMAT.md#your-own-3d-models) |
+| Give a named player another head: its shape, its skin | `"heads"` in feature.json, no code; [Heads for players](FORMAT.md#heads-for-players) has the steps | [new-head](../examples/new-head/) |
 | Show your own values in the game's screens | `props` in `hooks.json`, `ctx.ui.set`, bound in `ui.json`; [Changing a game screen](CHANGING_SCREENS.md) walks through it | [intro-tagline](../examples/intro-tagline/) |
 | Change the game's own interface (XAML): move, restyle or add to a screen | `ui.json` edits, written by `ec-feature ui-diff`; with no Lua at all if that is all it does | [pitch-report-accent](../examples/pitch-report-accent/) |
 | Split code into modules, ship data files | `src/<name>.lua` + `use("name")`, `data/` + `ctx.data` | [pitch-tips](../examples/pitch-tips/) |

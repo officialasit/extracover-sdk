@@ -634,6 +634,53 @@ try {
       ok(/a must name a \.png in data\//.test(((r) => r.stdout + r.stderr)(cli('check', pT))), 'a picture names a file in data/');
     }
 
+    // heads for players: the shape made from two copies of a head, and what check refuses
+    {
+      const M = require('./make-glb.js'), Shape = require('../lib/head-shape.js'), Glb = require('../lib/glb.js'), pH = path.join(tmp, 'pHead');
+      const plain = M.box(0.2, 0.25, 0.2, { picture: M.png(8, 8, () => [200, 160, 140, 255]) });
+      // another JSON chunk in the same file
+      const change = (glb, fn) => {
+        const size = glb.readUInt32LE(12), doc = JSON.parse(glb.subarray(20, 20 + size).toString('utf8')), rest = Buffer.from(glb.subarray(20 + size));
+        const j = Buffer.from(JSON.stringify(fn(doc, rest) || doc)), text = Buffer.concat([j, Buffer.alloc((4 - (j.length % 4)) % 4, 0x20)]), head = Buffer.from(glb.subarray(0, 20));
+        head.writeUInt32LE(20 + text.length + rest.length, 8); head.writeUInt32LE(text.length, 12);
+        return Buffer.concat([head, text, rest]);
+      };
+      const saved = change(plain, (d) => { d.meshes[0].extras = { extraCoverHead: 'manOne_11', layout: 7 }; });
+      // its highest points, dy higher
+      const raise = (dy) => change(saved, (d, bin) => {
+        const a = d.accessors[d.meshes[0].primitives[0].attributes.POSITION], v = d.bufferViews[a.bufferView], at = 8 + (v.byteOffset || 0) + (a.byteOffset || 0), step = v.byteStride || 12;
+        const y = Array.from({ length: a.count }, (_, i) => bin.readFloatLE(at + i * step + 4)), top = Math.max(...y);
+        y.forEach((n, i) => { if (n > top - 1e-6) bin.writeFloatLE(n + dy, at + i * step + 4); });
+        if (a.max) a.max[1] += dy;
+      });
+      cli('init', 'p-head', pH, '--hooks');
+      const at = (n) => path.join(pH, 'data', n), glbs = { plain, saved, edited: raise(0.004), far: raise(0.5) };
+      fs.mkdirSync(path.join(pH, 'data'), { recursive: true });
+      for (const [k, b] of Object.entries(glbs)) fs.writeFileSync(path.join(tmp, `head-${k}.glb`), b);
+      const make = (a, b, out = at('one.head')) => cli('head', 'shape', path.join(tmp, `head-${a}.glb`), path.join(tmp, `head-${b}.glb`), out), said = (r) => (r.stdout + r.stderr).trim();
+      const m = make('saved', 'edited');
+      ok(m.status === 0 && /at most 4\.0 mm/.test(m.stdout) && /"like": "manOne_11", "shape": "one\.head"/.test(m.stdout), `head shape writes the difference and says how to name it (${said(m)})`);
+      const s = Shape.read(fs.readFileSync(at('one.head')));
+      ok(s.like === Shape.idOf('manOne_11') && s.layout === 7 && s.moves.length === Glb.read(saved).vertices && s.moves.every((v) => v[0] === 0 && v[2] === 0 && (v[1] === 0 || Math.abs(v[1] - 0.004) < 1e-5)), 'only the points that moved, and by how much');
+      for (const [a, b, re, what] of [['plain', 'edited', /not a head as Extra Cover saved it/, 'a file that is no saved head'], ['saved', 'saved', /has the same shape/, 'a copy with nothing changed'], ['saved', 'far', /more than 10 cm/, 'a point moved too far'], ['saved', 'none', /no such file/, 'a file that is not there']]) { const r = make(a, b); ok(r.status !== 0 && re.test(said(r)), `refused: ${what} (${said(r).slice(0, 120)})`); }
+      const fjH = JSON.parse(fs.readFileSync(path.join(pH, 'feature.json'), 'utf8'));
+      const ONE = { like: 'manOne_11', shape: 'one.head', colour: 'one.png', wornBy: ['Test Person'] }, set = (heads) => { fs.writeFileSync(path.join(pH, 'feature.json'), JSON.stringify({ ...fjH, runsIn: 'anywhere', heads })); return cli('check', pH); };
+      fs.writeFileSync(path.join(pH, 'hooks.json'), JSON.stringify({ file: 'design/characters/assetmap.lua', hooks: [] }));
+      fs.writeFileSync(path.join(pH, 'src', 'feature.lua'), 'return {}\n');
+      fs.writeFileSync(at('one.png'), M.png(512, 512, (x, y) => [x & 255, y & 255, 90, 255]));
+      const good = set({ one: ONE });
+      fs.writeFileSync(path.join(pH, 'feature.json'), JSON.stringify({ ...fjH, runsIn: 'anywhere', overlay: true, heads: { one: ONE } }));
+      { const r = cli('check', pH); ok(r.status === 1 && /for a feature of heads only \(this one also has overlay\)/.test(said(r)), 'the template\'s overlay left in is refused here, as Extra Cover refuses it'); }
+      ok(good.status === 0 && /its own heads: one \(Test Person\)/.test(said(good)) && /one: its shape moves/.test(said(good)), `check accepts a feature of heads alone (${said(good).split('\n').slice(-4).join(' | ')})`);
+      for (const [heads, re, what] of [[{ one: { ...ONE, like: 'manTwo_12' } }, /not made from manTwo_12/, 'a shape made from another head'], [{ one: { ...ONE, wornBy: undefined } }, /who wears it/, 'a head nobody wears'], [{ one: { ...ONE, shape: 'gone.head' } }, /must name a \.head in data/, 'a file that is not there']]) { const r = set(heads); ok(r.status !== 0 && re.test(said(r)), `check refuses ${what} (${said(r).split('\n').slice(-2).join(' | ').slice(0, 200)})`); }
+      fs.writeFileSync(at('one.png'), M.png(300, 300, () => [0, 0, 0, 255]));
+      ok(/256, 512, 1024 or 2048/.test(said(set({ one: ONE }))), 'and a picture of another size');
+      // a full-size picture that hardly compresses is over what an ordinary picture may be
+      let n = 1; const noise = () => (n = (n * 1103515245 + 12345) & 0x7fffffff) >> 16 & 255;
+      const big = M.png(2048, 2048, () => [noise(), noise(), noise(), 255]);
+      if (big.length > 12 * 1048576) { fs.writeFileSync(at('one.png'), big); const r = set({ one: ONE }); ok(big.length > 64 * 1048576 || r.status === 0, `a 2048 picture of ${(big.length / 1048576).toFixed(0)} MB is accepted (${said(r).split('\n').slice(-2).join(' | ').slice(0, 200)})`); }
+    }
+
     // own 3D models: a .glb in data/, read as Extra Cover reads it
     {
       const M = require('./make-glb.js'), Glb = require('../lib/glb.js');
@@ -1882,7 +1929,8 @@ try {
     for (const name of fs.readdirSync(EX).filter((d) => fs.statSync(path.join(EX, d)).isDirectory())) {
       const c = cli('check', path.join(EX, name));
       const t = cli('test', path.join(EX, name));
-      const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json'));
+      // UI edits alone or heads alone: no code, so nothing to test
+      const noLua = !fs.existsSync(path.join(EX, name, 'hooks.json')) || name === 'new-head';
       ok(c.status === 0 && t.status === 0 && (noLua ? /no tests to run/.test(t.stdout) : /, 0 failed/.test(t.stdout)), `example ${name} passes check and test (${(c.stdout + c.stderr + t.stdout + t.stderr).trim().split('\n').slice(-3).join(' | ')})`);
     }
     // every example against the real game's Lua, when a decompiled copy is at
@@ -2657,5 +2705,9 @@ try {
   }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
+}
+{
+  const ownFiles = require('../lib/parts/index.js').byId('data').ownFiles({ heads: { one: { shape: 'a.head' } } });
+  ok(ownFiles['a.head'] === 'heads' && ownFiles.constructor === undefined, 'a data file called constructor is nobody\'s own, so it counts');
 }
 console.log(`sdk-test: ${n} checks passed`);

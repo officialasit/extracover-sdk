@@ -192,6 +192,7 @@ Common ideas and the shape that fits them. Each example passes `check` and
 | One rule across several game systems | `alsoFiles` in hooks.json, one shared state | [over-pace](../examples/over-pace/) |
 | Have a player react to what happened | `moments` → `scenes`, `ctx.scene.afterBall`; not after every ball | [bowlers-mood](../examples/bowlers-mood/) |
 | Show many pictures of your own | `textures` → `canvas.image(name, ...)` | [format](FORMAT.md#your-own-pictures) |
+| Give a player a new head or face | `heads`, no code ([format](FORMAT.md#heads-for-players)) | [new-head](../examples/new-head/) |
 | Show your own picture or badge | a PNG in `data/`, `ctx.data.image` → `ctx.pictures.fromPixels` → `canvas.image` | [fifty-badge](../examples/fifty-badge/) |
 | Change how the crowd or the light looks | `tune` in hooks.json, no code | [full-house](../examples/full-house/) |
 | Celebrate a moment with a camera shot | `moments` + `players` + `camera` + `time` | [six-celebration](../examples/six-celebration/) |

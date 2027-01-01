@@ -110,6 +110,7 @@ and `ec-feature docs <topic>` (camera, crowd) lists the parts about a topic.
 | Ship data with the feature (tables, text) | files in `data/`, read with `ctx.data.read(name)` | pitch-tips |
 | Keep files on the player's PC (records, caches, files the player edits) | `"files": true`, `ctx.files` (its own folder only) | pitch-tips |
 | Show many pictures of its own by name (portraits, badges) | `textures` in feature.json (PNGs in `data/`), `"overlay"` and `"overlayImages"`: `canvas.image(name, ...)` | docs/FORMAT.md, *Your own pictures* |
+| Give named players another head (shape, skin, hair) | `heads` in feature.json, the shape from `ec-feature head shape`; no hooks, `src/feature.lua` is `return {}` | new-head |
 | Choose how loud its own sounds play | `"soundVolume": true`, `ctx.sound.play(name, { volume = 0.5 })` | docs/FORMAT.md, *Your own sounds* |
 | Show its own picture (a PNG) on screen | the PNG in `data/`; `"pictures"`, `"overlay"` and `"overlayImages"`: `ctx.data.image` → `ctx.pictures.fromPixels(engine, w, h, rgba)` → `canvas.image(handle, ...)` | fifty-badge |
 | Read a texture's pixels, or make a picture from pixels | `"pictures": true`, `ctx.pictures` (a handle that turns ready over a few frames) | docs/REFERENCE.md |
@@ -144,7 +145,7 @@ paste. Never put game files, game code or personal details in it.
 - Never use `io`, `os`, `ffi`, `debug`, `require`, `package`, `load*`,
   `dofile`, `getfenv`, `setfenv`, `_G`, `_ENV`, `getmetatable`, `jit`, `rawset`,
   `collectgarbage`, `newproxy`, `module`, the game loader's `LOADED`, `OLDLOADED`, `TEMP_LOADED`, `REGISTERED`, `import`, `register`, `importGameSpecific`, `loadTemp`, `reloadPackages`, `reloadPackage`, `unloadPackage`, `addPackage`, `loadDataFile`, `registerOnReload`, `createTempLoadedTable`, `destroyTempLoadedTable`, `hasTempLoadedTable`, `popTempClassesTable`,
-  `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites`, `__ecFeatureDebug` or `__ecLines`, and never try to reach them
+  `__ecFeatures`, `__ecFeatureRuntime`, `__ecFeatureWrites`, `__ecFeatureDebug`, `__ecLines` or `__ecFeatureHeads`, and never try to reach them
   another way: not as fields (`x.io`, `x["os"]`), not through game modules,
   metatables or names built from strings. Log with `ctx.log`.
 - The restricted environment catches mistakes; the signing review is the

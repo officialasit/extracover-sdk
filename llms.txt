@@ -44,6 +44,7 @@ Start with the one-page reference; read AGENTS.md before writing code for someon
 - [bowlers-mood](examples/bowlers-mood/): the game's own player reactions after a ball (scenes), from moments
 - [fifty-badge](examples/fifty-badge/): its own picture (a PNG in data/) on the screen
 - [full-house](examples/full-house/): values in a game data file (tune)
+- [new-head](examples/new-head/): a head of its own for a named player (heads), no code
 - [template](template/): what `ec-feature init` creates, a small feature that works as it is
 - [template-hooks](template-hooks/): what `ec-feature init --hooks` puts in it instead, to run from a game function you name
 - [library](library/): reviewed modules `ec-feature add` copies into a feature (timers, versioned saved data, messages between parts, on-screen messages and a pad wheel)
