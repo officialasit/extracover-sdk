@@ -180,7 +180,7 @@ grep -nE 'io\.|os\.|require|dofile|loadstring|loadfile|load\(|getfenv|setfenv|_G
 | Own Lua (`src/`) | `feature.lua` + 32 modules, 1 MB |
 | Data files (`data/`) | 64 files, 1 MB |
 | Pictures by name (`textures`, PNG) | 128, 1024 x 1024 each, 16,777,216 pixels and 16 MB in all |
-| Heads for players (`heads`) | 4, for up to 8 players each; pictures up to 2048 x 2048, 64 MB in all; ordinary offline matches only |
+| Heads for players (`heads`) | 4, for up to 8 players each; pictures up to 2048 x 2048, 64 MB in all; offline only, in matches and menus |
 | Pictures read as pixels (`ctx.data.image`, PNG) | 512 x 512 each, 524,288 pixels in all (about two 512 x 512 pictures) |
 | Screen edits (`ui.json`) | 128 edits, 16 files, 512 KB |
 | Own sounds | 32, 30 s each, 60 s together; 150 and 300 s with `moreSounds` |

@@ -56,7 +56,7 @@ instead of loading it.
 | `input`: keyboard keys | Experimental | |
 | `gameSounds` (the game's own sounds), `ctx.sound.stop`, `isPlaying` | Experimental | |
 | `models` / `ctx.models.path`, and `"on": "pitch"` | Experimental | a coin at the toss, and lines on the pitch in a limited-overs match; a stage or trophy in a final not yet seen |
-| `heads` | Experimental | in offline matches, two in a row; not yet online, where they must not show |
+| `heads` | Experimental | in offline matches, two in a row; not yet in the menus, nor online and in Pro Team, where they must not show |
 | `textures` | Experimental | 128 drawn in one match |
 | `moreSounds`, `soundVolume` | Experimental | 150 sounds played in one match; how much softer each volume step sounds is not yet judged |
 | `writes` / `ctx.game.set` | Experimental | |

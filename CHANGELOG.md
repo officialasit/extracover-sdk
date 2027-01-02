@@ -20,7 +20,8 @@ All notable changes to the Extra Cover SDK. The format follows
   [Portraits](docs/FORMAT.md#portraits-of-the-players).
 - **Heads for players** (experimental): `heads` in `feature.json` gives players
   you name another head, made from one of the game's own: a new shape, your own
-  skin pictures, or both, with no code. They show in offline matches only.
+  skin pictures, or both, with no code. They show offline only,
+  in matches and in the menus.
   `ec-feature head shape` writes the shape from your edited copy. Needs the next
   Extra Cover.
 - **Hair and beard of your own** (experimental): `hair`, `sides`, `moustache`,

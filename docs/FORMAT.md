@@ -566,10 +566,12 @@ stays the `like` head's), and `wornBy`, `insteadOf` or both. Pictures are
 square: 256, 512, 1024 or 2048 pixels a side, 64 MB of files for all the heads
 together.
 
-**Offline matches only.** Extra Cover shows your heads in ordinary offline
-matches, whatever `runsIn` says. Everywhere else players have the game's own
-heads: online, Pro Team, ranked, co-op, The Hundred, nets, and the menus with
-the player editor. The others in an online match do not have your heads.
+**Offline only.** Extra Cover shows your heads in every offline match, nets and
+training too, and in the menus: the player and team managers, career, tours and
+competitions. `runsIn` changes nothing here. Online, ranked, in online co-op, in
+Pro Team and on the community's pages players have the game's own heads, as the
+others there do not have yours. The player editor shows your head over the look
+being edited; what it saves is the player's own look.
 
 **Hair and beard.** The `like` head must have a place for each part you take from
 another head: to give a beard, start from a head with a beard, and for side hair
