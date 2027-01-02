@@ -20,6 +20,7 @@ names the experimental parts a feature uses.
 | Show one of the game's own player reactions after a ball | `"scenes": true`, `ctx.scene.afterBall(name)` | [bowlers-mood](../examples/bowlers-mood/) |
 | See who is on the field, where they stand, and where the ball is | `"players": true`, `ctx.players.get()`, `find("bowler")`, `ball()` | [six-celebration](../examples/six-celebration/) |
 | Read the score and the players | `"match": true`, `ctx.match.get()` | [chase-card](../examples/chase-card/) |
+| Change the looks in every match, and play only offline, in one feature | `"runsIn": "anywhere"` on the hooks of the looks | [format](FORMAT.md#looks-everywhere-play-offline-only) |
 | React to a key or controller button | `"input": ["k"]`, `onInput(name)`, `ctx.input.down(name)` | [quick-wheel](../examples/quick-wheel/) |
 | Show a debug panel while you work (developer mode only) | `"debug": true`, `ctx.debug.set(key, value)` | [chant-control](../examples/chant-control/) |
 | Test on what the game really passes | `ctx.debug.inspect(value, label)`, then `ec-feature fixture` | [format](FORMAT.md#from-the-game-into-your-tests-inspect-and-fixture) |

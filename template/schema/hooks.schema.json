@@ -146,7 +146,7 @@
     },
     "hooks": {
       "type": "array",
-      "maxItems": 48,
+      "maxItems": 96,
       "items": {
         "$ref": "#/definitions/hook"
       }
@@ -161,7 +161,7 @@
     },
     "alsoFiles": {
       "type": "array",
-      "maxItems": 17,
+      "maxItems": 31,
       "description": "Further game files: 18 in all, 48 hooks and 32 line hooks together.",
       "items": {
         "type": "object",
@@ -292,7 +292,7 @@
           "add": {
             "type": "object",
             "minProperties": 1,
-            "maxProperties": 128,
+            "maxProperties": 192,
             "propertyNames": {
               "pattern": "^Ec[A-Z][A-Za-z0-9_]{0,29}$"
             },
@@ -311,7 +311,7 @@
     },
     "more": {
       "type": "array",
-      "maxItems": 17,
+      "maxItems": 31,
       "description": "The old name of \"alsoFiles\". It still works.",
       "items": {
         "type": "object",

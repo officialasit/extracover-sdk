@@ -660,9 +660,9 @@ file system and frees every picture at the feature's reset.
 |---|---|---|
 | `file` | yes | One game Lua file, as its path in the game's gameplay scripts: `a-z`, `0-9`, `_` and `/`, ending `.lua`, at most 120 characters. |
 | `anchors` | no | Up to 8 `{ "line", "count" }`. `line` is text copied from the game file (one line or part of one, up to 160 characters; it is found anywhere in the file, so a long signature needs only its distinctive start); `count` is how many times it occurs there (1–64). The decompiler's numbered names (`var_10_3`, `arg_5_1`, `iter_2_0`) are ignored when matching, since updates renumber them. If a game update changes the line itself, Extra Cover says your feature needs an update instead of installing it. |
-| `hooks` | yes | 1–48 hooks, below (may be empty, or left out, when the file has line hooks). |
+| `hooks` | yes | 1–96 hooks, below (may be empty, or left out, when the file has line hooks). |
 | `lines` | no | 1–32 line hooks: calls to your code at one line **inside** a game function (see *Line hooks*). |
-| `alsoFiles` | no | Up to 17 further game files (18 in all), each `{ "file", "anchors", "hooks", "lines" }` with the same rules. Each file appears once, and all files together hold at most 48 hooks and 32 line hooks. |
+| `alsoFiles` | no | Up to 31 further game files (32 in all), each `{ "file", "anchors", "hooks", "lines" }` with the same rules. Each file appears once, and all files together hold at most 96 hooks and 32 line hooks. |
 | `events` | no | Up to 32 game event names, each once (see *Game events*). |
 | `props` | no | Up to 8 game view model classes, each `{ "file", "class", "add" }`, to show your own values on screen (see *Showing your values in the game's UI*). |
 
@@ -776,6 +776,36 @@ A hook:
 
 The same target can be hooked once `before` and once `after`.
 
+### Looks everywhere, play offline only
+
+One feature can have a part that runs in every match, such as a restyled score
+bar, and a part that may only run offline, such as a timeout. Leave `runsIn` out
+of `feature.json`, so the feature is offline only, and mark each hook of the first
+part `"runsIn": "anywhere"`:
+
+```json
+{
+  "file": "sim/hud/some_hud.lua",
+  "anchors": [],
+  "hooks": [
+    { "target": "SomeHud.setColour", "when": "before", "call": "prefix", "event": "theme", "runsIn": "anywhere" }
+  ],
+  "alsoFiles": [
+    { "file": "rules/some_rule.lua", "anchors": [], "hooks": [
+      { "target": "SomeRule.update", "when": "after", "call": "event", "event": "timeout" }
+    ] }
+  ]
+}
+```
+
+Extra Cover keeps the second hook out of online, ranked and co-op matches itself:
+your code does not check for it. A hook you forget to mark is off online, never
+on. Screen edits in `ui.json` are in the game's files, so they show everywhere.
+
+Everything that is not a hook or a line hook follows the feature, so here it is
+offline only: `reset`, `draw`, moments, events, input and `ctx.game.set`. If your looks need one of
+those online, they have to be a feature of their own.
+
 ### Line hooks
 
 A hook runs before or after a **whole** game function. When what you need
@@ -854,7 +884,7 @@ screen:
 ```
 
 - `file` is the game Lua file that makes the class, `class` its name.
-- `add` is 1–128 properties, name → type. Names start with `Ec` and a capital
+- `add` is 1–192 properties, name → type. Names start with `Ec` and a capital
   letter (`EcWindNote`, `EcMCXI_Runs`), up to 32 letters, digits and `_`, and
   must be new to the class. Types: `"string"`, `"bool"`, `"number"`, `"int"`
   (start empty, `false` or `0`) and `"image"`: a picture the game made,
@@ -962,7 +992,7 @@ How it applies:
 - The edited file must still be well-formed XML.
 - Not allowed in an edit: a DTD or `<!ENTITY`, processing instructions
   (`<?`), `x:Code`, control characters.
-- Limits: 128 edits, 16 files, 512 KB of edits in all.
+- Limits: 128 edits, 24 files, 1 MB of edits in all.
 - **Sharing a file with score HUD packs and other features.** Score HUD
   packs (and a scenario's screens) go in first, then each feature's edits,
   on the file as everything before them left it. Several packs can change
