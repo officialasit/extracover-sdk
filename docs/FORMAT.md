@@ -554,7 +554,7 @@ like does.
 | `colour` | A `.png` in `data/`: the skin, laid out as the game's own head pictures are. |
 | `normal` | A `.png`: its normal map. |
 | `material` | A `.png`: its material picture, in the game's own channels. |
-| `hair` | Another of the game's heads: yours gets the top of its hair, fitted to your shape. `false`: none. |
+| `hair` | Another of the game's heads: yours gets the top of its hair, fitted to your shape. `false`: none. Or an object, for [a shape of your own](#hair-and-beard-of-your-own). |
 | `sides` | The same for the sides of the hair. Left out, they come from the head in `hair`. |
 | `moustache`, `chin`, `sideburns` | The same for each part of the beard. |
 | `look` | Colours and the like, in the game's own numbers. See below. |
@@ -591,7 +591,45 @@ hair. A number the game does not have is ignored.
 "look": { "hairColour1": 14, "hairColour2": 47 }
 ```
 
-**To make the shape:**
+#### Hair and beard of your own
+
+Each of the five parts can also be an object, with a shape you made:
+
+```json
+"hair": { "like": "firstLast_456", "shape": "smith_top.hair" },
+"sides": { "like": "side_mullet_messy_long02_male", "shape": "smith_sides.hair", "cap": "smith_sides_cap.hair" },
+"chin": { "like": "firstLast_789", "shape": "smith_chin.hair", "style": 7 }
+```
+
+| Field | |
+|---|---|
+| `like` | The game's head whose hair or beard you started from. For `hair` and `sides` it can be one of the game's own hairstyles, whose names end in `_male` or `_female`; that needs a `shape`. Left out: the head's own. |
+| `shape` | A `.hair` file in `data/`: how far each point moves. |
+| `cap` | `hair` and `sides` only: the shape of what shows under a cap or a helmet. Left out, Extra Cover works it out from `shape`. That is close for short hair; long hair usually needs its own. |
+| `style` | The game's number for the cut. It picks the strand pictures and how the hair swings. Left out, it is that of `like`. |
+
+**Your shape is not fitted to the head.** Extra Cover puts each point where you
+put it, so place the hair on your own head first. Without a `shape`, hair from
+another head is fitted for you.
+
+1. In Extra Cover, in *Save a player's head*, choose the part to save, such as
+   *Hair, top*. Save your own head's shape too, to place the hair on.
+2. Shape the hair in Blender or another 3D tool. Move points only. To hide
+   strands, move them under the skin: do not delete them. No point may move more
+   than 15 cm.
+3. Export only the hair, as `.glb`, with normals and UVs. It has two UV maps; keep both. The
+   second says which point is which.
+4. Write the difference:
+
+   ```
+   ec-feature head hair firstLast_456-hair.glb edited.glb data/smith_top.hair
+   ```
+
+You shape the most detailed hair only. The simpler versions the game draws from
+further away follow it. The strands keep their pictures, their tint and the
+bones they swing on.
+
+**To make the head's shape:**
 
 1. In Extra Cover, turn on developer mode. In Settings → Troubleshooting, use
    *Save a player's head* and type the name of the game's head. It saves a

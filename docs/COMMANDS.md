@@ -16,6 +16,7 @@ the current one.
 | `ec-feature listing [folder]` | The text for your GameBanana page: your description, the settings, what the feature can do (the same lines Extra Cover shows before installing), where it runs and how to install it. Also in `dist/listing.txt`. |
 | `ec-feature ui-diff <file> <stock.xaml> <edited.xaml> [folder]` | Write `ui.json` edits that turn the game's XAML file into your edited copy. |
 | `ec-feature head shape <saved.glb> <edited.glb> <data/name.head>` | Write a player head's shape: how your edited copy differs from the head Extra Cover saved ([Heads for players](FORMAT.md#heads-for-players)). |
+| `ec-feature head hair <saved.glb> <edited.glb> <data/name.hair>` | The same for its hair, or a part of its beard ([Hair and beard of your own](FORMAT.md#hair-and-beard-of-your-own)). |
 | `ec-feature game pull [folder]` | Your game's Lua (decompiled) and XAML into `game/`, read by the Extra Cover you have installed. `check` then tests hooks and UI edits against them. |
 | `ec-feature docs [page]` | The SDK's docs from any folder: each page and where it is, or one page printed (`design`, `reference`, `hooks`, ...). `--path` prints where. A topic instead of a page (`docs camera`, `docs pause menu`) lists the parts of the docs about it. |
 | `ec-feature agents [folder]` | Add `AGENTS.md` and `CLAUDE.md` to a feature made before `init` wrote them, or refresh them after an SDK update. Your notes below the last line of `AGENTS.md` are kept; an `AGENTS.md` of your own is never overwritten. |

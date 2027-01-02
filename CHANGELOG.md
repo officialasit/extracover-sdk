@@ -23,6 +23,11 @@ All notable changes to the Extra Cover SDK. The format follows
   skin pictures, or both, with no code. They show in offline matches only.
   `ec-feature head shape` writes the shape from your edited copy. Needs the next
   Extra Cover.
+- **Hair and beard of your own** (experimental): `hair`, `sides`, `moustache`,
+  `chin` and `sideburns` can each have a `shape`, a `style` and, for hair, a shape for under a
+  `cap`. They can start from the game's own hairstyles too. `ec-feature head hair` writes
+  the shape. Needs the next Extra Cover.
+  [Hair and beard of your own](docs/FORMAT.md#hair-and-beard-of-your-own).
   [Heads for players](docs/FORMAT.md#heads-for-players), and the `new-head`
   example.
 - **Your own 3D models** (experimental): `models` in `feature.json` brings still

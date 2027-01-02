@@ -321,36 +321,151 @@
           "hair": {
             "type": [
               "string",
-              "boolean"
+              "boolean",
+              "object"
             ],
-            "description": "Another of the game's heads, by its name: this one gets the top of its hair, fitted. false: none."
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head or hairstyle it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "cap": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "The shape of what shows under a cap or a helmet. Left out: worked out from \"shape\"."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
+            "description": "Another of the game's heads, by its name: this one gets the top of its hair, fitted. false: none. Or an object, for a shape of your own."
           },
           "sides": {
             "type": [
               "string",
-              "boolean"
+              "boolean",
+              "object"
             ],
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head or hairstyle it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "cap": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "The shape of what shows under a cap or a helmet. Left out: worked out from \"shape\"."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
             "description": "The same for the sides of the hair. Left out: those that go with \"hair\"."
           },
           "moustache": {
             "type": [
               "string",
-              "boolean"
+              "boolean",
+              "object"
             ],
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
             "description": "The same for the moustache."
           },
           "chin": {
             "type": [
               "string",
-              "boolean"
+              "boolean",
+              "object"
             ],
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
             "description": "The same for the beard on the chin."
           },
           "sideburns": {
             "type": [
               "string",
-              "boolean"
+              "boolean",
+              "object"
             ],
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
             "description": "The same for the sideburns."
           },
           "look": {

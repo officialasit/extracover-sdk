@@ -690,6 +690,40 @@ try {
       for (const [heads, re, what] of [[{ one: { ...ONE, like: 'manTwo_12' } }, /not made from manTwo_12/, 'a shape made from another head'], [{ one: { ...ONE, wornBy: undefined } }, /who wears it/, 'a head nobody wears'], [{ one: { ...ONE, shape: 'gone.head' } }, /must name a \.head in data/, 'a file that is not there']]) { const r = set(heads); ok(r.status !== 0 && re.test(said(r)), `check refuses ${what} (${said(r).split('\n').slice(-2).join(' | ').slice(0, 200)})`); }
       fs.writeFileSync(at('one.png'), M.png(300, 300, () => [0, 0, 0, 255]));
       ok(/256, 512, 1024 or 2048/.test(said(set({ one: ONE }))), 'and a picture of another size');
+      // hair of its own shape: strands that share one place on the picture, told apart by their numbers
+      {
+        const wig = (points, { two = true, extras = { extraCoverHair: 'manTwo_12', part: 'hair', cap: false, layout: 9 } } = {}) => change(plain, (d) => {
+          const n = points.length, f = (rows) => Buffer.from(Float32Array.from(rows.flat()).buffer), idx = Buffer.from(Uint32Array.from({ length: n * 3 }, (_, i) => i % n).buffer);
+          const blobs = [f(points.map((p) => p.at)), f(points.map(() => [0, 1, 0])), f(points.map(() => [0.5, 0.5])), f(points.map((p) => [(p.n % 1024 + 0.5) / 1024, (Math.floor(p.n / 1024) + 0.5) / 1024])), idx];
+          let at = 0; d.bufferViews = blobs.map((b) => { const v = { buffer: 0, byteOffset: at, byteLength: b.length }; at += b.length; return v; });
+          d.accessors = [['VEC3', n], ['VEC3', n], ['VEC2', n], ['VEC2', n]].map(([type, count], i) => ({ bufferView: i, componentType: 5126, count, type })).concat({ bufferView: 4, componentType: 5125, count: n * 3, type: 'SCALAR' });
+          d.meshes = [{ primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2, ...(two ? { TEXCOORD_1: 3 } : {}) }, indices: 4 }], extras }]; d.buffers = [{ byteLength: at }];
+          for (const k of ['images', 'textures', 'materials']) delete d[k];
+          wig.body = Buffer.concat(blobs);
+        });
+        const made = (...a) => { const g = wig(...a), size = g.readUInt32LE(12), head = Buffer.from(g.subarray(0, 20 + size)), c = Buffer.alloc(8); c.writeUInt32LE(wig.body.length, 0); c.writeUInt32LE(0x004e4942, 4); head.writeUInt32LE(28 + size + wig.body.length, 8); return Buffer.concat([head, c, wig.body]); };
+        const N = 1500, was = Array.from({ length: N }, (_, n) => ({ n, at: [n / 10000, 1.7, 0] })), moved = was.map((p) => ({ n: p.n, at: [p.at[0], 1.7 + (p.n >= 1400 ? 0.12 : 0), 0] }));
+        // another order, and some points twice, as 3D tools write them
+        const mixed = [...moved.slice(700), ...moved.slice(0, 720)];
+        const HAIR = { saved: made(was), mixed: made(mixed), blind: made(mixed, { two: false }), fewer: made(moved.slice(3)), far: made(moved.map((p) => ({ n: p.n, at: [p.at[0], 2, 0] }))), cap: made(was, { extras: { extraCoverHair: 'manTwo_12', part: 'hair', cap: true, layout: 9 } }) };
+        for (const [k, b] of Object.entries(HAIR)) fs.writeFileSync(path.join(tmp, `hair-${k}.glb`), b);
+        const comb = (a, b, out = at('two.hair')) => cli('head', 'hair', path.join(tmp, `${a}.glb`), path.join(tmp, `${b}.glb`), out);
+        const c1 = comb('hair-saved', 'hair-mixed'), shape = Shape.read(fs.readFileSync(at('two.hair')), Shape.HAIR);
+        ok(c1.status === 0 && /100 of 1500 points moved, at most 120\.0 mm/.test(c1.stdout) && /"hair": \{ "like": "manTwo_12", "shape": "two\.hair" \}/.test(c1.stdout), `head hair writes the difference and says how to name it (${said(c1)})`);
+        ok(shape.like === Shape.hairId('manTwo_12', 'hair') && shape.layout === 9 && shape.moves.every((v, i) => Math.abs(v[1] - (i >= 1400 ? 0.12 : 0)) < 2e-5 && !v[0] && !v[2]), 'each strand\'s own movement, whichever order the points come back in');
+        const c2 = comb('hair-cap', 'hair-mixed', at('two_cap.hair')); ok(c2.status === 0 && /in the head's "hair", beside its "shape": "cap": "two_cap\.hair"/.test(c2.stdout), `and for what shows under a cap (${said(c2)})`);
+        for (const [a, b, re, what] of [['hair-saved', 'hair-blind', /second UV map/, 'hair without its numbers'], ['hair-saved', 'hair-fewer', /3 of its 1500 points are gone/, 'hair with points deleted'], ['hair-saved', 'hair-far', /more than 15 cm/, 'hair moved too far'], ['hair-saved', 'hair-saved', /has the same shape/, 'hair with nothing changed'], ['head-saved', 'hair-mixed', /not hair or a beard as Extra Cover saved it/, 'a head in its place']]) { const r = comb(a, b); ok(r.status !== 0 && re.test(said(r)), `refused: ${what} (${said(r)})`); }
+        ok(comb('hair-saved', 'hair-mixed', at('two.head')).status !== 0, 'and a name that is not .hair');
+        fs.writeFileSync(at('one.png'), M.png(512, 512, (x, y) => [x & 255, y & 255, 90, 255]));
+        const HAIRED = { ...ONE, hair: { like: 'manTwo_12', shape: 'two.hair', cap: 'two_cap.hair', style: 255 } }, yes = set({ one: HAIRED });
+        ok(yes.status === 0 && /one: hair: its shape moves 1500 points, at most 120\.0 mm/.test(said(yes)) && /one: hair under a cap:/.test(said(yes)), `check accepts hair of its own shape (${said(yes).split('\n').slice(-5).join(' | ')})`);
+        for (const [hair, re, what] of [
+          [{ hair: { like: 'manOne_11', shape: 'two.hair' } }, /not made from the hair of manOne_11/, 'hair made from another head\'s'], [{ hair: { like: 'manTwo_12', shape: 'gone.hair' } }, /hair\.shape must name a \.hair/, 'a file that is not there'],
+          [{ hair: { like: 'manTwo_12', cap: 'two_cap.hair' } }, /hair\.cap goes with a shape/, 'a shape under a cap alone'], [{ hair: {} }, /at least one of them/, 'nothing at all'], [{ hair: 'swept_long_male' }, /needs a shape of yours/, 'one of the game\'s hairstyles without a shape'],
+          [{ chin: { like: 'manTwo_12', cap: 'two_cap.hair' } }, /cap/, 'a beard under a cap'], [{ chin: { like: 'swept_long_male', shape: 'two.hair' } }, /no such hairstyles for a beard/, 'a hairstyle for a beard'], [{ hair: { like: 'manTwo_12', style: 0 } }, /hair\.style is the game's number/, 'a style that is no number'],
+          [{ sides: { like: 'swept_long_male', shape: 'two.hair' } }, /begin with side_/, 'a top for the sides']]) { const r = set({ one: { ...ONE, ...hair } }); ok(r.status !== 0 && re.test(said(r)), `check refuses ${what} (${said(r).split('\n').slice(0, 3).join(' | ')})`); }
+        ok(set({ one: { ...ONE, chin: { style: 7 }, hair: 'manTwo_12' } }).status === 0, 'a part can be only another cut of the game\'s');
+      }
       // a full-size picture that hardly compresses is over what an ordinary picture may be
       let n = 1; const noise = () => (n = (n * 1103515245 + 12345) & 0x7fffffff) >> 16 & 255;
       const big = M.png(2048, 2048, () => [noise(), noise(), noise(), 255]);
