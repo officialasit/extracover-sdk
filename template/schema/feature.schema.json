@@ -542,7 +542,7 @@
           }
         }
       },
-      "description": "Its own players' heads: name → { \"like\", \"shape\", \"colour\", \"normal\", \"material\", \"hair\", \"sides\", \"moustache\", \"chin\", \"sideburns\", \"look\", \"wornBy\", \"insteadOf\" }. They show offline only, in matches and in the menus (the player and team managers too), never online or in Pro Team, whatever \"runsIn\" says."
+      "description": "Its own players' heads: name → { \"like\", \"shape\", \"colour\", \"normal\", \"material\", \"hair\", \"sides\", \"moustache\", \"chin\", \"sideburns\", \"look\", \"wornBy\", \"insteadOf\" }. They show in offline matches and menus (the player and team managers too) and in friendly online matches, on the player's own screen only; never in quick or ranked matches, leagues or Pro Team, whatever \"runsIn\" says."
     },
     "sound": {
       "type": "boolean",

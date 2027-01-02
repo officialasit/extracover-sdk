@@ -8,8 +8,8 @@ Shows: a player's own head (`heads`), with **no code**. The face is made up.
   the game's head.
 - `look` sets the hair colour, in the game's own numbers.
 - `wornBy` names who wears it. Nobody else's head changes.
-- It shows in offline matches only: never online, in Pro Team or in co-op,
-  where the others do not have it.
+- It shows in offline matches and menus, and in friendly online matches on your
+  own screen only. Never in quick or ranked matches, leagues or Pro Team.
 - `hooks.json` names the game file of the players' looks, with no hooks, and
   `src/feature.lua` is `return {}`. A feature of heads alone needs no more.
 
