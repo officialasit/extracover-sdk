@@ -1,0 +1,8 @@
+{
+  "id": "good-length",
+  "name": "Good Length",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "Two thin blue lines at each end of the pitch, 6 and 8 metres from the stumps: a good length falls between them. Limited-overs matches only.",
+  "models": { "lines": { "file": "lines.glb", "on": "pitch", "matches": "limited-overs" } }
+}

@@ -9,6 +9,29 @@ All notable changes to the Extra Cover SDK. The format follows
 
 ### Added
 
+- **Three examples** for the new parts: `face-off` (portraits), `this-over` (own
+  pictures by name, and a sound at a volume) and `good-length` (lines on the pitch).
+- **Portraits of the players in the match** (experimental): with
+  `"portraits": true`, `ctx.portraits.get(id)` gives a 3D head and shoulders of
+  anyone in either line-up, on the field or not, in their own look and kit, for
+  `canvas.image` or an `image` prop. `ctx.portraits.players()` lists them, and
+  `canvas.image` draws 48 a frame. Needs the next Extra Cover. The route was first
+  shown by shadow's Match Center & Playing XI.
+  [Portraits](docs/FORMAT.md#portraits-of-the-players).
+- **Heads for players** (experimental): `heads` in `feature.json` gives players
+  you name another head, made from one of the game's own: a new shape, your own
+  skin pictures, or both, with no code. They show in offline
+  matches and menus, and in friendly online matches on the screen of the player
+  who installed them; never in quick or ranked matches, leagues or Pro Team.
+  `ec-feature head shape` writes the shape from your edited copy. All installed
+  features' heads share 512 MB. Needs the next Extra Cover.
+  [Heads for players](docs/FORMAT.md#heads-for-players), and the `new-head`
+  example.
+- **Hair and beard of your own** (experimental): `hair`, `sides`, `moustache`,
+  `chin` and `sideburns` can each have a `shape`, a `style` and, for hair, a shape for under a
+  `cap`. They can start from the game's own hairstyles too. `ec-feature head hair` writes
+  the shape. Needs the next Extra Cover.
+  [Hair and beard of your own](docs/FORMAT.md#hair-and-beard-of-your-own).
 - **Your own 3D models** (experimental): `models` in `feature.json` brings still
   models from `.glb` files, such as a podium stage or a trophy, and
   `ctx.models.path` answers a hook with one. `"on": "pitch"` paints lines on the

@@ -22,6 +22,10 @@ Small, complete features. Each passes `ec-feature check` and
 | [bowlers-mood](bowlers-mood/) | The game's own player reactions after a ball (`scenes`, `ctx.scene.afterBall`), chosen by moments, with quiet balls between them |
 | [fifty-badge](fifty-badge/) | Your own picture on the screen: a PNG in `data/`, `ctx.data.image`, `pictures`, `canvas.image` (`overlayImages`); the library's `ui` module; `preview` scenes |
 | [full-house](full-house/) | Values in a game data file (`tune`): how full the stands are |
+| [new-head](new-head/) | A head of its own for a named player (`heads`, `ec-feature head shape`), with no code: a made-up face |
+| [face-off](face-off/) | 3D portraits of the players in the match (`portraits`, `ctx.portraits.get`), with who bats and bowls (`players`) |
+| [this-over](this-over/) | Your own pictures by name (`textures`, `canvas.image("four", ...)`), and your own sound at a volume the player chooses (`soundVolume`) |
+| [good-length](good-length/) | Your own 3D model as lines on the pitch (`models`, `"on": "pitch"`), no code |
 
 Two parts have no example yet: `hold` hooks
 ([format](../docs/FORMAT.md#holding-the-game-in-a-step)) and `imports`

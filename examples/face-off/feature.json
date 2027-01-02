@@ -1,0 +1,14 @@
+{
+  "id": "face-off",
+  "name": "Face Off",
+  "version": "1.0.0",
+  "author": "Extra Cover SDK example",
+  "description": "At the start of each over, the batter on strike and the bowler side by side, with their faces.",
+  "settings": { "seconds": 5 },
+  "controls": { "seconds": { "label": "Seconds on screen", "min": 2, "max": 10, "step": 1 } },
+  "overlay": true,
+  "overlayImages": true,
+  "pictures": true,
+  "players": true,
+  "portraits": true
+}

@@ -30,6 +30,7 @@ code, [examples/](../examples/).
 | `moreSounds` | no | `true` for up to 150 of them (needs `sounds`). |
 | `soundVolume` | no | `true` to play your own sounds at a volume (needs `sounds`). |
 | `models` | no | 1-8 of your own 3D models (see *Your own 3D models*). |
+| `heads` | no | 1-4 heads for named players (see *Heads for players*). |
 | `gameSounds` | no | `true` gives your code `ctx.sound`, to play the game's own sounds (see *Playing the game's sounds*). |
 
 ### Drawing on screen
@@ -492,6 +493,194 @@ pixels, or for a picture in a screen edit. Bring only your own work or
 work you may share: the review opens every one, and refuses real sponsors, club
 badges and photos of players used without leave. Needs the next Extra Cover; an
 older one asks the player to update.
+
+### Portraits of the players
+
+`"portraits": true` gives `ctx.portraits`: a head and shoulders of each player in
+the match, drawn by the game from the player's own model, so created players and
+edited faces look as they do in play. It needs `"pictures": true`, and
+`"overlay": true` with `"overlayImages": true` to draw them yourself.
+
+```lua
+function M.draw(canvas)
+  for i, p in ipairs(ctx.portraits.players() or {}) do
+    local face = ctx.portraits.get(p.id)
+    if face and face.state == "ready" then
+      canvas.image(face, 40 + (i - 1) % 11 * 168, p.side == "home" and 200 or 560, 160, 200)
+    end
+  end
+end
+```
+
+- **Who:** everyone in both line-ups, whether on the field or not. Only during a match.
+- **When:** they are made one after another, about half a second each. Ask for the
+  ones you will show a little before you show them, and draw something else
+  until `state` is `"ready"`.
+- **How they look:** 256 x 320, in this match's kit, no cap, helmet or glasses, clear
+  around the player.
+- **How many:** 30 at once, among the 64 pictures a feature can have.
+- They all go at a reset. Ask again: `get` does it for you.
+- One that cannot be made has `state` `"failed"` and `why`. Keep a plain card for it.
+
+In tests, `f.setLineups{ { id = 4, name = "A", side = "home" } }` starts a match
+with those players, a portrait is ready at the next call, and `f.failPortrait(4)`
+makes one fail.
+
+### Heads for players
+
+A feature can give up to 4 heads to players you name. Each starts from one of the
+game's own heads, the one it is `like`, and brings only what is yours: another
+shape, your own pictures, or both.
+
+```json
+"heads": {
+	"smith": {
+		"like": "firstLast_123",
+		"shape": "smith.head",
+		"colour": "smith.png",
+		"wornBy": ["Alex Smith"]
+	}
+}
+```
+
+Players get your head when they install the feature. None of the game's heads
+change, and removing the feature takes yours out. It blinks, talks and moves as the head it is
+like does.
+
+| Field | |
+|---|---|
+| `like` | The game's head it is made from, by the name of its files. Its hair, beard, caps and helmet come with it. With a `shape`, Extra Cover fits them to it. |
+| `shape` | A `.head` file in `data/`: how far each point of the skin moves. See below. |
+| `colour` | A `.png` in `data/`: the skin, laid out as the game's own head pictures are. |
+| `normal` | A `.png`: its normal map. |
+| `material` | A `.png`: its material picture, in the game's own channels. |
+| `hair` | Another of the game's heads: yours gets the top of its hair, fitted to your shape. `false`: none. Or an object, for [a shape of your own](#hair-and-beard-of-your-own). |
+| `sides` | The same for the sides of the hair. Left out, they come from the head in `hair`. |
+| `moustache`, `chin`, `sideburns` | The same for each part of the beard. |
+| `look` | Colours and the like, in the game's own numbers. See below. |
+| `wornBy` | 1-8 players: first name, then last name, as the game shows them. Capitals do not matter. |
+| `insteadOf` | One of the game's heads, by its name: every player who has it gets yours. |
+
+Give at least one of the fields above `wornBy` besides `like` (what you leave out
+stays the `like` head's), and `wornBy`, `insteadOf` or both. Pictures are
+square: 256, 512, 1024 or 2048 pixels a side, 64 MB of files for all the heads
+together.
+
+**Where they show.** Extra Cover decides this; `runsIn` changes nothing here.
+
+| Where | Your heads |
+|---|---|
+| Offline matches, nets and training | yes |
+| Offline menus: the player and team managers, career, tours, competitions | yes |
+| Friendly online matches (custom and invited) | yes, on the screen of the player who installed them |
+| Online menus and the lobby, the community's pages | no |
+| Quick matches, ranked matches, leagues, Pro Team | no |
+
+In a friendly online match your heads are on both teams, if both have the player.
+The others see what is set in their own game: nothing of yours is sent to them. The player editor shows your head over the look
+being edited; what it saves is the player's own look.
+
+**Hair and beard.** The `like` head must have a place for each part you take from
+another head: to give a beard, start from a head with a beard, and for side hair
+from one with side hair. Extra Cover refuses the feature when it has none. If
+your picture has a beard painted on, set the three beard parts to `false` or
+choose hair that suits it. Hair that has nothing for a cap or a helmet is not
+drawn under one.
+
+`look` can set `hairColour1`, `hairColour2`, `hairTipsOption`, `beardColour1`,
+`beardColour2`, `beardTipsOption`, `beardShadow_type`, `eyeTexture`,
+`skinTexture` and `hairTexture_cap` (the short hair painted on the scalp under
+the hair). Left out, the colours are the player's own and the scalp goes with the
+hair. A number the game does not have is ignored.
+
+```json
+"hair": "firstLast_456",
+"sides": "firstLast_789",
+"chin": false,
+"look": { "hairColour1": 14, "hairColour2": 47 }
+```
+
+#### Hair and beard of your own
+
+Each of the five parts can also be an object, with a shape you made:
+
+```json
+"hair": { "like": "firstLast_456", "shape": "smith_top.hair" },
+"sides": { "like": "side_mullet_messy_long02_male", "shape": "smith_sides.hair", "cap": "smith_sides_cap.hair" },
+"chin": { "like": "firstLast_789", "shape": "smith_chin.hair", "style": 7 }
+```
+
+| Field | |
+|---|---|
+| `like` | The game's head whose hair or beard you started from. For `hair` and `sides` it can be one of the game's own hairstyles, whose names end in `_male` or `_female`; that needs a `shape`. Left out: the head's own. |
+| `shape` | A `.hair` file in `data/`: how far each point moves. |
+| `cap` | `hair` and `sides` only: the shape of what shows under a cap or a helmet. Left out, Extra Cover works it out from `shape`. That is close for short hair; long hair usually needs its own. |
+| `style` | The game's number for the cut. It picks the strand pictures and how the hair swings. Left out, it is that of `like`. |
+
+**Your shape is not fitted to the head.** Extra Cover puts each point where you
+put it, so place the hair on your own head first. Without a `shape`, hair from
+another head is fitted for you.
+
+1. In Extra Cover, in *Save a player's head*, choose the part to save, such as
+   *Hair, top*. Save your own head's shape too, to place the hair on.
+2. Shape the hair in Blender or another 3D tool. Move points only. To hide
+   strands, move them under the skin: do not delete them. No point may move more
+   than 15 cm.
+3. Export only the hair, as `.glb`, with normals and UVs. It has two UV maps; keep both. The
+   second says which point is which.
+4. Write the difference:
+
+   ```
+   ec-feature head hair firstLast_456-hair.glb edited.glb data/smith_top.hair
+   ```
+
+You shape the most detailed hair only. The simpler versions the game draws from
+further away follow it. The strands keep their pictures, their tint and the
+bones they swing on.
+
+**To make the head's shape:**
+
+1. In Extra Cover, turn on developer mode. In Settings → Troubleshooting, use
+   *Save a player's head* and type the name of the game's head. It saves a
+   `.glb` in your Downloads folder.
+2. Open the `.glb` in Blender or another 3D tool and sculpt a copy. Move points
+   only: do not delete, merge, subdivide or remesh, and do not change the UV
+   map. Keep the head where it is and at its own size. No point may move more
+   than 10 cm.
+   Start from the head you name in `like`. A shape made from another head may be
+   refused: not all of the game's heads are laid out the same.
+3. Export the copy as another `.glb`, then write the difference:
+
+   ```
+   ec-feature head shape firstLast_123.glb edited.glb data/smith.head
+   ```
+
+The eyes, teeth, tongue and bones follow the skin, so shape only the skin. The
+`.glb` Extra Cover saved is the game's: keep it out of your repository and your
+feature. The `.head` file holds only your changes.
+
+A feature of heads alone has no code. Its hooks.json names the game file of the
+players' looks, with no hooks, and `src/feature.lua` is `return {}`. Take `"overlay": true` and
+anything else that needs code out of the template's feature.json:
+
+```json
+{ "file": "design/characters/assetmap.lua", "hooks": [] }
+```
+
+- A player with a PlayFace (a photo face) shows your head when `wornBy` names
+  them. With `insteadOf` only, they keep the PlayFace. The PlayFace itself is not
+  changed: it is back when your feature is removed. This needs the Extra Cover
+  version that adds heads.
+- A head made from a man's head is not shown on a woman, or the other way round.
+- When two installed features give one player a head, only one of them shows;
+  Extra Cover says so before the install.
+- All installed features' heads take at most 512 MB in the game together.
+
+`examples/new-head` is a small one to copy.
+
+Bring only your own work, or work you may share: the review opens every picture
+and shape. It refuses faces taken from another game, and anything that mocks or
+demeans the person it shows.
 
 ### Your own 3D models
 

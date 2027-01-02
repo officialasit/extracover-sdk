@@ -79,12 +79,13 @@ port's `DESIGN.md`.
 | Reads the score, the players, the teams | `"match": true`, `ctx.match.get()` |
 | Reacts to keys, face and shoulder buttons, the D-pad, presses and releases, **during a match** | `input` + `onInput`, `onInputRelease` |
 | Reads a stick's position **during a match** (how far a trigger is pressed cannot be read) | `input` (`ljoy-x` ... `rjoy-y`) + `ctx.input.axis` |
-| Shows the players' faces | the game's own portraits, rendered at run time (`imports` + `ctx.pictures`) |
+| Shows the players' faces | `portraits`: a picture of anyone in either line-up (`ctx.portraits.get(id)`) |
 | Plays the game's own sounds | `"gameSounds": true`, `ctx.sound.play` |
 | Sounds of its own (WAV, up to 30 s each): 32 and 60 s together, or 150 and 300 s | `sounds`, `moreSounds`; `soundVolume` to choose how loud |
 | Many pictures of its own (player portraits, badges, card art) | `textures` (up to 128 PNGs), `canvas.image(name, ...)` |
 | Its own trophy, stage or other still 3D model, where a game function answers which model to load | `models` (a .glb), `ctx.models.path` and a `postfix` hook |
 | Its own lines or markings on the pitch | `models` with `"on": "pitch"`, no hook |
+| A new head or face for named players | `heads` (a shape and pictures, made from one of the game's heads), no hook |
 | Settings the player can change | `controls` (a panel in Extra Cover, live during a match) |
 | Remembers things between matches | `store`, or `files` for larger records (keys of your own, such as a competition's id, keep records apart) |
 | A table, text or small file it ships | `data/` + `ctx.data.read`, PNG pictures with `ctx.data.image` |
@@ -120,7 +121,7 @@ yours.
 |---|---|---|
 | Shows screens, menus or flows of its own **outside a match** (an auction room, a draft board, a career hub), or draws or reads buttons in the menus | not yet | the overlay and `input` work only during a match; outside one a feature can only put values into the game's existing screens |
 | Adds a new screen or view of its own (a new XAML file), list properties or commands on a screen | not yet | screen edits change the game's own screens only |
-| Adds a model that moves or bends (a player, kit, helmet or gloves), or swaps a model the game loads without asking a Lua function | not yet | `models` are still models, and nothing of the game's is replaced |
+| Adds a model that moves or bends (a player, kit, helmet or gloves), or swaps a model the game loads without asking a Lua function | not yet | `models` are still models, and nothing of the game's is replaced. A player's head: `heads` |
 | Adds new animation clips, particle effects or videos to the game's data | not yet | features ship code and small data |
 | Edits animation banks, the game's motion name list, or sound banks (volume curves; new sounds go in `sounds`) | not yet | these live in the game's data archives |
 | Brings more than 300 s of sounds of its own, or one longer than 30 s (music, full commentary) | not yet | the limit of own sounds |
@@ -179,6 +180,7 @@ grep -nE 'io\.|os\.|require|dofile|loadstring|loadfile|load\(|getfenv|setfenv|_G
 | Own Lua (`src/`) | `feature.lua` + 32 modules, 1 MB |
 | Data files (`data/`) | 64 files, 1 MB |
 | Pictures by name (`textures`, PNG) | 128, 1024 x 1024 each, 16,777,216 pixels and 16 MB in all |
+| Heads for players (`heads`) | 4, for up to 8 players each; pictures up to 2048 x 2048, 64 MB in all; offline, and in friendly online matches on your own screen |
 | Pictures read as pixels (`ctx.data.image`, PNG) | 512 x 512 each, 524,288 pixels in all (about two 512 x 512 pictures) |
 | Screen edits (`ui.json`) | 128 edits, 16 files, 512 KB |
 | Own sounds | 32, 30 s each, 60 s together; 150 and 300 s with `moreSounds` |

@@ -109,6 +109,10 @@
       "type": "boolean",
       "description": "Gives ctx.pictures: textures from pixels."
     },
+    "portraits": {
+      "type": "boolean",
+      "description": "Gives ctx.portraits: 3D portraits of the players in this match. Needs \"pictures\": true."
+    },
     "gameSounds": {
       "type": "boolean",
       "description": "Gives ctx.sound: the game's own sounds."
@@ -262,6 +266,283 @@
     "fast": {
       "type": "boolean",
       "description": "Keep the JIT: only for bounded heavy loops."
+    },
+    "heads": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 4,
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{0,23}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "like"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "wornBy"
+            ]
+          },
+          {
+            "required": [
+              "insteadOf"
+            ]
+          }
+        ],
+        "properties": {
+          "like": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]{1,60}$",
+            "description": "The game's head it is made from, by the name of its files. Hair, beard, caps and helmet are this head's unless you name another."
+          },
+          "shape": {
+            "type": "string",
+            "pattern": "\\.head$",
+            "description": "Its shape, from ec-feature head shape."
+          },
+          "colour": {
+            "type": "string",
+            "pattern": "\\.png$",
+            "description": "The skin, up to 2048 pixels a side, on the game's own head layout."
+          },
+          "normal": {
+            "type": "string",
+            "pattern": "\\.png$",
+            "description": "Its normal map."
+          },
+          "material": {
+            "type": "string",
+            "pattern": "\\.png$",
+            "description": "Its material picture, in the game's own channels."
+          },
+          "hair": {
+            "type": [
+              "string",
+              "boolean",
+              "object"
+            ],
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head or hairstyle it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "cap": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "The shape of what shows under a cap or a helmet. Left out: worked out from \"shape\"."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
+            "description": "Another of the game's heads, by its name: this one gets the top of its hair, fitted. false: none. Or an object, for a shape of your own."
+          },
+          "sides": {
+            "type": [
+              "string",
+              "boolean",
+              "object"
+            ],
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head or hairstyle it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "cap": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "The shape of what shows under a cap or a helmet. Left out: worked out from \"shape\"."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
+            "description": "The same for the sides of the hair. Left out: those that go with \"hair\"."
+          },
+          "moustache": {
+            "type": [
+              "string",
+              "boolean",
+              "object"
+            ],
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
+            "description": "The same for the moustache."
+          },
+          "chin": {
+            "type": [
+              "string",
+              "boolean",
+              "object"
+            ],
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
+            "description": "The same for the beard on the chin."
+          },
+          "sideburns": {
+            "type": [
+              "string",
+              "boolean",
+              "object"
+            ],
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "like": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{1,60}$",
+                "description": "The game's head it starts from. Left out: the one the head is like."
+              },
+              "shape": {
+                "type": "string",
+                "pattern": "\\.hair$",
+                "description": "Its shape, from ec-feature head hair. It is not fitted again: it stays where you put it."
+              },
+              "style": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65535,
+                "description": "The game's number for the cut, for its strands and how it swings. Left out: that of \"like\"."
+              }
+            },
+            "description": "The same for the sideburns."
+          },
+          "look": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "hairTexture_cap": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "hairColour1": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "hairColour2": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "hairTipsOption": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "beardColour1": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "beardColour2": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "beardTipsOption": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "beardShadow_type": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "eyeTexture": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              },
+              "skinTexture": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 65535
+              }
+            },
+            "description": "Colours and the like, in the game's own numbers. Left out: the player's own."
+          },
+          "wornBy": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "string"
+            },
+            "description": "Players by first and last name, as the game shows them."
+          },
+          "insteadOf": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_]{1,60}$",
+            "description": "One of the game's heads: every player who has it gets this one."
+          }
+        }
+      },
+      "description": "Its own players' heads: name → { \"like\", \"shape\", \"colour\", \"normal\", \"material\", \"hair\", \"sides\", \"moustache\", \"chin\", \"sideburns\", \"look\", \"wornBy\", \"insteadOf\" }. They show in offline matches and menus (the player and team managers too) and in friendly online matches, on the player's own screen only; never in quick or ranked matches, leagues or Pro Team, whatever \"runsIn\" says."
     },
     "sound": {
       "type": "boolean",
