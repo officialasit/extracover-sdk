@@ -667,7 +667,7 @@ anything else that needs code out of the template's feature.json:
 - A head made from a man's head is not shown on a woman, or the other way round.
 - When two installed features give one player a head, only one of them shows;
   Extra Cover says so before the install.
-- All installed features' heads take at most 256 MB in the game together.
+- All installed features' heads take at most 512 MB in the game together.
 
 `examples/new-head` is a small one to copy.
 
